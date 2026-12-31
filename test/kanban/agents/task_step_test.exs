@@ -114,6 +114,25 @@ defmodule Kanban.Agents.TaskStepTest do
       assert %{step: "explorer", step_started_at: %DateTime{}} = state.()
     end
 
+    test "an earlier claim's step that a clock ahead dated after the new claim is not its step",
+         ctx do
+      held = claim(ctx)
+      ahead = DateTime.utc_now() |> DateTime.add(4, :minute) |> DateTime.to_iso8601()
+      event = %{"step" => "reviewer", "state" => "started", "at" => ahead}
+      params = %{"claim_id" => held.claim_id, "events" => [event]}
+      {:ok, _} = AgentActivity.record_events(ctx.scope, fresh(held), params)
+
+      state = fn -> held_states(ctx.scope, roster_tasks(ctx.scope))[held.id] end
+      assert %{step: "reviewer"} = state.()
+
+      {:ok, _} = held |> fresh() |> Tasks.unclaim_task(ctx.owner, nil)
+      {:ok, again, _} = Tasks.claim_next_task([], ctx.owner, ctx.board.id, held.identifier)
+      assert state.() == %{step: nil, step_started_at: nil}
+
+      report(ctx, again, [{"explorer", "started"}])
+      assert %{step: "explorer"} = state.()
+    end
+
     test "a held task with no step event maps to a nil step", ctx do
       held = claim(ctx)
 
@@ -156,7 +175,7 @@ defmodule Kanban.Agents.TaskStepTest do
 
       claims = LiveRoster.fetch(ctx.scope).claims
 
-      # A Review task is held too (its hook outcome shows), but it has no step.
+      # A Review task is held too (its hook outcome shows); this one reported no step.
       assert Map.keys(claims) == [review.id]
       assert TaskStep.states(claims) == %{review.id => %{step: nil, step_started_at: nil}}
     end
@@ -230,7 +249,24 @@ defmodule Kanban.Agents.TaskStepTest do
                %{} |> held() |> TaskStep.fields(:doing, %{})
     end
 
-    test "a Review task waits since its review request and has no step" do
+    test "a Review task whose claim sent a heartbeat keeps its step" do
+      step = %{step: "review_gate", step_started_at: ~U[2026-01-01 10:50:00Z]}
+      task = held(%{last_signal_at: ~U[2026-01-01 10:50:00Z]})
+
+      assert %{step: "review_gate", step_started_at: ~U[2026-01-01 10:50:00Z]} =
+               fields = TaskStep.fields(task, :review, %{1 => step})
+
+      assert fields.live_reporting
+    end
+
+    test "a Review task with a heartbeat and no state has no step" do
+      task = held(%{last_signal_at: ~U[2026-01-01 10:50:00Z]})
+
+      assert %{step: nil, step_started_at: nil, live_reporting: true} =
+               TaskStep.fields(task, :review, %{})
+    end
+
+    test "a Review task whose claim sent no heartbeat has no step" do
       task = held(%{review_requested_at: ~U[2026-01-01 11:00:00Z]})
 
       assert TaskStep.fields(task, :review, %{1 => %{step: "x", step_started_at: @claimed}}) ==

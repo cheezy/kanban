@@ -846,7 +846,7 @@ defmodule Kanban.Agents.RosterTest do
       assert identifier == task.identifier
     end
 
-    test "a Review task carries its review wait start and no step", ctx do
+    test "a Review task with no step state carries its review wait start", ctx do
       requested = DateTime.utc_now(:second)
 
       ctx.review

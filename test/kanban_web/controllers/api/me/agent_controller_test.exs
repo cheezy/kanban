@@ -24,6 +24,13 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
 
   @not_found %{"error" => "Not Found"}
 
+  # Every key of the answer, of an agent and of one of its current tasks.
+  @data_keys ~w(agents goals idle_hours signal_minutes)
+  @agent_keys ~w(between_tasks current_task current_tasks dormant idle_until last_7d
+                 last_active_at live_reporting name owner signal status stuck today via)
+  @held_keys ~w(claimed_at column failed_hook identifier last_signal_at signal step
+                step_started_at title via waiting)
+
   setup do
     user = user_fixture()
     scope = user_scope_fixture(user)
@@ -152,7 +159,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
       assert %{"goals" => [%{"id" => ^failed} = listed]} = body["data"]
       assert put_in(body, ["data", "goals"], []) == before
-      assert before["data"] |> Map.keys() |> Enum.sort() == ["agents", "goals", "idle_hours"]
+      assert before["data"] |> Map.keys() |> Enum.sort() == @data_keys
       assert %{"agents" => [%{"status" => "working", "current_tasks" => [_one]}]} = before["data"]
 
       # The keys the installed apps decode, no more and no fewer.
@@ -279,7 +286,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                   name owner status stuck today via) -- Map.keys(agent) == []
       end
 
-      assert body["data"] |> Map.keys() |> Enum.sort() == ~w(agents goals idle_hours)
+      assert body["data"] |> Map.keys() |> Enum.sort() == @data_keys
 
       assert for({name, %{"idle_until" => at}} <- agents, at, do: name) |> Enum.sort() ==
                ~w(Older Oldest Recent)
@@ -340,15 +347,13 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert {doing_id, review_id} == {doing.identifier, review.identifier}
 
       for {item, task} <- [{first, doing}, {second, review}] do
-        assert Map.keys(item) |> Enum.sort() == ~w(claimed_at column identifier title)
+        assert Map.keys(item) |> Enum.sort() == @held_keys
         assert {:ok, at, 0} = DateTime.from_iso8601(item["claimed_at"])
         assert at == task.claimed_at
       end
     end
 
-    # W3270: the step fields reach the /agents roster only; the apps get them in
-    # Phase 11 (design section 13.4), so the response keeps its keys.
-    test "GET /api/me/agents keeps its keys with step events stored", ctx do
+    test "GET /api/me/agents sends the step a report names, with the same keys", ctx do
       task = task_fixture(ctx.cols["Ready"], %{title: "Build it"})
       {:ok, claimed, _hook} = Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier)
 
@@ -371,20 +376,48 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
 
       assert %{"data" => %{"agents" => [agent]}} = after_events
       assert [item] = agent["current_tasks"]
-      assert Map.keys(item) |> Enum.sort() == ~w(claimed_at column identifier title)
-      assert item["title"] == "Build it"
+      assert Map.keys(item) |> Enum.sort() == @held_keys
+      assert %{"title" => "Build it", "step" => "planner"} = item
+      assert {:ok, _at, 0} = DateTime.from_iso8601(item["step_started_at"])
+      assert agent["live_reporting"]
 
       assert agent["current_task"] ==
                %{"identifier" => task.identifier, "title" => "Planning · Build it"}
 
       [before_agent] = before["data"]["agents"]
+      assert [%{"step" => nil, "step_started_at" => nil}] = before_agent["current_tasks"]
       assert Map.keys(agent) |> Enum.sort() == Map.keys(before_agent) |> Enum.sort()
       assert Map.keys(after_events["data"]) == Map.keys(before["data"])
     end
 
+    test "GET /api/me/agents sends a second reviewer run as the current step", ctx do
+      task = task_fixture(ctx.cols["Ready"], %{title: "Build it"})
+      {:ok, claimed, _hook} = Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier)
+      held = Tasks.get_task!(claimed.id) |> Repo.preload(:column, force: true)
+
+      sent_step = fn state ->
+        params = %{
+          "claim_id" => claimed.claim_id,
+          "events" => [%{"step" => "reviewer", "state" => state}]
+        }
+
+        assert {:ok, _} = Kanban.AgentActivity.record_events(ctx.scope, held, params)
+
+        assert %{"data" => %{"agents" => [%{"current_tasks" => [item]}]}} =
+                 ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+        {item["step"], item["step_started_at"]}
+      end
+
+      assert {"reviewer", first_start} = sent_step.("started")
+      assert sent_step.("finished") == {nil, nil}
+      assert {"reviewer", second_start} = sent_step.("started")
+      assert second_start > first_start
+    end
+
     # The page shows such an agent as Waiting for you (W3376). The apps in the stores
-    # know no such state, so the answer keeps the ones they know.
-    test "GET /api/me/agents gives a waiting agent a signal from the released contract", ctx do
+    # know no such state: they read its status, which stays working, and the text.
+    test "GET /api/me/agents sends an agent that waits for its user as waiting_for_you", ctx do
       now = DateTime.utc_now()
       claimed_at = now |> DateTime.add(-3, :hour) |> DateTime.truncate(:second)
 
@@ -415,16 +448,71 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert silent["current_task"]["title"] == "Silent · Asks its user"
       assert agent["current_task"]["title"] == "Needs your permission · Asks its user"
 
-      assert Map.delete(agent, "current_task") ==
-               Map.delete(%{silent | "stuck" => false}, "current_task")
+      changed = ~w(current_task current_tasks signal)
+      assert Map.drop(agent, changed) == Map.drop(%{silent | "stuck" => false}, changed)
+      assert {silent["signal"], agent["signal"]} == {"silent", "waiting_for_you"}
 
       assert agent["status"] == "working"
       assert [task] = agent["current_tasks"]
-      assert task |> Map.keys() |> Enum.sort() == ~w(claimed_at column identifier title)
+      assert task |> Map.keys() |> Enum.sort() == @held_keys
+
+      assert %{"signal" => "waiting_for_you", "waiting" => %{"kind" => "permission"} = wait} =
+               task
+
+      assert {:ok, _at, 0} = DateTime.from_iso8601(wait["started_at"])
 
       spec = "priv/openapi/stride-api.json" |> File.read!() |> Jason.decode!()
       assert_schema(spec, agent, "MeAgent")
-      refute inspect(body) =~ ~r/user_wait|waiting_for_you|"permission"/
+      refute inspect(body) =~ "user_wait"
+    end
+
+    # Version 1.0 has no other way to show the state. 1.1.0 draws it from the fields.
+    test "a 1.0 device still gets the text in current_task, and the rest is the same", ctx do
+      now = DateTime.utc_now()
+
+      ctx.cols["Doing"]
+      |> task_fixture(%{title: "Build it"})
+      |> claim_task_fixture("Claude", ctx.user, %{
+        claimed_at: now |> DateTime.add(-3, :hour) |> DateTime.truncate(:second),
+        last_signal_at: DateTime.add(now, -45, :minute)
+      })
+
+      [old, new] =
+        for version <- ["1.0.0", "1.1.0"] do
+          {_device, tokens} = device_with_tokens_fixture(ctx.scope, %{app_version: version})
+          tokens.access_token |> api_get("/api/me/agents") |> json_response(200)
+        end
+
+      assert %{"data" => %{"agents" => [%{"current_task" => old_task, "signal" => "silent"}]}} =
+               old
+
+      assert %{"data" => %{"agents" => [%{"current_task" => new_task}]}} = new
+
+      assert {old_task["title"], new_task["title"]} == {"Silent · Build it", "Build it"}
+
+      title = ["data", "agents", Access.at(0), "current_task", "title"]
+      assert put_in(old, title, "Build it") == new
+    end
+
+    # The completion of every plugin carries its hooks' results, and the last one gives
+    # the claim a step.
+    test "a completed task of an older plugin waits in Review with no step", ctx do
+      task =
+        ctx.cols["Review"]
+        |> task_fixture(%{needs_review: true})
+        |> claim_task_fixture("Claude", ctx.user)
+
+      result = %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1500}
+      Kanban.AgentActivity.record_result_outcome(task, "before_review", result)
+      assert Repo.aggregate(Kanban.AgentActivity.ActivityEvent, :count) == 1
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"signal" => nil, "live_reporting" => false, "stuck" => false} = agent
+
+      assert [%{"step" => nil, "step_started_at" => nil, "failed_hook" => nil}] =
+               agent["current_tasks"]
     end
 
     test "an idle agent has empty current_tasks and via", ctx do
@@ -711,6 +799,37 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
 
       assert agent["owner"]["id"] == owner.id
       assert agent["current_task"]["title"] == "Needs permission · Ask first"
+
+      # The wait itself is the same for both: its kind and its start.
+      {_device, owners} = device_with_tokens_fixture(user_scope_fixture(owner))
+
+      assert %{"data" => %{"agents" => [seen_by_owner]}} =
+               owners.access_token |> api_get("/api/me/agents") |> json_response(200)
+
+      assert agent["current_tasks"] == seen_by_owner["current_tasks"]
+      assert [%{"waiting" => %{"kind" => "permission"} = waiting}] = agent["current_tasks"]
+      assert waiting |> Map.keys() |> Enum.sort() == ~w(kind started_at)
+    end
+
+    test "GET /api/me/agents sends nothing of an agent on a board the person cannot read", ctx do
+      owner = user_fixture()
+
+      owner
+      |> ai_optimized_board_fixture()
+      |> columns()
+      |> Map.fetch!("Doing")
+      |> task_fixture(%{title: "Not theirs"})
+      |> claim_task_fixture("Hidden", owner, %{
+        user_wait_kind: :question,
+        user_wait_started_at: DateTime.utc_now()
+      })
+
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Seen", ctx.user)
+
+      assert %{"data" => %{"agents" => [%{"name" => "Seen", "signal" => nil}]}} =
+               body = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      refute inspect(body) =~ ~r/Not theirs|question/
     end
 
     test "GET /api/me/agents keeps every existing key", ctx do
@@ -719,17 +838,11 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert %{"data" => %{"agents" => [agent]}} =
                ctx.phone |> api_get("/api/me/agents") |> json_response(200)
 
-      assert agent |> Map.keys() |> Enum.sort() ==
-               ~w(between_tasks current_task current_tasks dormant idle_until last_7d
-                  last_active_at name owner status stuck today via)
-
+      assert agent |> Map.keys() |> Enum.sort() == @agent_keys
       assert agent["between_tasks"] == []
     end
 
-    # W3278: the Failed state and the last hook outcome stay off the app
-    # contract until Phase 11.
-    test "GET /api/me/agents returns exactly the keys it returned before with a failed hook",
-         ctx do
+    test "GET /api/me/agents sends a failed hook by its name, never its command", ctx do
       task =
         ctx.cols["Doing"]
         |> task_fixture(%{title: "Hook failed"})
@@ -750,22 +863,23 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
 
       body = ctx.phone |> api_get("/api/me/agents") |> response(200)
       refute body =~ "last_hook_outcome"
+      refute body =~ "failed_command"
       refute body =~ "mix test"
 
       assert %{"data" => %{"agents" => [agent]}} = Jason.decode!(body)
       assert agent["current_task"]["title"] == "after_doing failed · Hook failed"
 
-      assert agent |> Map.keys() |> Enum.sort() ==
-               ~w(between_tasks current_task current_tasks dormant idle_until last_7d
-                  last_active_at name owner status stuck today via)
+      assert agent |> Map.keys() |> Enum.sort() == @agent_keys
+      assert agent["signal"] == "failed"
 
-      assert [entry] = agent["current_tasks"]
-      refute Map.has_key?(entry, "failed")
-      refute Map.has_key?(entry, "last_hook_outcome")
+      assert [%{"failed_hook" => "after_doing", "signal" => "failed"} = entry] =
+               agent["current_tasks"]
+
+      assert entry |> Map.keys() |> Enum.sort() == @held_keys
     end
 
     # W3362: the Agents page lost its Roster; the apps' list is built apart from it.
-    test "GET /api/me/agents returns the same body as before", ctx do
+    test "GET /api/me/agents returns this body for one claim of an older plugin", ctx do
       goal = task_fixture(ctx.cols["Backlog"], %{type: :goal, title: "Ship it"})
 
       doing =
@@ -777,7 +891,14 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
         "identifier" => doing.identifier,
         "title" => "Build it",
         "column" => "doing",
-        "claimed_at" => DateTime.to_iso8601(doing.claimed_at)
+        "claimed_at" => DateTime.to_iso8601(doing.claimed_at),
+        "via" => "stride:task-runner",
+        "step" => nil,
+        "step_started_at" => nil,
+        "signal" => nil,
+        "last_signal_at" => nil,
+        "failed_hook" => nil,
+        "waiting" => nil
       }
 
       # What the clock and the goal's own status decide is read back, not pinned.
@@ -794,6 +915,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                      "owner" => %{"id" => ctx.user.id, "name" => ctx.user.name},
                      "status" => "working",
                      "stuck" => false,
+                     "signal" => nil,
+                     "live_reporting" => false,
                      "dormant" => false,
                      "today" => 0,
                      "last_7d" => 0,
@@ -822,7 +945,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                      "hook_failed" => false
                    }
                  ],
-                 "idle_hours" => 24
+                 "idle_hours" => 24,
+                 "signal_minutes" => %{"quiet" => 2, "silent" => 30}
                }
              }
     end
@@ -830,8 +954,14 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
     test "is sent private, no-store", ctx do
       conn = api_get(ctx.phone, "/api/me/agents")
 
-      assert json_response(conn, 200) ==
-               %{"data" => %{"agents" => [], "goals" => [], "idle_hours" => 24}}
+      assert json_response(conn, 200) == %{
+               "data" => %{
+                 "agents" => [],
+                 "goals" => [],
+                 "idle_hours" => 24,
+                 "signal_minutes" => %{"quiet" => 2, "silent" => 30}
+               }
+             }
 
       assert get_resp_header(conn, "cache-control") == ["private, no-store"]
     end
@@ -993,6 +1123,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       overview = ctx.phone |> api_get("/api/me/agents") |> json_response(200)
       assert_schema(spec, overview, "MeAgentsResponse")
       assert_schema(spec, overview["data"], "MeAgents")
+      assert_schema(spec, overview["data"]["signal_minutes"], "MeAgentSignalMinutes")
       assert length(overview["data"]["agents"]) == 3
 
       for agent <- overview["data"]["agents"] do
@@ -1057,7 +1188,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
   defp json_type?(value, "object"), do: is_map(value)
   defp json_type?(_value, _type), do: false
 
-  describe "GET /api/me/agents does not change with the signal (W3295)" do
+  describe "GET /api/me/agents stuck beside the signal (W3295, W3440)" do
     defp heartbeating!(ctx, name, signal_minutes) do
       ctx.cols["Doing"]
       |> task_fixture()
@@ -1116,30 +1247,28 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                }
     end
 
-    test "never returns a signal key, on the agent or on its tasks", ctx do
+    test "sends the signal of the agent and of its task, null for a legacy claim", ctx do
       heartbeating!(ctx, "Live late", 45)
       heartbeating!(ctx, "Live fresh", 1)
       no_heartbeat!(ctx, "Legacy late", 90)
 
-      body = ctx.phone |> api_get("/api/me/agents") |> response(200)
-      refute body =~ ~s("signal")
+      signals =
+        for %{"current_tasks" => [entry]} = agent <- agents_json(ctx), into: %{} do
+          {agent["name"], {agent["signal"], entry["signal"], agent["live_reporting"]}}
+        end
 
-      for agent <- ctx |> agents_json() do
-        refute Map.has_key?(agent, "signal")
-        assert [entry] = agent["current_tasks"]
-        refute Map.has_key?(entry, "signal")
-        refute Map.has_key?(agent["current_task"], "signal")
-      end
+      assert signals == %{
+               "Live late" => {"silent", "silent", true},
+               "Live fresh" => {"active", "active", true},
+               "Legacy late" => {nil, nil, false}
+             }
     end
 
-    test "returns the same agent keys as before for a silent agent", ctx do
+    test "a silent agent has every key and no other", ctx do
       heartbeating!(ctx, "Silent", 45)
 
       assert [agent] = agents_json(ctx)
-
-      assert agent |> Map.keys() |> Enum.sort() ==
-               ~w(between_tasks current_task current_tasks dormant idle_until last_7d
-                  last_active_at name owner status stuck today via)
+      assert agent |> Map.keys() |> Enum.sort() == @agent_keys
     end
   end
 end

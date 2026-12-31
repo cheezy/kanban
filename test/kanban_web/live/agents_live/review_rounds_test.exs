@@ -126,8 +126,8 @@ defmodule KanbanWeb.AgentsLive.ReviewRoundsTest do
   defp attributes(html, selector, name),
     do: html |> LazyHTML.from_document() |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
 
-  # The step each surface marks as running: the tile's chip, which says "none" for
-  # no step and always in Review, the panel beside the wall and the agent's own page.
+  # The step each surface marks as running: the tile's chip, which says "none" for no
+  # step, the panel beside the wall and the agent's own page.
   defp shown(ctx) do
     [wall, page] = Enum.map([ctx.wall, ctx.page], &show_events/1)
     running = "[data-step-tracker] > li[aria-current=step]"
@@ -159,7 +159,7 @@ defmodule KanbanWeb.AgentsLive.ReviewRoundsTest do
        ctx do
     submit(ctx)
     follow(ctx)
-    assert shown(ctx) == [["none"], ["review_gate"], ["review_gate"]]
+    assert shown(ctx) == [["review_gate"], ["review_gate"], ["review_gate"]]
 
     request_changes(ctx)
     assert shown(ctx) == [["none"], [], []]
@@ -253,7 +253,7 @@ defmodule KanbanWeb.AgentsLive.ReviewRoundsTest do
     request_changes(ctx)
     submit(ctx)
     follow(ctx)
-    assert shown(ctx) == [["none"], ["review_gate"], ["review_gate"]]
+    assert shown(ctx) == [["review_gate"], ["review_gate"], ["review_gate"]]
 
     request_changes(ctx)
     assert shown(ctx) == [["none"], [], []]

@@ -58,7 +58,8 @@ defmodule KanbanWeb.AgentsChannel do
   for the sweep's broadcast, and at midnight in the device's time zone when an
   agent finished a task today (W3414). A heartbeat moves the first of them on and
   usually sends nothing, so the timer can run out for a task that has signalled since:
-  the rebuild then finds at most a newer `last_active_at`, and sets the next timer.
+  the rebuild then finds at most newer times of the last signal and the light judged
+  from them, and sets the next timer.
   Others, such as `last_7d`, wait for the next rebuild.
   """
   use KanbanWeb, :channel

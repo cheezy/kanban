@@ -28,6 +28,7 @@ defmodule Kanban.Agents.LivePanel.Tracker do
 
   alias Kanban.AgentActivity.ActivityEvent
   alias Kanban.AgentActivity.ActivityPayload
+  alias Kanban.AgentActivity.HeldClaim
   alias Kanban.AgentActivity.Redactor
   alias Kanban.AgentActivity.Steps
   alias Kanban.AgentActivity.Steps.Rounds
@@ -79,7 +80,7 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   def build(task, events, {from, _until} = window, ended) do
     returned_at = returned_at(task, window)
     opts = [needs_review: task.needs_review == true, ended: ended, returned_at: returned_at]
-    log = events |> Enum.filter(&in_window?(&1.occurred_at, window)) |> sort_events()
+    log = events |> Enum.filter(&in_claim?(&1, window)) |> sort_events()
     claim = claim(task, window, ended, log)
     steps = log |> Steps.build(from, opts) |> complete_steps(task, claim)
 
@@ -150,6 +151,9 @@ defmodule Kanban.Agents.LivePanel.Tracker do
   @doc "Whether an event was reported live, rather than stored from a `*_result` payload."
   @spec live?(map()) :: boolean()
   def live?(event), do: Map.get(event, :source) == "live"
+
+  defp in_claim?(event, {from, until}),
+    do: HeldClaim.since?(event, from) and before?(event.occurred_at, until)
 
   defp in_window?(_at, {nil, _until}), do: false
   defp in_window?(at, {from, until}), do: not DateTime.before?(at, from) and before?(at, until)

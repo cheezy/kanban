@@ -8,8 +8,10 @@ defmodule Kanban.Agents.TaskStep do
   task and those states into the step fields a `current_tasks` entry carries.
   Both are pure:
 
-    * `step` and `step_started_at`: the running step and when it started, for
-      a Doing task; nil when no step is known, and always nil in Review.
+    * `step` and `step_started_at`: the running step and when it started; nil
+      when none is known. A Review task keeps the step its claim is in, as a rule
+      `review_gate`, when that claim has sent a heartbeat. One from an older plugin
+      has none: its only step would come from the hook results of its completion.
     * `live_reporting`: whether the current claim has sent a heartbeat or a
       step event. A claim's own write is not a heartbeat
       (`Kanban.AgentActivity.Liveness.heartbeat?/1`).
@@ -22,9 +24,9 @@ defmodule Kanban.Agents.TaskStep do
       also be approved and not moved yet, or need no review.
 
   Only step names and times reach the roster, never a reason or a command.
-  The fields reach the apps only in Phase 11 (section 13.4):
-  `KanbanWeb.API.Me.AgentJSON` keeps its own key list. Until then an old app version gets
-  the step's name as text (`KanbanWeb.API.Me.AgentRowText`).
+  `KanbanWeb.API.Me.AgentJSON` sends `step` and `step_started_at` to the apps (W3440), and
+  an app version below 1.1.0 gets the step's name as text too
+  (`KanbanWeb.API.Me.AgentRowText`).
   """
 
   alias Kanban.AgentActivity.HeldClaim
@@ -51,11 +53,12 @@ defmodule Kanban.Agents.TaskStep do
 
   @doc """
   The step fields of one held task in `column` (`:doing` or `:review`), read
-  from `states` by the task's id. A Doing task with no state has no step.
+  from `states` by the task's id. A task with no state has no step, nor has a
+  Review task whose claim sent no heartbeat.
   """
   @spec fields(map(), :doing | :review, states()) :: fields()
   def fields(task, :doing, states) do
-    %{step: step, step_started_at: started_at} = Map.get(states, Map.get(task, :id), @no_step)
+    %{step: step, step_started_at: started_at} = step_state(task, states)
 
     %{
       step: step,
@@ -67,16 +70,23 @@ defmodule Kanban.Agents.TaskStep do
     }
   end
 
-  def fields(task, :review, _states) do
+  # The hook results every completion carries give a claim that never sent a heartbeat a
+  # step too, the review gate, so in Review a step is not enough to call it live.
+  def fields(task, :review, states) do
+    live_reporting = Liveness.heartbeat?(task)
+    state = if live_reporting, do: step_state(task, states), else: @no_step
+
     %{
-      step: nil,
-      step_started_at: nil,
-      live_reporting: Liveness.heartbeat?(task),
+      step: state.step,
+      step_started_at: state.step_started_at,
+      live_reporting: live_reporting,
       waiting_since: Reviews.waiting_since(task),
       awaiting_review: Reviews.pending_review?(task),
       changes_requested: Map.get(task, :review_status) == :changes_requested
     }
   end
+
+  defp step_state(task, states), do: Map.get(states, Map.get(task, :id), @no_step)
 
   # A known step needs an event since the claim, since Steps infers nothing
   # without one; a heartbeat-only claim (an older plugin) is live too.

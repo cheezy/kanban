@@ -23,8 +23,9 @@ defmodule Kanban.Agents.Agent do
   own `failed` is true when any of its current tasks is failed; it is a state
   beside the status, not a status, so a failed agent in Doing still counts as
   working. GET /api/me/agents orders its agents by them
-  (`Kanban.Agents.Wall.order_agents/1`) and does not return any of them until Phase 11;
-  an old app version gets them as text (`KanbanWeb.API.Me.AgentRowText`).
+  (`Kanban.Agents.Wall.order_agents/1`) and sends the step, its start and the name of a
+  failed hook (W3440); an old app version gets them as text too
+  (`KanbanWeb.API.Me.AgentRowText`).
 
   `signal` is the light of the agent's live claims
   (`Kanban.AgentActivity.Liveness`, Live Agent View design section 10.1).
@@ -37,7 +38,7 @@ defmodule Kanban.Agents.Agent do
   current task. `stuck` is unchanged by it: it
   keeps its rule, and a Silent task always sets it. `failed` can be true
   while `signal` is nil, when a hook failed on a claim with no heartbeat.
-  `signal` is not returned by GET /api/me/agents until Phase 11.
+  GET /api/me/agents sends `signal`, with `live_reporting?/1` beside it (W3440).
 
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
   share a `name` but are run by different humans are distinct agents. `owner_key`
@@ -101,6 +102,19 @@ defmodule Kanban.Agents.Agent do
   @spec failed_marker?(map()) :: boolean()
   def failed_marker?(agent),
     do: Map.get(agent, :failed) == true and Map.get(agent, :signal) != :failed
+
+  @doc """
+  Whether anything the agent does now reports live: it has a light, one of its current
+  tasks reports live, or it has a live session between tasks. False for an agent on an
+  older plugin and for an idle one. The light counts by itself because a wait for the
+  user gives one before the claim's first heartbeat.
+  """
+  @spec live_reporting?(map()) :: boolean()
+  def live_reporting?(agent) do
+    Map.get(agent, :signal) != nil or
+      Map.get(agent, :between_tasks, []) != [] or
+      agent |> Map.get(:current_tasks, []) |> Enum.any?(&(Map.get(&1, :live_reporting) == true))
+  end
 
   @type t :: %__MODULE__{
           name: String.t(),

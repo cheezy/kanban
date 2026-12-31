@@ -701,6 +701,56 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert from_api.() == payload |> Jason.encode!() |> Jason.decode!()
     end
 
+    test "a push carries the new fields and equals the API answer", ctx do
+      task = task_fixture(ctx.cols["Ready"], %{title: "Add the member table"})
+      {:ok, held, _hook} = Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier)
+
+      held
+      |> Ecto.Changeset.change(claimed_by_agent: "Claude (stride:task-runner)")
+      |> Repo.update!()
+
+      report = fn event ->
+        assert {:ok, _} =
+                 AgentActivity.record_events(
+                   ctx.scope,
+                   held.id |> Tasks.get_task!() |> Repo.preload(:column, force: true),
+                   %{"claim_id" => held.claim_id, "events" => [event]}
+                 )
+      end
+
+      {device, tokens} = device_with_tokens_fixture(ctx.scope, %{app_version: "1.1.0"})
+
+      from_api = fn ->
+        Phoenix.ConnTest.build_conn()
+        |> Plug.Conn.put_req_header("authorization", "Bearer " <> tokens.access_token)
+        |> Phoenix.ConnTest.dispatch(KanbanWeb.Endpoint, :get, "/api/me/agents")
+        |> Phoenix.ConnTest.json_response(200)
+      end
+
+      entry = fn payload -> hd(hd(payload.data.agents).current_tasks) end
+
+      join!(device)
+      assert_push "agents", payload
+      assert %{via: "stride:task-runner", step: nil, waiting: nil} = entry.(payload)
+      assert payload.data.signal_minutes == %{quiet: 2, silent: 30}
+
+      report.(%{"step" => "planner", "state" => "started"})
+      payload = assert_agents_until(&(entry.(&1).step == "planner"))
+      assert %{step_started_at: %DateTime{}} = entry.(payload)
+      assert from_api.() == payload |> Jason.encode!() |> Jason.decode!()
+
+      report.(%{"step" => "user_wait", "state" => "started", "kind" => "question"})
+      payload = assert_agents_until(&entry.(&1).waiting)
+      assert %{kind: :question, started_at: %DateTime{}} = entry.(payload).waiting
+      assert [%{signal: :waiting_for_you, live_reporting: true}] = payload.data.agents
+      assert from_api.() == payload |> Jason.encode!() |> Jason.decode!()
+
+      report.(%{"step" => "after_doing", "state" => "failed", "attempt" => 1})
+      payload = assert_agents_until(&entry.(&1).failed_hook)
+      assert %{failed_hook: "after_doing"} = entry.(payload)
+      assert from_api.() == payload |> Jason.encode!() |> Jason.decode!()
+    end
+
     test "an agent whose hook fails moves up on an open channel", ctx do
       claim = fn title ->
         task = task_fixture(ctx.cols["Ready"], %{title: title})

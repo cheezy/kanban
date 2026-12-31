@@ -487,6 +487,55 @@ defmodule Kanban.Agents.LivePanelTest do
                build!(ctx)
     end
 
+    test "a card leaves out an earlier claim's event that a clock ahead dated after its own",
+         ctx do
+      task = claim(ctx, agent: "Somebody Else")
+      report_ahead(ctx, task, "after_doing", "failed", %{"client" => %{"plugin" => "other"}})
+      {:ok, _} = task |> fresh() |> Tasks.unclaim_task(ctx.owner, nil)
+      task = claim_again(ctx, task, @agent, ctx.owner)
+
+      assert %{cards: [%{hooks: [], log: [], failed: false}], header: %{plugin: nil}} =
+               panel = build!(ctx)
+
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+      report_ahead(ctx, task, "before_doing", "finished")
+      assert_received {:agent_activity, payload}
+
+      # Both events are in what the panel holds, and only the new claim's is shown.
+      assert %{cards: [%{hooks: [%{hook: "before_doing"}], log: [%{step: "before_doing"}]}]} =
+               LivePanel.apply_events(panel, [payload])
+    end
+
+    test "an earlier claim's outcome that a clock ahead dated never replaces a new result", ctx do
+      task = claim(ctx, agent: "Somebody Else")
+      report_ahead(ctx, task, "after_doing", "failed")
+      {:ok, _} = task |> fresh() |> Tasks.unclaim_task(ctx.owner, nil)
+      task = claim_again(ctx, task, @agent, ctx.owner)
+      panel = build!(ctx)
+
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+      report_ahead(ctx, task, "after_doing", "finished")
+      assert_received {:agent_activity, payload}
+
+      assert %{cards: [%{hooks: [%{hook: "after_doing", state: "finished"}]}]} =
+               LivePanel.apply_events(panel, [%{payload | source: "result_payload"}])
+    end
+
+    # An event the agent's clock dates four minutes from now.
+    defp report_ahead(ctx, task, step, state, params \\ %{}) do
+      at = DateTime.utc_now() |> DateTime.add(4, :minute) |> DateTime.to_iso8601()
+      event = %{"step" => step, "state" => state, "at" => at}
+
+      params =
+        Map.merge(params, %{
+          "claim_id" => task.claim_id,
+          "agent_name" => @agent,
+          "events" => [event]
+        })
+
+      {:ok, _} = AgentActivity.record_events(ctx.scope, fresh(task), params)
+    end
+
     test "a task held without a claim has an empty card", ctx do
       task = task_fixture(ctx.cols["Doing"], %{created_by_agent: @agent})
       set(task, created_by_id: ctx.owner.id, status: :in_progress)

@@ -212,6 +212,220 @@ defmodule Kanban.AgentActivity.StepsTest do
       assert ended == at(10)
     end
 
+    test "a second reviewer run is the current step, from its own start" do
+      events = [
+        ev(1, "reviewer", "started"),
+        ev(40, "reviewer", "finished"),
+        ev(60, "reviewer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == {"reviewer", at(60)}
+
+      assert %Step{status: :current, ended_at: nil, duration_ms: nil} =
+               step(Steps.build(events, @claimed_at), "reviewer")
+    end
+
+    test "a second explorer run is the current step, not the implementation after the first" do
+      first = [ev(1, "explorer", "started"), ev(40, "explorer", "finished")]
+      assert Steps.current(first, @claimed_at) == {"implementation", at(40)}
+
+      second = first ++ [ev(60, "explorer", "started")]
+      assert Steps.current(second, @claimed_at) == {"explorer", at(60)}
+      assert step(Steps.build(second, @claimed_at), "implementation").status == :pending
+    end
+
+    test "a step that ended again shows its first start and its last end" do
+      events = [
+        ev(1, "reviewer", "started"),
+        ev(40, "reviewer", "failed"),
+        ev(60, "reviewer", "started"),
+        ev(90, "reviewer", "finished")
+      ]
+
+      assert %Step{status: :done, started_at: started, ended_at: ended} =
+               step(Steps.build(events, @claimed_at), "reviewer")
+
+      assert {started, ended} == {at(1), at(90)}
+      assert Steps.current(events, @claimed_at) == nil
+    end
+
+    test "two runs side by side are done once one of them ended after both started" do
+      events = [
+        ev(1, "explorer", "started"),
+        ev(2, "explorer", "started"),
+        ev(40, "explorer", "finished")
+      ]
+
+      assert %Step{status: :done, started_at: started} =
+               step(Steps.build(events, @claimed_at), "explorer")
+
+      assert started == at(1)
+    end
+
+    test "a start in the same instant as the end is no second run" do
+      events = [ev(40, "reviewer", "finished"), ev(40, "reviewer", "started")]
+      assert step(Steps.build(events, @claimed_at), "reviewer").status == :done
+    end
+
+    test "a second run left behind by a later step keeps the result of the first" do
+      events = [
+        ev(1, "explorer", "started"),
+        ev(40, "explorer", "failed"),
+        ev(60, "explorer", "started"),
+        ev(80, "reviewer", "started")
+      ]
+
+      assert %Step{status: :failed, started_at: started, ended_at: ended, duration_ms: 39_000} =
+               step(Steps.build(events, @claimed_at), "explorer")
+
+      assert {started, ended} == {at(1), at(40)}
+      assert Steps.current(events, @claimed_at) == {"reviewer", at(80)}
+    end
+
+    test "a second run cut off by the end of the claim keeps the result of the first" do
+      events = [
+        ev(1, "explorer", "started"),
+        ev(40, "explorer", "finished"),
+        ev(60, "explorer", "started")
+      ]
+
+      assert %Step{status: :done, started_at: started, ended_at: ended, duration_ms: 39_000} =
+               step(Steps.build(events, @claimed_at, ended: true), "explorer")
+
+      assert {started, ended} == {at(1), at(40)}
+    end
+
+    test "a second review once after_doing has failed is the current step" do
+      events = [
+        ev(1, "reviewer", "started"),
+        ev(40, "reviewer", "finished"),
+        ev(50, "after_doing", "started", %{attempt: 1}),
+        ev(60, "after_doing", "failed", %{attempt: 1}),
+        ev(70, "reviewer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == {"reviewer", at(70)}
+      assert step(Steps.build(events, @claimed_at), "after_doing").status == :failed
+
+      retried = events ++ [ev(90, "after_doing", "started", %{attempt: 2})]
+      assert Steps.current(retried, @claimed_at) == {"after_doing", at(90)}
+    end
+
+    test "a second review beside a running after_doing leaves the hook as the current step" do
+      events = [
+        ev(1, "reviewer", "started"),
+        ev(40, "reviewer", "finished"),
+        ev(50, "after_doing", "started", %{attempt: 1}),
+        ev(70, "reviewer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == {"after_doing", at(50)}
+      assert step(Steps.build(events, @claimed_at), "reviewer").status == :done
+    end
+
+    test "a second review in the instant after_doing failed is not the current step" do
+      events = [
+        ev(40, "reviewer", "finished"),
+        ev(60, "after_doing", "failed", %{attempt: 1}),
+        ev(60, "reviewer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == nil
+    end
+
+    test "a second exploration once the plan has ended holds the implementation back" do
+      events = [
+        ev(1, "explorer", "started"),
+        ev(20, "explorer", "finished"),
+        ev(21, "planner", "started"),
+        ev(40, "planner", "finished"),
+        ev(60, "explorer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == {"explorer", at(60)}
+      steps = Steps.build(events, @claimed_at)
+      assert step(steps, "planner").status == :done
+      assert %Step{status: :pending, started_at: nil} = step(steps, "implementation")
+
+      ended = events ++ [ev(80, "explorer", "finished")]
+      assert Steps.current(ended, @claimed_at) == {"implementation", at(40)}
+    end
+
+    test "a second exploration after the review keeps the time of the implementation" do
+      events = [
+        ev(1, "explorer", "started"),
+        ev(40, "explorer", "finished"),
+        ev(100, "reviewer", "started"),
+        ev(120, "reviewer", "finished"),
+        ev(130, "explorer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == {"explorer", at(130)}
+
+      implementation = events |> Steps.build(@claimed_at) |> step("implementation")
+      assert %Step{status: :done, duration_ms: 60_000} = implementation
+      assert {implementation.started_at, implementation.ended_at} == {at(40), at(100)}
+    end
+
+    test "with two steps running again the later step is the current one" do
+      events = [
+        ev(1, "explorer", "finished"),
+        ev(40, "reviewer", "finished"),
+        ev(70, "reviewer", "started"),
+        ev(80, "explorer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == {"reviewer", at(70)}
+      assert step(Steps.build(events, @claimed_at), "explorer").status == :done
+    end
+
+    test "a second exploration beside a first review leaves the review as the current step" do
+      events = [
+        ev(1, "explorer", "finished"),
+        ev(40, "reviewer", "started"),
+        ev(60, "explorer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at) == {"reviewer", at(40)}
+    end
+
+    test "a second review after the completion leaves the task at its review gate" do
+      events = [
+        ev(40, "reviewer", "finished"),
+        ev(50, "complete", "finished"),
+        ev(60, "before_review", "finished"),
+        ev(70, "reviewer", "started")
+      ]
+
+      assert Steps.current(events, @claimed_at, needs_review: true) == {"review_gate", at(60)}
+
+      assert events |> Enum.reject(&(&1.step == "before_review")) |> Steps.current(@claimed_at) ==
+               nil
+
+      assert step(Steps.build(events, @claimed_at), "reviewer").status == :done
+    end
+
+    test "a claim reported again is no step to go back to" do
+      events = [
+        ev(1, "claim", "finished"),
+        ev(5, "planner", "finished"),
+        ev(6, "claim", "started")
+      ]
+
+      assert step(Steps.build(events, @claimed_at), "claim").status == :done
+      assert {"implementation", _started_at} = Steps.current(events, @claimed_at)
+    end
+
+    test "a completion sent again keeps the end of the first" do
+      events = [ev(70, "complete", "finished"), ev(80, "complete", "started")]
+
+      assert %Step{status: :done, ended_at: ended} =
+               step(Steps.build(events, @claimed_at), "complete")
+
+      assert ended == at(70)
+      assert Steps.current(events, @claimed_at) == nil
+    end
+
     test "after_doing retries show the latest attempt" do
       first = [
         ev(1, "after_doing", "started", %{attempt: 1}),

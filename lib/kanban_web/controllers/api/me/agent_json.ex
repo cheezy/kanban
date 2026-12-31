@@ -23,6 +23,15 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   counted with. The list keeps every agent and the app folds the older ones, as `/agents`
   does: a time stays right in a saved roster, where a yes or no would not.
 
+  Each agent has its `signal`, the worst of its tasks', and `live_reporting`
+  (`Kanban.Agents.Agent.live_reporting?/1`), and each of its `current_tasks` its `via`,
+  `step`, `step_started_at`, `signal`, `last_signal_at`, `failed_hook` and `waiting`
+  (W3440). They are the roster's own values (`Kanban.Agents.Roster`,
+  `Kanban.Agents.TaskStep`, `Kanban.Agents.HookOutcome`), never worked out again here. A
+  failed hook is its name only, never the command or its output, and a wait its kind and
+  start only, the same for the agent's owner and any other member. `signal_minutes` has
+  the limits an app ages a signal by on its own clock.
+
   An app version that shows nothing else of what an agent does gets its state in front of
   `current_task`'s title (`KanbanWeb.API.Me.AgentRowText`, W3413), in the device's
   language. The keys are the same, and `current_tasks` always has the plain titles. For
@@ -49,7 +58,8 @@ defmodule KanbanWeb.API.Me.AgentJSON do
       data: %{
         agents: Enum.map(agents, &agent(&1, reader)),
         goals: Enum.map(goals, &goal/1),
-        idle_hours: Agents.idle_hours()
+        idle_hours: Agents.idle_hours(),
+        signal_minutes: signal_minutes()
       }
     }
   end
@@ -74,10 +84,11 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   """
   def agent(%Agent{} = agent, reader \\ nil) do
     agent
-    |> Map.take([:name, :stuck, :dormant, :today, :last_7d, :via])
+    |> Map.take([:name, :stuck, :signal, :dormant, :today, :last_7d, :via])
     |> Map.merge(work(agent, reader))
     |> Map.merge(%{
       owner: owner(agent.owner),
+      live_reporting: Agent.live_reporting?(agent),
       last_active_at: utc(agent.last_active_at),
       idle_until: Agents.idle_until(agent)
     })
@@ -135,10 +146,37 @@ defmodule KanbanWeb.API.Me.AgentJSON do
 
   defp named_task(_task), do: nil
 
-  # Only these four keys leave: no description or other task content (W3173).
-  # `claimed_at` is already a UTC DateTime, or nil for an unclaimed task.
-  defp held_task(%{identifier: identifier, title: title, column: column, claimed_at: at}),
-    do: %{identifier: identifier, title: title, column: column, claimed_at: at}
+  # The signal limits, named by the state each one starts.
+  defp signal_minutes do
+    %{active_minutes: quiet, silent_minutes: silent} = Agents.signal_thresholds()
+    %{quiet: quiet, silent: silent}
+  end
+
+  # Only these keys leave: no description or other task content (W3173), and nothing a
+  # hook ran or printed (W3440). The times are already UTC DateTimes, or nil: `claimed_at`
+  # for an unclaimed task. An entry built without the live fields has nulls for them.
+  defp held_task(%{identifier: identifier, title: title, column: column, claimed_at: at} = entry) do
+    %{
+      identifier: identifier,
+      title: title,
+      column: column,
+      claimed_at: at,
+      via: Map.get(entry, :via),
+      step: Map.get(entry, :step),
+      step_started_at: Map.get(entry, :step_started_at),
+      signal: Map.get(entry, :signal),
+      last_signal_at: Map.get(entry, :last_signal_at),
+      failed_hook: failed_hook(entry),
+      waiting: waiting(Map.get(entry, :user_wait))
+    }
+  end
+
+  # The outcome of a hook that runs again or passed is there too, so `failed` decides.
+  defp failed_hook(%{failed: true, last_hook_outcome: %{hook: hook}}), do: hook
+  defp failed_hook(_entry), do: nil
+
+  defp waiting(%{kind: kind, started_at: started_at}), do: %{kind: kind, started_at: started_at}
+  defp waiting(_no_wait), do: nil
 
   # Only these two keys leave for a session between tasks (W3258, §13.4).
   # `last_signal_at` is already a UTC DateTime.

@@ -64,13 +64,25 @@ defmodule Kanban.AgentActivity.HeldClaim do
   @doc "The claim with `event` added; unchanged for an event from before the claim."
   @spec add_event(t(), map()) :: t()
   def add_event(%{claim_at: claim_at, events: events} = claim, event) do
-    if DateTime.before?(event.occurred_at, claim_at) do
-      claim
-    else
+    if since?(event, claim_at) do
       round = Rounds.beside(events, event, claim_at, Map.get(claim, :returned_at))
       %{claim | events: insert_event(events, event, round)}
+    else
+      claim
     end
   end
+
+  @doc """
+  Whether `event` is of the claim made at `claim_at`, or a later one: neither dated
+  nor received before it, as an agent whose clock is ahead can date an earlier
+  claim's event after the next claim. The events `held_claims/2` read carry no time
+  of receipt, as that read has compared it. False with no claim time.
+  """
+  @spec since?(map(), DateTime.t() | nil) :: boolean()
+  def since?(_event, nil), do: false
+
+  def since?(%{occurred_at: at} = event, claim_at),
+    do: Enum.all?([at, Map.get(event, :inserted_at) || at], &(not DateTime.before?(&1, claim_at)))
 
   @doc """
   `events` with `event` in its place, oldest first (`occurred_at`, then id),

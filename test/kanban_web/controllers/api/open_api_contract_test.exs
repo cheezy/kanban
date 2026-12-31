@@ -55,11 +55,21 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   # Keys a schema lists but does not require. MeTarget's can_open (W2975) is on
   # every row of both target reads, but a program's member-target rows leave it out;
   # likewise depends_on and hidden_dependency_count (W3165). Every agent has idle_until
-  # and the body idle_hours (W3365), but a roster an older app saved has neither.
+  # and the body idle_hours (W3365), but a roster an older app saved has neither. The
+  # same goes for the live fields of an agent and of its current tasks (W3440).
   @optional_keys %{
     "MeTarget" => ["can_open", "depends_on", "hidden_dependency_count"],
-    "MeAgent" => ["idle_until"],
-    "MeAgents" => ["idle_hours"]
+    "MeAgent" => ["idle_until", "live_reporting", "signal"],
+    "MeAgents" => ["idle_hours", "signal_minutes"],
+    "MeAgentHeldTask" => [
+      "failed_hook",
+      "last_signal_at",
+      "signal",
+      "step",
+      "step_started_at",
+      "via",
+      "waiting"
+    ]
   }
 
   # W2231: routed only so that they can answer 405 Method Not Allowed.
@@ -2258,7 +2268,13 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         last_active_at: ~N[2026-11-20 09:00:00],
         current_task: %{identifier: "W1", title: "T"},
         current_tasks: [
-          %{identifier: "W1", title: "T", column: :doing, claimed_at: ~U[2026-11-20 09:00:00Z]}
+          %{
+            identifier: "W1",
+            title: "T",
+            column: :doing,
+            claimed_at: ~U[2026-11-20 09:00:00Z],
+            user_wait: %{kind: :permission, started_at: ~U[2026-11-20 09:04:00Z]}
+          }
         ],
         between_tasks: [%{activity: "after_goal", last_signal_at: ~U[2026-11-20 09:05:00Z]}],
         today: 1,
@@ -2301,7 +2317,9 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {agent, "MeAgent"},
         {agent.owner, "MeAgentOwner"},
         {agent.current_task, "MeAgentCurrentTask"},
+        {index.data.signal_minutes, "MeAgentSignalMinutes"},
         {hd(agent.current_tasks), "MeAgentHeldTask"},
+        {hd(agent.current_tasks).waiting, "MeAgentWait"},
         {hd(agent.between_tasks), "MeAgentBetweenTask"},
         {goal, "MeAgentGoal"},
         {goal.counts, "MeAgentGoalCounts"},
@@ -2321,24 +2339,77 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       refute Map.has_key?(agent.owner, :email)
     end
 
-    test "a roster saved before idle_until and idle_hours still matches the contract (W3365)",
+    test "a roster saved before the optional keys still matches the contract (W3365, W3440)",
          %{spec: spec, index: index} do
       ref = %{"$ref" => "#/components/schemas/MeAgentsResponse"}
       body = index |> Jason.encode!() |> Jason.decode!()
+      agents = ["data", "agents", Access.all()]
 
       saved =
         body
-        |> pop_in(["data", "idle_hours"])
-        |> elem(1)
-        |> update_in(["data", "agents", Access.all()], &Map.delete(&1, "idle_until"))
+        |> update_in(["data"], &Map.drop(&1, @optional_keys["MeAgents"]))
+        |> update_in(agents, &Map.drop(&1, @optional_keys["MeAgent"]))
+        |> update_in(
+          agents ++ ["current_tasks", Access.all()],
+          &Map.drop(&1, @optional_keys["MeAgentHeldTask"])
+        )
 
-      assert %{"data" => %{"agents" => [agent]} = data} = saved
-      refute Map.has_key?(data, "idle_hours")
-      refute Map.has_key?(agent, "idle_until")
+      assert %{"data" => %{"agents" => [%{"current_tasks" => [held]} = agent]} = data} = saved
+      assert data |> Map.keys() |> Enum.sort() == ~w(agents goals)
+      refute Enum.any?(~w(idle_until live_reporting signal), &Map.has_key?(agent, &1))
+      assert held |> Map.keys() |> Enum.sort() == ~w(claimed_at column identifier title)
 
       for value <- [body, saved] do
         assert KanbanWeb.OpenApiSchemaValidator.validate(value, ref, spec, strict: true) == :ok
       end
+    end
+
+    test "the answer matches the schema with and without live data, in each signal state (W3440)",
+         %{spec: spec, overview: overview} do
+      [%{current_tasks: [task]} = agent] = overview.agents
+      at = ~U[2026-11-20 09:04:00Z]
+
+      live = %{
+        via: "stride:task-runner",
+        step: "implementation",
+        step_started_at: at,
+        last_signal_at: at,
+        user_wait: nil
+      }
+
+      agents = [
+        {:active, %{}},
+        {:quiet, %{column: :review, step: "review_gate"}},
+        {:silent, %{}},
+        {:failed, %{failed: true, last_hook_outcome: %{hook: "after_doing", state: "failed"}}},
+        {:waiting_for_you,
+         %{last_signal_at: nil, user_wait: %{kind: :question, started_at: nil}}},
+        {nil, %{step: nil, step_started_at: nil, last_signal_at: nil}}
+      ]
+
+      overview = %{
+        overview
+        | agents:
+            for {signal, fields} <- agents do
+              held = task |> Map.merge(live) |> Map.merge(fields) |> Map.put(:signal, signal)
+              %{agent | signal: signal, current_tasks: [held]}
+            end
+      }
+
+      json =
+        %{overview: overview, device: nil}
+        |> AgentJSON.index()
+        |> Jason.encode!()
+        |> Jason.decode!()
+
+      ref = %{"$ref" => "#/components/schemas/MeAgentsResponse"}
+      assert KanbanWeb.OpenApiSchemaValidator.validate(json, ref, spec, strict: true) == :ok
+
+      # The list of states is whole: each one is in an agent above.
+      schemas = spec["components"]["schemas"]
+      states = Enum.map(json["data"]["agents"], & &1["signal"])
+      assert schemas["MeAgent"]["properties"]["signal"]["enum"] == states
+      assert schemas["MeAgentHeldTask"]["properties"]["signal"]["enum"] == states
     end
 
     test "the response matches the OpenAPI contract for an old and a new version",
@@ -2391,6 +2462,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       assert schemas["MeAgent"]["properties"]["status"]["enum"] == ~w(working waiting idle)
       assert schemas["MeAgentHeldTask"]["properties"]["column"]["enum"] == ~w(doing review)
+      assert schemas["MeAgentWait"]["properties"]["kind"]["enum"] == UserWait.kinds()
       assert schemas["MeAgentGoal"]["properties"]["status"]["enum"] == ecto_enum(:status)
 
       assert schemas["MeAfterGoalAttempt"]["properties"]["status"]["enum"] ==

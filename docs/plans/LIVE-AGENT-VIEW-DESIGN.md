@@ -335,7 +335,7 @@ A timestamped list of every activity event and hook-run start or outcome for the
 
 Asked for on 2026-12-10, to compare the web and the mobile apps while wrong agent states are being found in the apps (question G of [§4.3](#43-open-questions-for-the-redesign)). It ships first, in Phase 2, in the agent detail panel `/agents` has today, and moves into the live panel in Phase 9 ([§23](#23-phased-delivery)).
 
-A collapsed section at the foot of the panel shows this agent's entry exactly as `GET /api/me/agents` sends it to the viewer's most recently used signed-in device, or to the released app when they have none, with the text an app below 1.1.0 gets in the current task's title ([§13.4](#134-the-mobile-apps)). That covers working, stuck, the current tasks with their `via`, last active, and the signal and step fields once they exist ([§13.4](#134-the-mobile-apps)). It also shows the decisions summary's `agents_working`.
+A collapsed section at the foot of the panel shows this agent's entry exactly as `GET /api/me/agents` sends it to the viewer's most recently used signed-in device, or to the released app when they have none, with the text an app below 1.1.0 gets in the current task's title ([§13.4](#134-the-mobile-apps)). That covers working, stuck, the current tasks and last active. The signal and step fields ([§13.4](#134-the-mobile-apps)) are left out, as the panel shows them itself. It also shows the decisions summary's `agents_working`.
 
 - It shows what the viewer's own app would show, built by the same function as the API response (`KanbanWeb.API.Me.AgentJSON` over the shared roster). It never builds a copy of the payload that could drift from it.
 - It is shown to everyone who can see the agent. It holds nothing the page does not already show, only in the apps' shape.
@@ -631,13 +631,13 @@ The iOS and Android apps show the roster through `GET /api/me/agents` and the `m
 | Change | Detail |
 |---|---|
 | `agents` stays one entry per agent | The shipped iOS app keys a row by owner and name (`AgentRow.id`), so two entries with one name would collide. |
-| New `current_tasks` | Each with `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), and with the live view `step`, `step_started_at`, `signal` and `last_signal_at`. `current_task` stays. |
+| New `current_tasks` | Each with `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), and with the live view `step`, `step_started_at`, `signal`, `last_signal_at`, `failed_hook` (a name only) and `waiting` (W3440). `current_task` stays. |
 | Text for old versions (W3413) | An app version below 1.1.0 gets the agent's state in front of `current_task`'s title, in the device's language, since it shows nothing else of it. No key changes, and `current_tasks` keeps the plain titles. An agent with no task in Doing gets a text too, and one between tasks gets `status` `working` (W3414). |
 | `stuck` stays | True when any current task is Silent (live-capable) or past the 60-minute rule (legacy). A new `signal` on the agent is its worst task's. |
 | `agents_working` | Counts claims and sessions between tasks ([§13.3](#133-roster-rules)). |
 | New `between_tasks` | On each agent: a list of its sessions between tasks, each with `activity` and `last_signal_at`. The session key is never sent to the apps. |
-| Channel | `me:agents` pushes when a claim, a completion or a step changes, and when a heartbeat moves a task out of Quiet or Silent; never on every heartbeat. The apps move Active to Quiet and Silent with time, from `last_signal_at` and the thresholds the payload carries. |
-| Hook output | None exists: the plugins send outcomes only ([§11.3](#113-hook-runs)). The apps may show outcomes later, as additive fields. |
+| Channel | `me:agents` pushes when a claim, a completion or a step changes, when a heartbeat is the first of its claim or ends a silence, and, from W3441, when a heartbeat ends Quiet; never on every heartbeat. The apps move Active to Quiet and Silent with time, from `last_signal_at` and the thresholds the payload carries. |
+| Hook output | None exists: the plugins send outcomes only ([§11.3](#113-hook-runs)). Of an outcome the apps get only the name of a hook that failed, as `failed_hook` on its task (W3440). |
 | Strings and screens | Signal states and step names go in the `mobile` gettext domain in all seven locales. Both apps change in the same task as the contract (`priv/openapi/stride-api.json`, `mix mobile.api`). |
 
 None of these fields is a plan feature: the live view is free on every plan ([§17](#17-permissions-and-plans)).

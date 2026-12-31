@@ -218,7 +218,7 @@ defmodule Kanban.Agents.LivePanel do
   # of this claim's outcomes counts.
   defp current_events(%{sets: sets, events: events}, task_id) do
     claim_at = sets.claims[task_id].claim_at
-    events |> Map.get(task_id, []) |> Enum.reject(&DateTime.before?(&1.occurred_at, claim_at))
+    events |> Map.get(task_id, []) |> Enum.filter(&HeldClaim.since?(&1, claim_at))
   end
 
   defp rebuild(panel, source) do
@@ -364,7 +364,7 @@ defmodule Kanban.Agents.LivePanel do
     shown = shown_tasks(held, completed)
 
     %{
-      header: header(agent, shown, events),
+      header: header(agent, shown, source),
       following: source.following,
       cards: agent |> entries(held, source) |> Cards.build_all(events, source.cards),
       last_completed: last_completed(held, shown),
@@ -451,8 +451,8 @@ defmodule Kanban.Agents.LivePanel do
         :time_spent_minutes
       ])
 
-  defp header(agent, tasks, events) do
-    client = newest_client(tasks, events)
+  defp header(agent, tasks, source) do
+    client = newest_client(tasks, source)
 
     agent
     |> Map.take([
@@ -479,20 +479,19 @@ defmodule Kanban.Agents.LivePanel do
 
   # Only events since each task's claim count, so a task another agent held
   # before never lends this one its plugin.
-  defp newest_client(tasks, events) do
-    for(
-      task <- tasks,
-      event <- Map.get(events, task.id, []),
-      event.client_plugin != nil and since_claim?(event, task),
-      do: event
-    )
+  defp newest_client(tasks, source) do
+    tasks
+    |> Enum.flat_map(&client_events(&1, source))
     |> Enum.max_by(& &1.occurred_at, DateTime, fn -> nil end)
   end
 
-  defp since_claim?(_event, %{claimed_at: nil}), do: false
+  defp client_events(task, %{events: events, starts: starts}) do
+    start = claim_start(task, starts)
 
-  defp since_claim?(%{occurred_at: at}, %{claimed_at: claimed_at}),
-    do: not DateTime.before?(at, claimed_at)
+    events
+    |> Map.get(task.id, [])
+    |> Enum.filter(&(&1.client_plugin != nil and HeldClaim.since?(&1, start)))
+  end
 
   defp last_signal_at(tasks, between_tasks) do
     (tasks ++ between_tasks)

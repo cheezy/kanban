@@ -44,6 +44,8 @@ are enforced, a person whose plan does not include the Stride app gets the
         "owner": {"id": 12, "name": "Sam Rivera"},
         "status": "working",
         "stuck": false,
+        "signal": "active",
+        "live_reporting": true,
         "dormant": false,
         "last_active_at": "2026-11-20T09:14:02Z",
         "idle_until": null,
@@ -53,7 +55,14 @@ are enforced, a person whose plan does not include the Stride app gets the
             "identifier": "W2711",
             "title": "Add the member table",
             "column": "doing",
-            "claimed_at": "2026-11-20T08:40:00Z"
+            "claimed_at": "2026-11-20T08:40:00Z",
+            "via": "stride:task-runner",
+            "step": "implementation",
+            "step_started_at": "2026-11-20T08:52:00Z",
+            "signal": "active",
+            "last_signal_at": "2026-11-20T09:14:02Z",
+            "failed_hook": null,
+            "waiting": null
           }
         ],
         "between_tasks": [
@@ -75,7 +84,8 @@ are enforced, a person whose plan does not include the Stride app gets the
         "hook_failed": false
       }
     ],
-    "idle_hours": 24
+    "idle_hours": 24,
+    "signal_minutes": {"quiet": 2, "silent": 30}
   }
 }
 ```
@@ -87,6 +97,14 @@ unless the server sets another
 `idle_until` is counted with it. The two fields are newer than the rest, so the
 contract does not require them: an older server, or a roster an app saved
 before, has neither.
+
+`signal_minutes` has the two limits an app ages a signal by on its own clock,
+counted from the task's `last_signal_at`: a signal is Quiet from `quiet` minutes
+on, 2 by default, and Silent after more than `silent` minutes, 30 by default, for
+a task in Doing only. They are `active_minutes` and `silent_minutes` of the
+server's `config :kanban, Kanban.Agents`. This field, `signal`, `live_reporting`
+and the live fields of `current_tasks` are newer too, so the contract requires
+none of them either.
 
 ### agents
 
@@ -120,9 +138,9 @@ on `/agents`, so what needs a person is first
 An agent in more than one of these takes the first. A step counts from its
 start, or from the claim when no step is known, and a task in Review from when
 it went there. Equal agents come by name, then by owner, so the order is the
-same on every read until something changes. No key says that an agent waits for
-its user or that its hook failed; only the
-[text for older apps](#the-text-for-older-apps) does.
+same on every read until something changes. `signal`, `failed_hook` and `waiting`
+say why an agent is where it is; an older app gets that as
+[text](#the-text-for-older-apps).
 
 A subagent's work is rolled up under its parent agent, on `/agents` and here
 alike (`Kanban.Agents.list_rolled_up_agents_from/2`). A subagent is named
@@ -158,15 +176,13 @@ still in `goals`.
   return, and a task in Review never makes an agent stuck. Nor does a task
   whose agent [waits for its user](post_tasks_id_activity.md#waiting-for-the-user),
   until its claim runs out: the web `/agents` page shows such an agent as
-  **Waiting for you**. Here it is `working`, as the released apps know no other
-  state for it, and the wait does not make it `stuck`, though another stalled
-  task it holds still does. The key and its meaning are
-  unchanged. The web `/agents` page calls a stalled task
+  **Waiting for you**. Its `status` here is `working` and its `signal`
+  `waiting_for_you`, and the wait does not make it `stuck`, though another stalled
+  task it holds still does. The web `/agents` page calls a stalled task
   **Silent** for an agent that reports live, and **Stuck** only for one that
   does not (see [the signal light](../live-agent-view.md#the-signal-light)).
-  The iPhone and Android apps show Stuck for both until they change in a later
-  release (Phase 11, the mobile apps, in the plan for the live agent view), but
-  for a Silent agent the [text for older apps](#the-text-for-older-apps) says so. The
+  Version 1.0 of the iPhone and Android apps shows Stuck for both, but for a
+  Silent agent the [text for older apps](#the-text-for-older-apps) says so. The
   30 and 60 minutes are defaults: `silent_minutes` and `stuck_minutes` under
   `config :kanban, Kanban.Agents` set them, so a Stride server can run with
   other values.
@@ -174,6 +190,15 @@ still in `goals`.
   Dormant agents are left out of the list, as `/agents` leaves them out, so
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.
+- `signal` is the worst signal of its `current_tasks`: `waiting_for_you`, then
+  `failed`, `silent`, `quiet` and `active`, the states of
+  [the signal light](../live-agent-view.md#the-signal-light) on `/agents`. It is
+  `null` when none of them has one: the agent is on an older plugin, or holds no
+  task.
+- `live_reporting` is `true` when the agent has a signal, a task that reports live
+  or a live session between tasks. It is `false` for an agent on an older plugin
+  and for an idle one, so an app says *No live reporting* only of an agent with a
+  task in Doing.
 - `idle_until` is the ISO 8601 UTC time an idle agent stops being current: its
   `last_active_at` plus `idle_hours`. An app folds an agent whose `idle_until`
   is before now, as `/agents` does (`Kanban.Agents.fold_idle/2`, which compares
@@ -188,10 +213,30 @@ still in `goals`.
   [text in place of `null`](#agents-with-no-task-in-doing).
 - `current_tasks` lists every task the agent holds in Doing or Review, Doing
   first and newest activity first within each, or `[]` when it is idle. Each
-  item carries only `identifier`, `title`, `column` (`doing` or `review`) and
+  item carries only `identifier`, `title`, `column` (`doing` or `review`),
   `claimed_at`, the ISO 8601 UTC time of the claim, or `null` for a task its
-  creator holds without a claim. `current_task` stays for apps that read one
-  task.
+  creator holds without a claim, and its live fields:
+  - `via` is the subagent that claimed the task, or `null` when the agent claimed
+    it itself.
+  - `step` is the [workflow step](post_tasks_id_activity.md) the claim is in, such
+    as `implementation` or `after_doing`, and `step_started_at` when it started.
+    An app shows a step it does not know as *Working*. A task in Review keeps its
+    step, as a rule `review_gate`. Both are `null` when no step is known or none
+    runs, and in Review for an agent that does not report live.
+  - `signal` is the task's own, with the values above. A task in Review is never
+    `silent`. `last_signal_at` is the time it was judged from, for an app to age it
+    by `signal_minutes`. Both are `null` for a claim that has sent no heartbeat,
+    except that a wait gives a signal before the first one.
+  - `failed_hook` is the name of the task's latest hook when it failed or timed
+    out, such as `after_doing`, and `null` once a hook runs again or the task goes
+    back from Review to Doing. The command that failed and its output are never sent. It can be set while `signal` is
+    `null`, as an older plugin sends its hooks' results too.
+  - `waiting` is `null`, or says that the task's agent
+    [waits for its user](post_tasks_id_activity.md#waiting-for-the-user): its
+    `kind`, `permission` or `question`, and its `started_at`. Every member of the
+    board gets the same two, and never what was asked.
+
+  `current_task` stays for apps that read one task.
 - `between_tasks` lists the agent's live sessions between tasks, newest
   signal first, or `[]` when it has none. Each item carries only `activity`,
   the activity the agent last reported (`after_review` or `after_goal`) or

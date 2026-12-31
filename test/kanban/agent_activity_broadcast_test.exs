@@ -23,8 +23,8 @@ defmodule Kanban.AgentActivityBroadcastTest do
 
   @agent "Claude Opus 5.5"
   @payload_keys ~w(agent_name assigned_to_id attempt board_id claimed_by_agent client_plugin
-                   client_version duration_ms failed_command id identifier name occurred_at owner_id
-                   owner_key reason reason_code signal source state step task_id title)a
+                   client_version duration_ms failed_command id identifier inserted_at name occurred_at
+                   owner_id owner_key reason reason_code signal source state step task_id title)a
 
   setup do
     owner = user_fixture()

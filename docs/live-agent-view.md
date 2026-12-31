@@ -314,7 +314,7 @@ The step that is **Running** stands out from the others: it has a tinted backgro
 
 A time is written as *<1s*, *41s* or *3m 12s*. A dash means Stride does not know it. A reason is the text the agent sent, with anything shaped like a credential replaced, and is at most 200 characters long.
 
-Stride works out **Implement** for itself: it starts when **Plan** or **Explore** ends and ends when the next step starts. The time it shows is worked out from those two, not sent by the agent. A hook that ran more than once shows only its latest attempt here. **Hooks** lists them all. When nothing has been recorded it says *No steps recorded yet.*
+Stride works out **Implement** for itself: it starts when **Plan** or **Explore** ends and ends when the next step starts. The time it shows is worked out from those two, not sent by the agent. A step that starts again after it ended, such as a second review, is **Running** again from its new start, as long as no step after it is running. When a later step reports something, or the task is completed, it goes back to its last result. Once it has ended again, its time runs from its first start to its last end. A hook that ran more than once shows only its latest attempt here. **Hooks** lists them all. When nothing has been recorded it says *No steps recorded yet.*
 
 A task that goes back from Review to Doing, by a review that asks for changes or by a move on the board, starts a new round of work under the same claim, which lasts a fresh 60 minutes from then. The step shown as **Running** is always one of the latest round, with its own time. Until the agent reports a step in that round nothing is running, and the task's tile says **Working** with the time since the claim. A step the new round has not reached keeps its result from the round before, until the task is completed again: the steps the agent names in that completion then replace those results. A `before_review` that is still running when the task goes back belongs to the round before. An event counts in the round of the time the agent gave it. One sent without a time counts from when Stride received it, so a late one of those counts in the new round.
 
@@ -399,7 +399,7 @@ The list is read from the most recent tasks on your boards, so a very old task c
 - **Today** and **Last 7 days**, its task counts.
 - **Last active** and **Agents working**.
 
-Each time is in your time zone with its UTC time beside it. It is built the same way as the answer of `GET /api/me/agents`, which the apps use.
+Each time is in your time zone with its UTC time beside it. It is built the same way as the answer of `GET /api/me/agents`, which the apps use. The signal, step, failed hook and wait of that answer are left out, as the page shows them itself.
 
 A line above the list says which version of the app the list is for. Stride takes the app on your most recently used signed-in device: its version, its language, and its time zone for what counts as today. If you are signed in to the app on no device, the list is what the released app gets, in the language and time zone of this page.
 

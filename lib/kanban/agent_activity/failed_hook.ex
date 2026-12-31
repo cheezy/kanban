@@ -67,9 +67,12 @@ defmodule Kanban.AgentActivity.FailedHook do
   defp runs_in?(hook, column) when hook in @in_doing, do: Columns.named?(column, "Doing")
   defp runs_in?(_hook, _column), do: true
 
+  # Received in the claim too, as `Kanban.AgentActivity.held_claims/2` asks: an
+  # agent whose clock is ahead can date an earlier claim's event after this one.
   defp latest_outcome(task_id, claimed_at, returned_at) do
     from(e in ActivityEvent,
       where: e.task_id == ^task_id and e.occurred_at >= ^claimed_at,
+      where: e.inserted_at >= ^claimed_at,
       select: struct(e, ^@fields)
     )
     |> Repo.all()

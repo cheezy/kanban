@@ -140,11 +140,44 @@ defmodule Kanban.AgentActivity.HeldClaimTest do
     end
   end
 
+  describe "since?/2" do
+    test "holds for an event dated and received at the claim or later" do
+      event = event(1, 0, "explorer", "started", %{inserted_at: @base})
+      assert HeldClaim.since?(event, @base)
+    end
+
+    test "is false for an event dated before the claim, however late it was received" do
+      event = event(1, -1, "explorer", "started", %{inserted_at: DateTime.add(@base, 60)})
+      refute HeldClaim.since?(event, @base)
+    end
+
+    test "is false for an event received before the claim, whatever its date" do
+      event = event(1, 60, "explorer", "started", %{inserted_at: DateTime.add(@base, -1)})
+      refute HeldClaim.since?(event, @base)
+    end
+
+    test "goes by the date of an event that carries no time of receipt" do
+      assert 1 |> event(0, "explorer", "started") |> HeldClaim.since?(@base)
+      refute 1 |> event(-1, "explorer", "started") |> HeldClaim.since?(@base)
+    end
+
+    test "is false with no claim time" do
+      refute 1 |> event(0, "explorer", "started") |> HeldClaim.since?(nil)
+    end
+  end
+
   describe "add_event/2" do
     test "ignores an event from before the claim" do
       claim = claim([])
 
       assert HeldClaim.add_event(claim, event(1, -1, "explorer", "started")) == claim
+    end
+
+    test "ignores an event received before the claim, though a clock ahead dated it after" do
+      claim = claim([])
+      ahead = event(1, 30, "explorer", "started", %{inserted_at: DateTime.add(@base, -1)})
+
+      assert HeldClaim.add_event(claim, ahead) == claim
     end
 
     test "keeps an event at the moment of the claim" do

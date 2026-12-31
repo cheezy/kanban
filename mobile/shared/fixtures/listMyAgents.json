@@ -9,6 +9,8 @@
         },
         "status": "working",
         "stuck": false,
+        "signal": "active",
+        "live_reporting": true,
         "dormant": false,
         "last_active_at": "2026-11-20T09:14:02Z",
         "idle_until": null,
@@ -21,13 +23,27 @@
             "identifier": "W2711",
             "title": "Add the member table",
             "column": "doing",
-            "claimed_at": "2026-11-20T08:40:00Z"
+            "claimed_at": "2026-11-20T08:40:00Z",
+            "via": "stride:task-runner",
+            "step": "implementation",
+            "step_started_at": "2026-11-20T08:52:00Z",
+            "signal": "active",
+            "last_signal_at": "2026-11-20T09:14:02Z",
+            "failed_hook": null,
+            "waiting": null
           },
           {
             "identifier": "W2709",
             "title": "List an organization's members",
             "column": "review",
-            "claimed_at": "2026-11-19T16:05:00Z"
+            "claimed_at": "2026-11-19T16:05:00Z",
+            "via": null,
+            "step": "review_gate",
+            "step_started_at": "2026-11-19T17:40:00Z",
+            "signal": "quiet",
+            "last_signal_at": "2026-11-19T17:40:00Z",
+            "failed_hook": null,
+            "waiting": null
           }
         ],
         "today": 3,
@@ -42,6 +58,8 @@
         "owner": null,
         "status": "idle",
         "stuck": false,
+        "signal": null,
+        "live_reporting": false,
         "dormant": false,
         "last_active_at": "2026-11-20T07:02:40Z",
         "idle_until": "2026-11-21T07:02:40Z",
@@ -70,6 +88,10 @@
         "hook_failed": false
       }
     ],
-    "idle_hours": 24
+    "idle_hours": 24,
+    "signal_minutes": {
+      "quiet": 2,
+      "silent": 30
+    }
   }
 }

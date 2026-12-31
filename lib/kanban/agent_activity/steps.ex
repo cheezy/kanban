@@ -18,6 +18,10 @@ defmodule Kanban.AgentActivity.Steps do
       attempts (`Kanban.AgentActivity.Steps.HookRuns`).
     * Within an attempt a finished, failed or skipped event decides the
       status whatever order the events arrived in.
+    * Any other step that starts again after its last end and after everything the
+      later steps reported, such as a second review once `after_doing` failed, is
+      `:current` from that start while no later step runs and the task is not
+      completed. Otherwise it shows its first start and its last end.
     * Implementation is inferred unless reported: it starts when the planner
       finishes or is skipped (or, with the planner not reached, when the
       explorer does), and ends when any later step starts, which is the
@@ -25,8 +29,8 @@ defmodule Kanban.AgentActivity.Steps do
     * The review gate is inferred the same way from `before_review` and ends
       when `after_review` starts. It and `after_review` are omitted unless the
       task needs review or either has an event.
-    * Once a later step has been reached, an earlier step still reported as
-      running is shown as done; at most one step is `:current`.
+    * Once a later step has been reached, an earlier step still in its first run is
+      shown as done; at most one step is `:current`.
 
   Rounds: a task sent back from Review to Doing keeps its claim and starts a new
   round of work at its `returned_to_doing_at`, which callers pass as the option
@@ -98,13 +102,44 @@ defmodule Kanban.AgentActivity.Steps do
   # The steps of one round, from its own events.
   defp round_steps(events, ended) do
     grouped = Enum.group_by(events, &Map.get(&1, :step))
+    again = if !ended, do: running_again(grouped)
 
     ActivityEvent.steps()
     |> Enum.map(&resolve(&1, Map.get(grouped, &1, [])))
     |> infer("implementation", ["planner", "explorer"], grouped)
     |> infer("review_gate", ["before_review"], grouped)
-    |> settle(ended)
+    |> put_running_again(again)
+    |> settle(ended, again)
   end
+
+  # The step the agent went back to and has not ended, as `{name, start}`, or nil:
+  # started again after its own last end and after everything later steps reported,
+  # with none of them still running. A completed round has none.
+  defp running_again(grouped) when is_map_key(grouped, "complete"), do: nil
+
+  defp running_again(grouped) do
+    Enum.find_value(ActivityEvent.steps(), fn name ->
+      start = started_again(name, Map.get(grouped, name, []))
+      if start && not passed?(start, later_events(name, grouped)), do: {name, start}
+    end)
+  end
+
+  defp passed?(start, later) do
+    Enum.any?(later, fn {name, events} ->
+      not DateTime.after?(start.occurred_at, latest(events).occurred_at) or
+        started_again(name, events) != nil or resolve(name, events).status == :running
+    end)
+  end
+
+  defp later_events(name, grouped) do
+    later = Enum.drop(ActivityEvent.steps(), step_index(name) + 1)
+    for step <- later, events = grouped[step], do: {step, events}
+  end
+
+  defp put_running_again(steps, nil), do: steps
+
+  defp put_running_again(steps, {name, start}),
+    do: update_step(steps, name, fn _ended -> step_from(name, start, nil, nil) end)
 
   # A step the latest round only implies, with no start, says less than the
   # result an earlier round has for it.
@@ -293,10 +328,23 @@ defmodule Kanban.AgentActivity.Steps do
       step_from(name, start, terminal, attempt)
     else
       start = events |> Enum.filter(&started?/1) |> earliest()
-      terminal = events |> Enum.filter(&terminal?/1) |> latest()
-      step_from(name, start, terminal, nil)
+      step_from(name, start, last_end(events), nil)
     end
   end
+
+  # The first start after the step's last end, or nil. An instant step never runs
+  # and a hook's runs are its attempts, so a second start of either is no new run.
+  defp started_again(name, events) do
+    ended = last_end(events)
+
+    if ended && name not in (@instant_steps ++ ActivityEvent.hook_steps()) do
+      events
+      |> Enum.filter(&(started?(&1) and DateTime.after?(&1.occurred_at, ended.occurred_at)))
+      |> earliest()
+    end
+  end
+
+  defp last_end(events), do: events |> Enum.filter(&terminal?/1) |> latest()
 
   defp started?(event), do: Map.get(event, :state) == "started"
 
@@ -398,20 +446,25 @@ defmodule Kanban.AgentActivity.Steps do
     end
   end
 
-  # The furthest reached step is the only one that can be current; a running
-  # step before it has been left behind and is shown as done.
-  # After the claim, or the round, has ended, none can.
-  defp settle(steps, ended) do
-    furthest = if !ended, do: steps |> Enum.map(& &1.status) |> last_reached_index()
-
-    steps
-    |> Enum.with_index()
-    |> Enum.map(fn
-      {%Step{status: :running} = step, ^furthest} -> %{step | status: :current}
-      {%Step{status: :running} = step, _index} -> %{step | status: :done}
-      {step, _index} -> step
-    end)
+  # The step running again, or else the furthest reached, is the only one that can be
+  # current: a running step before it is done, and the implementation inferred after
+  # it has not begun. After the claim, or the round, has ended, none can.
+  defp settle(steps, ended, again) do
+    current = if !ended, do: current_index(steps, again)
+    Enum.with_index(steps, &settle_step(&1, &2, current))
   end
+
+  defp settle_step(%Step{status: :running} = step, current, current),
+    do: %{step | status: :current}
+
+  defp settle_step(%Step{status: :running, name: name}, index, current) when index > current,
+    do: %Step{name: name, status: :pending}
+
+  defp settle_step(%Step{status: :running} = step, _index, _current), do: %{step | status: :done}
+  defp settle_step(step, _index, _current), do: step
+
+  defp current_index(_steps, {name, _start}), do: step_index(name)
+  defp current_index(steps, nil), do: steps |> Enum.map(& &1.status) |> last_reached_index()
 
   defp last_reached_index(statuses) do
     statuses

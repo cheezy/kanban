@@ -314,13 +314,17 @@ defmodule KanbanWeb.AgentsChannelActivityTest do
       assert rebuild_in_ms(socket) == nil
       send(socket.channel_pid, :time_passed)
 
-      # Only the time of its last signal is newer.
+      # Only the time of its last signal and the light judged from it are newer.
       assert_push "agents", payload, 1_000
 
-      [before, now] =
-        Enum.map([first, payload], &(&1 |> only_agent() |> Map.delete(:last_active_at)))
+      [before, now] = Enum.map([first, payload], &only_agent/1)
+      changed = [:last_active_at, :signal, :current_tasks]
 
-      assert now == before
+      assert {before.signal, now.signal} == {:quiet, :active}
+      assert Map.drop(now, changed) == Map.drop(before, changed)
+      assert [was] = before.current_tasks
+      assert [is] = now.current_tasks
+      assert Map.drop(is, [:signal, :last_signal_at]) == Map.drop(was, [:signal, :last_signal_at])
       assert checks_in_ms(socket) in 1_790_000..1_802_000
     end
 

@@ -1420,7 +1420,7 @@ The rows marked 1.1 are planned in [Native Mobile Apps 1.1: Plan](NATIVE-MOBILE-
 
 ### 21.1 The live agent view in the apps (1.1)
 
-**The tasks that build this section are in [the 1.1 plan](NATIVE-MOBILE-APPS-1.1-PLAN.md#21-the-live-agent-view).** The plan is newer on two points: the apps keep the row order the server sends, in which an agent that waits for its user and a failed one come before a silent one, and it proposes that waiting state as a fifth beside the four below.
+**The tasks that build this section are in [the 1.1 plan](NATIVE-MOBILE-APPS-1.1-PLAN.md#21-the-live-agent-view).** The server sends five states since W3440: the four of the live agent view and `waiting_for_you`, for an agent that waits for its user. The apps keep the row order the server sends. How they draw the fifth state is still proposed ([decision 3 of the plan](NATIVE-MOBILE-APPS-1.1-PLAN.md#102-proposed)).
 
 Phase 11 of the live agent view ([`LIVE-AGENT-VIEW-DESIGN.md` §23](LIVE-AGENT-VIEW-DESIGN.md#23-phased-delivery)) is the app side of that effort. Decided on 2026-12-16: it is not built with the live agent view. It ships in the **mobile 1.1 release stream**, as part of an app release of each app. The contract changes are those of [`LIVE-AGENT-VIEW-DESIGN.md` §13.4](LIVE-AGENT-VIEW-DESIGN.md#134-the-mobile-apps), restated here so the 1.1 work can be planned from this document.
 
@@ -1452,21 +1452,25 @@ What is left for 1.1 is to show these itself: the signal light and its colours, 
 | Change | Detail |
 |---|---|
 | `agents` stays one entry per agent | Rows are keyed by owner and name, so two entries with one name would collide. |
-| New `current_tasks` | One per claimed task: `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), `step`, `step_started_at`, `signal` and `last_signal_at`. `current_task` stays. |
-| New `signal` on the agent | Its worst task's: `active`, `quiet`, `silent` or `failed`. |
+| New `current_tasks` | One per claimed task: `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), `step`, `step_started_at`, `signal`, `last_signal_at`, `failed_hook` and `waiting` (the `kind` of the wait, `permission` or `question`, and its `started_at`, or null). The step fields are null when the plugin sends no signals. A task in Review keeps its step, as a rule `review_gate`. `current_task` stays. |
+| New `signal` on the agent | Its worst task's: `waiting_for_you`, `failed`, `silent`, `quiet` or `active`, in that order, or null when none has one. |
+| New `live_reporting` on the agent | False for an agent whose plugin sends no signals, and for an idle one. |
 | `stuck` stays | True when any current task is Silent (an agent sending heartbeats) or past the 60-minute rule (an agent on an older plugin). |
 | New `between_tasks` | A list of the agent's sessions between tasks, each with `activity` and `last_signal_at`. The session key is never sent. |
-| Thresholds in the payload | The Quiet and Silent thresholds (2 and 30 minutes by default; configurable on the server). |
-| Channel pushes | On a claim, a completion or a step change, and when a heartbeat moves a task out of Quiet or Silent. Never on every heartbeat. |
-| Hook outcomes | Optional, as later additive fields: the last hook outcome and the Failed state. No hook output exists to send. |
+| New `signal_minutes`, once per answer | The Quiet and Silent thresholds, `quiet` and `silent` (2 and 30 minutes by default; configurable on the server). |
+| Channel pushes | On a claim, a completion or a step change, when a task goes silent, when a heartbeat is the first of its claim or ends a silence, and, from W3441, when a heartbeat ends Quiet. Never on every heartbeat, and not when a task turns Quiet. |
+| Hook outcomes | `failed_hook`, the name of the hook that failed, and the signal `failed`. The command that failed is never sent, and no hook output exists to send. |
 
 **Screen changes.** The Agents screen ([§6.10](#610-agents-goal-progress)), and the status list on a tablet ([§6.15](#615-tablet-review-workspace)), change in four ways:
 
 1. **Each row gets a signal light** with the web's states ([`LIVE-AGENT-VIEW-DESIGN.md` §10.1](LIVE-AGENT-VIEW-DESIGN.md#101-signal-states)):
    - Active is green;
    - Quiet is amber;
-   - Silent is grey and sorted to the top;
-   - Failed is red.
+   - Silent is grey;
+   - Failed is red;
+   - Waiting for you, for an agent that waits for its user, is the fifth state the server sends. Its look is proposed, not decided ([decision 3 of the plan](NATIVE-MOBILE-APPS-1.1-PLAN.md#102-proposed)).
+
+   The rows keep the server's order: waiting for you, failed, silent, waiting for review, in Doing, between tasks, idle.
 
    The app moves a task from Active to Quiet to Silent as time passes. It works this out from `last_signal_at` and the thresholds, with no push.
 2. **The status chip shows the workflow step and the time in it**, such as "W2711 · running checks · after_doing · 4 min", in place of the column and time on task. This closes the hook-chip gap that §6.10 records.

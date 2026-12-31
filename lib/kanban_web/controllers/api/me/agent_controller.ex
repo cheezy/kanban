@@ -3,11 +3,12 @@ defmodule KanbanWeb.API.Me.AgentController do
   The app's Agents tab (W2761, docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md
   §6.10, §7.10):
 
-    * `GET /api/me/agents` returns the agents `/agents` is built from, the older
-      idle ones that page folds included (each has the time it stops being
-      current, `Kanban.Agents.idle_until/1`), and the open goals they work on now
-      or whose after-goal step failed, with each goal's task counts, which never
-      count the goal itself (`Kanban.Agents.list_agents_for_app/2`);
+    * `GET /api/me/agents` returns the agents `/agents` is built from, each with
+      its live state (W3440), the older idle ones that page folds included (each
+      has the time it stops being current, `Kanban.Agents.idle_until/1`), and the
+      open goals they work on now or whose after-goal step failed, with each
+      goal's task counts, which never count the goal itself
+      (`Kanban.Agents.list_agents_for_app/2`);
     * `GET /api/me/goals/:id/after_goal` returns a goal's last `after_goal`
       attempt: its exit code, duration and report time, never its output
       (`Kanban.Tasks.AfterGoalAttempt.last/1`, decision 9).

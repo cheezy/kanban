@@ -2,7 +2,8 @@ defmodule Kanban.Agents.AgentTest do
   @moduledoc """
   The rules the web reads a whole agent's words from: `legacy_stuck?/1` (stuck
   with no signal, an older plugin), `silent?/1` (stuck with one) and
-  `failed_marker?/1` (failed, and the light does not say so).
+  `failed_marker?/1` (failed, and the light does not say so). And the one the apps
+  get, `live_reporting?/1` (W3440).
   """
   use ExUnit.Case, async: true
 
@@ -93,6 +94,34 @@ defmodule Kanban.Agents.AgentTest do
       refute Agent.failed_marker?(%Agent{failed: false, signal: :failed})
       refute Agent.failed_marker?(%{failed: nil})
       refute Agent.failed_marker?(%{})
+    end
+  end
+
+  describe "live_reporting?/1" do
+    test "is true for an agent with a signal" do
+      assert Agent.live_reporting?(%Agent{signal: :active})
+      assert Agent.live_reporting?(%Agent{signal: :waiting_for_you})
+    end
+
+    test "is true when one of its tasks reports live, with or without a signal" do
+      tasks = [%{live_reporting: false}, %{live_reporting: true}]
+
+      assert Agent.live_reporting?(%Agent{current_tasks: tasks})
+      assert Agent.live_reporting?(%Agent{current_tasks: Enum.reverse(tasks)})
+    end
+
+    test "is true for an agent with a session between tasks" do
+      assert Agent.live_reporting?(%Agent{between_tasks: [%{activity: nil}]})
+    end
+
+    test "is false for an agent whose tasks do not report live" do
+      refute Agent.live_reporting?(%Agent{current_tasks: [%{live_reporting: false}]})
+      refute Agent.live_reporting?(%Agent{current_tasks: [%{identifier: "W1"}]})
+    end
+
+    test "is false for an idle agent and for an empty map" do
+      refute Agent.live_reporting?(%Agent{})
+      refute Agent.live_reporting?(%{})
     end
   end
 end

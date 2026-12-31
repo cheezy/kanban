@@ -16,9 +16,9 @@ defmodule Kanban.Agents.HookOutcome do
       attempt has started. Failed is a state on the card, not a status: a
       failed task in Doing still counts as working.
 
-  The fields reach the apps only in Phase 11: `KanbanWeb.API.Me.AgentJSON`
-  keeps its own key list. Until then an old app version gets the failed hook's name as
-  text (`KanbanWeb.API.Me.AgentRowText`).
+  While `failed` is true `KanbanWeb.API.Me.AgentJSON` sends the apps the hook's name
+  alone, as `failed_hook` (W3440), and an app version below 1.1.0 gets it as text too
+  (`KanbanWeb.API.Me.AgentRowText`).
   """
 
   alias Kanban.AgentActivity.HeldClaim

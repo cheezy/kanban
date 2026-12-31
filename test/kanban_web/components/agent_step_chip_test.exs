@@ -185,6 +185,14 @@ defmodule KanbanWeb.AgentStepChipTest do
       assert html =~ "var(--st-review)"
     end
 
+    test "a Review chip whose task keeps its step still says it waits for review" do
+      since = DateTime.add(@now, -7_200)
+      html = render_chip(entry(%{column: :review, step: "review_gate", waiting_since: since}))
+
+      assert html =~ ~s(aria-label="W12: Waiting for review, 2 hours")
+      refute html =~ "Review gate"
+    end
+
     test "shows no time when none is known" do
       html = render_chip(entry(%{column: :review, step: nil, waiting_since: nil}))
 

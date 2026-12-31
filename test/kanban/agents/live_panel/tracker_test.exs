@@ -56,6 +56,19 @@ defmodule Kanban.Agents.LivePanel.TrackerTest do
     assert tracker.source == :events
   end
 
+  test "an event received before the claim is not in its window, whatever its date" do
+    events = [
+      ev(50, "after_doing", "failed", %{inserted_at: DateTime.add(@from, -1)}),
+      ev(20, "explorer", "started", %{inserted_at: @from})
+    ]
+
+    tracker = track(%{}, events, {@from, nil}, false)
+
+    assert Enum.map(tracker.log, & &1.step) == ["explorer"]
+    assert tracker.hooks == []
+    assert step(tracker, "after_doing").status == :pending
+  end
+
   test "workflow_steps fill the steps no event reported and never replace a reported one" do
     events = [ev(1, "explorer", "started"), ev(11, "explorer", "finished")]
 

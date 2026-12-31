@@ -4984,7 +4984,7 @@
       "get": {
         "operationId": "listMyAgents",
         "summary": "The person's agents and the goals they work on",
-        "description": "The Agents tab. agents is the roster /agents is built from. That page folds the idle agents last active more than idle_hours ago into one line; this list keeps them, and idle_until on each agent is when that time comes, for the app to fold them by (null for an agent that is always shown). It is every agent that created or completed a task on a board the person can see, in the order of the /agents tiles (an agent that waits for its user, a failed hook, a Silent or Stuck task, a task waiting for review, working, between tasks, idle; an agent in more than one takes the first), with its status (working with a task in Doing, waiting with one in Review, else idle), stuck (a Doing or Review task with no activity for 60 minutes), dormant (no activity for 14 days), its current Doing task, every task it holds in Doing or Review (current_tasks, Doing first, with each task's column and claim time), its live sessions between tasks (between_tasks, newest signal first, each with only its activity and last signal time, never its session key; such a session leaves status unchanged, except for an app version below 1.1.0, and counts toward the working count) and its completed counts for today and the last 7 days, taken in the device's time zone, else UTC. status, stuck and the current task read only the agent's unarchived tasks, so an archived task left in Doing or Review never makes an agent working, waiting or stuck; an archived task still counts toward the completed counts, last_active_at and dormant. Dormant agents and subagents are left out, as on /agents: a subagent is an agent whose name holds a parenthesised part, such as \"Claude Opus 5.5 (stride:task-runner)\", so every agent in the list has dormant false. An agent that works on two boards is one agent. Its owner is named by id and name only. goals is the open goals that have an agent on them now: the goals of the unarchived agent tasks in Doing or Review, a subagent's included, when the goal is neither completed nor archived, newest first. An archived task left in Doing or Review does not keep its goal on the list. With them, the goals whose after_goal step failed, which usually have no agent on them any more: the ones /agents shows under Needs you, each until a later attempt succeeds or a person marks the goal as finished. A goal's counts are its own tasks and never the goal itself: total and completed count a live task, and an archived task only when it was completed, as the /agents goal rows do; doing, review and blocked count its live tasks. hook_failed is true when the goal still waits on after_goal and the last attempt's exit code is not 0. Boards the person's plan does not unlock are left out of both lists. Plan-gated with the mobile_app feature: the person's plan is checked. Takes a device access token only. Human-readable reference: docs/api/me_agents.md.",
+        "description": "The Agents tab. agents is the roster /agents is built from. That page folds the idle agents last active more than idle_hours ago into one line; this list keeps them, and idle_until on each agent is when that time comes, for the app to fold them by (null for an agent that is always shown). It is every agent that created or completed a task on a board the person can see, in the order of the /agents tiles (an agent that waits for its user, a failed hook, a Silent or Stuck task, a task waiting for review, working, between tasks, idle; an agent in more than one takes the first), with its status (working with a task in Doing, waiting with one in Review, else idle), stuck (a task in Doing with no signal for 30 minutes, or with no activity for 60 when its agent does not report live), its signal (the worst of its tasks') and whether it reports live, dormant (no activity for 14 days), its current Doing task, every task it holds in Doing or Review (current_tasks, Doing first, with each task's column, claim time, subagent, step, signal, failed hook by name only, and wait for the user), its live sessions between tasks (between_tasks, newest signal first, each with only its activity and last signal time, never its session key; such a session leaves status unchanged, except for an app version below 1.1.0, and counts toward the working count) and its completed counts for today and the last 7 days, taken in the device's time zone, else UTC. status, stuck and the current task read only the agent's unarchived tasks, so an archived task left in Doing or Review never makes an agent working, waiting or stuck; an archived task still counts toward the completed counts, last_active_at and dormant. Dormant agents and subagents are left out, as on /agents: a subagent is an agent whose name holds a parenthesised part, such as \"Claude Opus 5.5 (stride:task-runner)\", so every agent in the list has dormant false. An agent that works on two boards is one agent. Its owner is named by id and name only. goals is the open goals that have an agent on them now: the goals of the unarchived agent tasks in Doing or Review, a subagent's included, when the goal is neither completed nor archived, newest first. An archived task left in Doing or Review does not keep its goal on the list. With them, the goals whose after_goal step failed, which usually have no agent on them any more: the ones /agents shows under Needs you, each until a later attempt succeeds or a person marks the goal as finished. A goal's counts are its own tasks and never the goal itself: total and completed count a live task, and an archived task only when it was completed, as the /agents goal rows do; doing, review and blocked count its live tasks. hook_failed is true when the goal still waits on after_goal and the last attempt's exit code is not 0. Boards the person's plan does not unlock are left out of both lists. Plan-gated with the mobile_app feature: the person's plan is checked. Takes a device access token only. Human-readable reference: docs/api/me_agents.md.",
         "tags": [
           "Mobile"
         ],
@@ -12056,6 +12056,29 @@
             "type": "integer",
             "minimum": 1,
             "description": "How many hours after its last activity an idle agent stays current, 24 unless the server sets another. Each agent's idle_until is counted with it. Missing from an older server and from a roster saved before it was added."
+          },
+          "signal_minutes": {
+            "$ref": "#/components/schemas/MeAgentSignalMinutes"
+          }
+        }
+      },
+      "MeAgentSignalMinutes": {
+        "type": "object",
+        "description": "The minutes after which an app moves a signal on by its own clock, counted from last_signal_at: Quiet from quiet minutes on, and Silent after more than silent minutes, for a task in Doing only. Missing from an older server and from a roster saved before it was added.",
+        "required": [
+          "quiet",
+          "silent"
+        ],
+        "properties": {
+          "quiet": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "2 unless the server sets another."
+          },
+          "silent": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "30 unless the server sets another."
           }
         }
       },
@@ -12101,7 +12124,29 @@
           },
           "stuck": {
             "type": "boolean",
-            "description": "A task in Doing or Review with no activity for 60 minutes."
+            "description": "A task in Doing with no signal for signal_minutes.silent minutes when its agent reports live, or with no activity for 60 minutes when it does not. Never for a task in Review, nor for one whose agent waits for its user."
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "quiet",
+                  "silent",
+                  "failed",
+                  "waiting_for_you"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The worst signal of the agent's current tasks: waiting_for_you, then failed, silent, quiet, active. Null when none of them has one: an agent on an older plugin, or one that holds no task. Missing from an older server and from a roster saved before it was added."
+          },
+          "live_reporting": {
+            "type": "boolean",
+            "description": "Whether the agent reports live: it has a signal, a task that reports live or a session between tasks. False for an agent on an older plugin and for an idle one, so say No live reporting only of an agent with a task in Doing. Missing from an older server and from a roster saved before it was added."
           },
           "dormant": {
             "type": "boolean",
@@ -12231,6 +12276,98 @@
             ],
             "format": "date-time",
             "description": "When the task was claimed; null for a task its creator holds without a claim."
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The subagent that claimed the task, or null when the agent claimed it itself. Missing from an older server and from a roster saved before it was added."
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The workflow step the claim is in: before_doing, explorer, planner, implementation, reviewer, after_doing, before_review, review_gate or after_review. Show one you do not know as Working. Null when none is known or none runs. A task in Review keeps its step, as a rule review_gate, when its agent reports live. Missing from an older server and from a roster saved before it was added."
+          },
+          "step_started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When that step started, or null. Missing from an older server and from a roster saved before it was added."
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "quiet",
+                  "silent",
+                  "failed",
+                  "waiting_for_you"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The task's signal when the answer was built. waiting_for_you: its agent waits for its user; failed: its latest hook failed; silent, never for a task in Review; quiet; active. Null when its claim has sent no heartbeat and its agent does not wait. Missing from an older server and from a roster saved before it was added."
+          },
+          "last_signal_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The time the signal was judged from, for an app to age it by signal_minutes. Null with no signal, and it can be null for a task whose agent waits. Missing from an older server and from a roster saved before it was added."
+          },
+          "failed_hook": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the task's latest hook when it failed or timed out, until it runs again; else null. The name only: the command and its output are never sent. It can be set when signal is null. Missing from an older server and from a roster saved before it was added."
+          },
+          "waiting": {
+            "$ref": "#/components/schemas/MeAgentWait",
+            "description": "What the task's agent waits for from its user, or null. Missing from an older server and from a roster saved before it was added."
+          }
+        }
+      },
+      "MeAgentWait": {
+        "type": "object",
+        "description": "An agent's wait for its user: its kind and its start, never what was asked. Every member of the board gets the same.",
+        "required": [
+          "kind",
+          "started_at"
+        ],
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "permission",
+                  "question"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "permission: to be allowed something; question: for an answer."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the wait started, or null when that is not known."
           }
         }
       },

@@ -330,13 +330,23 @@ defmodule Kanban.Agents.ClaimsTest do
                entries([beating], %{})
     end
 
-    test "a Review task carries no step and its review wait start" do
+    test "a Review task whose claim sent a heartbeat carries its step" do
+      review =
+        task(%{id: 50, column: %{name: "Review"}, last_signal_at: ~U[2026-01-01 10:05:00Z]})
+
+      states = %{50 => %{step: "review_gate", step_started_at: @step_at}}
+
+      assert [%{column: :review, step: "review_gate", step_started_at: @step_at}] =
+               entries([review], states)
+    end
+
+    test "a Review task whose claim sent no heartbeat carries only its review wait start" do
       requested = ~U[2026-01-01 11:00:00Z]
 
       review =
         task(%{id: 51, column: %{name: "Review"}, review_requested_at: requested})
 
-      # A state for a Review task is never shown as its step.
+      # Its completion's hook results gave the state, so it is no live step.
       states = %{51 => %{step: "review_gate", step_started_at: @step_at}}
 
       assert [%{column: :review, step: nil, step_started_at: nil, waiting_since: ^requested}] =

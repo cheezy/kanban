@@ -49,7 +49,7 @@ Each channel pushes one event, always with the full state:
 | Channel | Event | Payload |
 |---|---|---|
 | `me:inbox` | `decisions` | The same body as [GET /api/me/decisions](me_decisions.md#get-apimedecisions) for this device: `{"data": {"items": [...], "summary": {...}}}` |
-| `me:agents` | `agents` | The same body as [GET /api/me/agents](me_agents.md#get-apimeagents), taken in the device's time zone: `{"data": {"agents": [...], "goals": [...], "idle_hours": 24}}` |
+| `me:agents` | `agents` | The same body as [GET /api/me/agents](me_agents.md#get-apimeagents), taken in the device's time zone: `{"data": {"agents": [...], "goals": [...], "idle_hours": 24, "signal_minutes": {...}}}` |
 
 The keys are the REST keys, with the same contract: fields are added, never
 removed or renamed.
@@ -97,9 +97,11 @@ longer includes the app after that change, the rebuild closes the channel
 instead. Other messages on the board's task topic, and other
 notifications, are ignored.
 
-Any other heartbeat asks for no rebuild, so
-`last_active_at` can be older than the agent's last heartbeat until the next
-push.
+Any other heartbeat asks for no rebuild, so `last_active_at`, `last_signal_at` and
+`signal` can be older than the agent's last heartbeat until the next push. Nor is
+anything pushed when a signal turns Quiet: the app ages it itself, from
+`last_signal_at` and
+[`signal_minutes`](me_agents.md#get-apimeagents).
 
 The channel checks for three of the changes that come with time alone: a task in
 Doing that goes silent or `stuck`, or whose claim ends while its agent waits for

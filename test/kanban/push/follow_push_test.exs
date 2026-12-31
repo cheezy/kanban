@@ -278,6 +278,15 @@ defmodule Kanban.Push.FollowPushTest do
       assert_dropped(ctx.n)
     end
 
+    test "is sent beside an earlier claim's outcome that a clock ahead dated after it", ctx do
+      ctx.task
+      |> report("after_doing", "finished", -120, %{attempt: 2})
+      |> Ecto.Changeset.change(inserted_at: DateTime.add(DateTime.utc_now(), -3, :hour))
+      |> Repo.update!()
+
+      assert_sent(ctx.n, "The after_doing hook failed on #{ctx.task.identifier}")
+    end
+
     test "is dropped once the task is archived", ctx do
       set(ctx.task, archived_at: ago(0))
       assert_dropped(ctx.n)

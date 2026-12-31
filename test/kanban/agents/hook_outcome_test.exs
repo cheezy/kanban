@@ -143,6 +143,25 @@ defmodule Kanban.Agents.HookOutcomeTest do
       assert held_outcomes(ctx.scope, [fresh(task)]) == %{}
     end
 
+    test "ignores an earlier claim's outcome that a clock ahead dated after the new claim", ctx do
+      task = claim(ctx)
+      ahead = DateTime.utc_now() |> DateTime.add(4, :minute) |> DateTime.to_iso8601()
+      report(ctx, task, [hook("after_doing", "failed", %{"at" => ahead})])
+      assert held_outcomes(ctx.scope, [fresh(task)])[task.id].failed
+
+      {:ok, _} = task |> fresh() |> Tasks.unclaim_task(ctx.owner, nil)
+
+      {:ok, again, _} =
+        Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier, @agent)
+
+      assert held_outcomes(ctx.scope, [fresh(task)]) == %{}
+
+      report(ctx, again, [hook("before_doing", "failed", %{"at" => ahead})])
+
+      assert %{last_hook_outcome: %{hook: "before_doing"}} =
+               held_outcomes(ctx.scope, [fresh(task)])[task.id]
+    end
+
     test "leaves out a board the user cannot read, an unheld task and a completed one", ctx do
       task = claim(ctx)
       report(ctx, task, [hook("after_doing", "failed")])

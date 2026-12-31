@@ -69,6 +69,22 @@
               <code>docs/api/me_agents.md</code>.
             </li>
             <li>
+              <strong>The Stride apps can show the live state of each agent
+              themselves.</strong> <code>GET /api/me/agents</code> and the
+              <code>me:agents</code> channel now carry it as fields, for version
+              1.1 of the apps. Each agent has a <code>signal</code>
+              (<code>active</code>, <code>quiet</code>, <code>silent</code>,
+              <code>failed</code> or <code>waiting_for_you</code>) and
+              <code>live_reporting</code>. Each of its current tasks has the
+              subagent, the step and when it started, the signal and its time,
+              the name of a failed hook, and what its agent waits for from you.
+              The command that failed and the question itself are never sent.
+              <code>signal_minutes</code> has the minutes after which a signal
+              turns Quiet and Silent. Version 1.0 of the apps shows what it
+              showed before. <code>docs/api/me_agents.md</code> describes the
+              fields.
+            </li>
+            <li>
               <strong>The app's Agents tab keeps up by itself.</strong>
               While the tab is open in the Stride app, it now changes when an
               agent goes silent or gets stuck, with nothing from the agent and
@@ -875,6 +891,15 @@
             class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
             style="color: var(--ink-2);"
           >
+            <li>
+              <strong>A step that runs a second time shows as running.</strong>
+              When an agent started its review, its exploration or its plan
+              again after the first one had ended, the Agents page
+              (<code>/agents</code>) and the Stride apps went on showing the
+              task without a step, or as implementing. They now show that step
+              again, with the time since it started again, until the agent
+              reports a later step.
+            </li>
             <li>
               <strong>Up next follows a review that sends a task back.</strong>
               When a review sent back a task that no agent had claimed, an open

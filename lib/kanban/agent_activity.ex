@@ -332,7 +332,9 @@ defmodule Kanban.AgentActivity do
 
   # One row per held task and current-claim event (a single row with a nil
   # event id for a task with none), oldest first. The event join compares each
-  # task's own claim time, so another task's earlier claim never widens it.
+  # task's own claim time, so another task's earlier claim never widens it. An
+  # agent whose clock is ahead can date an event after the next claim, so the
+  # server's own time of receipt has to be in the claim too.
   # `task` is what `Kanban.Agents.LivePanel.Tracker` reads of it; its
   # `workflow_steps` are only on the task's first row, the one `held_claim/1` takes.
   defp held_claim_events(ids) do
@@ -342,7 +344,9 @@ defmodule Kanban.AgentActivity do
       left_join: lc in subquery(latest_claims(ids)),
       on: lc.task_id == t.id,
       left_join: e in ActivityEvent,
-      on: e.task_id == t.id and e.occurred_at >= coalesce(lc.claimed_at, t.claimed_at),
+      on:
+        e.task_id == t.id and e.occurred_at >= coalesce(lc.claimed_at, t.claimed_at) and
+          e.inserted_at >= coalesce(lc.claimed_at, t.claimed_at),
       where: t.id in ^ids and not is_nil(t.assigned_to_id) and not is_nil(t.claimed_at),
       where: t.status != :completed,
       where: ^Columns.name_matches(:column, ClaimHolder.claimed_columns()),
