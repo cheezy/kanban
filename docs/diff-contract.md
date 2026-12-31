@@ -99,6 +99,40 @@ Example truncated diff:
 [diff truncated at 500 lines]
 ```
 
+### Size in bytes
+
+One long line can make a diff of a few lines very large: a minified bundle is often a single line of several megabytes. The server refuses an upload whose array is over 5,000,000 bytes (see **Transport encoding** below), and then every file's diff is lost, not only the large one. So a plugin SHOULD also:
+
+- cut the `diff` of one file at 200,000 bytes, at a line end. Cut inside a line, half a token could be left that no longer looks like one.
+- measure the whole array before it sends it. When it is too large, the plugin SHOULD drop the largest diffs until it fits, and keep an entry for every path.
+- not send the same body again after a `413` or a `422`. The server refuses it again.
+
+A shortened or dropped diff MUST say so in its entry. The marker above stays the last line, because the review panel and the phone approval rules know a cut diff by it, and a line above it gives the reason:
+
+```
+[this diff is over 200 KB: only its start is shown]
+[diff truncated at 500 lines]
+```
+
+```
+[no diff shown: all diffs together were too large to upload]
+[diff truncated at 500 lines]
+```
+
+The server reads the text of these reason lines nowhere, so another plugin can word them differently.
+
+## Files that can hold secrets
+
+The server stores a `diff` as it gets it and removes no secrets from it. So a plugin SHOULD list a file whose name says that it can hold secrets, but never send its content: `.env` files, private keys, and the credential files of common tools, in any folder and letter case, tracked or not, and also when such a file was renamed. The path stays in the array, so the reviewer sees that the file changed:
+
+```json
+{"path": ".env", "diff": "[no diff shown: a file with this name can hold secrets]"}
+```
+
+An example file such as `.env.example` and a public key keep their diff. A file whose patch holds the Stride API token itself is listed the same way, whatever its name. `.stride_auth.md`, which holds that token, is not listed at all.
+
+The phone apps cannot show such an entry as a change, so they do not offer approval there and send the reviewer to the website.
+
 ## Binary files
 
 Plugins MUST NOT attempt to produce a unified-patch diff for binary files (images, compiled artifacts, fonts, etc.). For each binary file the agent touched, emit a `changed_files` entry with `path` set and `diff` set to this exact placeholder:
