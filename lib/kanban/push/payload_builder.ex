@@ -56,8 +56,12 @@ defmodule Kanban.Push.PayloadBuilder do
     * the badge is the person's decisions count, given by the caller;
     * `data` carries `kind` (the event type), `route` (where a tap opens,
       §6.20), `notification_id`, and the ids the route needs: `board_id`,
-      `task_id`, `decision_id`, `target_id` or `comment_id`. It carries no
-      title or name.
+      `task_id`, `decision_id`, `target_id` or `comment_id`. A
+      `review_requested` push also has `review_requested_at`, the submission
+      its notification was made for, which
+      `POST /api/me/reviews/:task_id/request_changes` takes; one made before
+      the notification kept that time has no such key. It carries no title or
+      name.
   """
 
   use Gettext, backend: KanbanWeb.Gettext
@@ -480,6 +484,10 @@ defmodule Kanban.Push.PayloadBuilder do
 
   defp event_ids(%Notification{event_type: :mentioned, metadata: metadata}),
     do: %{comment_id: (metadata || %{})["comment_id"]}
+
+  # The submission the notification was made for, never the task's current one.
+  defp event_ids(%Notification{event_type: :review_requested, metadata: metadata}),
+    do: %{review_requested_at: (metadata || %{})["review_requested_at"]}
 
   defp event_ids(_n), do: %{}
 end

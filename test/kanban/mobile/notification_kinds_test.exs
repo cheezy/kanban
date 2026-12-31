@@ -20,22 +20,48 @@ defmodule Kanban.Mobile.NotificationKindsTest do
   # The quiet-hours summary is the one push that is not an event type.
   @summary_kind "quiet_hours_summary"
 
-  # Turned on from the web only, until version 1.1 of the apps knows them (W3417).
-  @not_in_the_apps ~w(agent_hook_failed agent_silent)
+  # Turned on from the web only, until version 1.1 of each app knows them (W3417).
+  # An app that adds one takes it off its own list.
+  @not_on_ios ~w(agent_hook_failed agent_silent)
+  @not_on_android ~w(agent_hook_failed agent_silent)
 
   # A Kotlin call's arguments, with the calls inside them.
   @arguments ~S/(\((?:[^()"]|"(?:\\.|[^"\\])*"|(?1))*\))/
 
   test "NotificationKind has one case for each kind the server sends" do
-    assert @swift |> read() |> swift_kinds() |> Enum.sort() == app_kinds()
+    assert @swift |> read() |> swift_kinds() |> differences(@not_on_ios) == []
   end
 
   test "the Android kinds match the server's kinds" do
-    assert @kotlin |> read() |> kotlin_kinds() |> Enum.sort() == app_kinds()
+    assert @kotlin |> read() |> kotlin_kinds() |> differences(@not_on_android) == []
   end
 
-  test "the server sends the kinds the apps do not know yet" do
-    assert @not_in_the_apps -- server_kinds() == []
+  test "the server sends the kinds each app does not know yet" do
+    assert @not_on_ios -- server_kinds() == []
+    assert @not_on_android -- server_kinds() == []
+  end
+
+  test "a kind missing from one app only is reported for that app" do
+    # The iPhone has added both kinds, Android neither of them.
+    ios = server_kinds()
+    android = server_kinds() -- ~w(agent_hook_failed agent_silent)
+
+    assert differences(ios, []) == []
+    assert differences(android, ~w(agent_hook_failed agent_silent)) == []
+
+    assert differences(android, []) == [missing: "agent_hook_failed", missing: "agent_silent"]
+  end
+
+  test "a kind left out for an app that has it is reported, so its list is kept short" do
+    assert differences(server_kinds(), ["agent_silent"]) == [unexpected: "agent_silent"]
+  end
+
+  test "a kind no list names, one the server never sends and one listed twice are reported" do
+    kinds = server_kinds()
+
+    assert differences(kinds -- ["mentioned"], []) == [missing: "mentioned"]
+    assert differences(["task_archived" | kinds], []) == [unexpected: "task_archived"]
+    assert differences(["mentioned" | kinds], []) == [unexpected: "mentioned"]
   end
 
   test "the summary push carries the summary kind" do
@@ -162,7 +188,13 @@ defmodule Kanban.Mobile.NotificationKindsTest do
 
   defp read(path), do: @mobile |> Path.join(path) |> File.read!()
 
-  defp app_kinds, do: server_kinds() -- @not_in_the_apps
+  # How one app's kinds differ from the server's, without those that app lacks.
+  defp differences(app_kinds, not_in_the_app) do
+    expected = server_kinds() -- not_in_the_app
+
+    Enum.map(expected -- app_kinds, &{:missing, &1}) ++
+      Enum.map(app_kinds -- expected, &{:unexpected, &1})
+  end
 
   defp server_kinds do
     PushSettings.push_events()

@@ -24,6 +24,7 @@ defmodule Kanban.Push.PushWorkerTest do
   alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Notifications
+  alias Kanban.Notifications.Events
   alias Kanban.Notifications.PushSettings
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Push.APNs
@@ -554,6 +555,24 @@ defmodule Kanban.Push.PushWorkerTest do
 
       expect(APNsMock, :send, fn _device, _payload -> {:error, :service_unavailable} end)
       assert {:error, :unavailable} = perform(n)
+    end
+
+    test "a review push sent late names the submission it was made for", ctx do
+      android = android_device!(ctx)
+      task = pending_review!(ctx)
+      first = %{task | review_requested_at: ~U[2026-11-18 09:30:00Z]}
+      :ok = Events.review_requested(first)
+      n = Kanban.Repo.get_by!(Kanban.Notifications.Notification, task_id: task.id)
+
+      expect(FCMMock, :send, fn _device, _payload -> {:error, :rate_limited} end)
+      assert {:error, :rate_limited} = perform(n)
+
+      # Submitted again before the retry.
+      task
+      |> Ecto.Changeset.change(review_requested_at: ~U[2026-11-18 11:00:00Z])
+      |> Kanban.Repo.update!()
+
+      assert android_message(n, android)["data"]["review_requested_at"] == "2026-11-18T09:30:00Z"
     end
 
     test "hides the title when the Organization's policy says so", ctx do

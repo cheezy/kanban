@@ -65,10 +65,20 @@ requires, and a key with nothing to say is left out:
 | `kind` | The event type, such as `review_requested`, or `quiet_hours_summary` |
 | `route` | Where a tap opens |
 | `notification_id`, `board_id`, `task_id`, `decision_id`, `target_id`, `comment_id` | The ids the route needs |
+| `review_requested_at` | Only in a `review_requested` push: the submission its notification was made for, such as `2026-11-18T09:30:00Z` |
 | `collapse_id` | The collapse id, which the app uses as its notification tag |
 | `title`, `body` | The text the server built for the push, in the device's locale and with hide titles already applied |
 | `count` | The person's decisions count, whenever the payload has a badge. `"0"` means nothing waits, and the notification has no number |
 
+- **The submission of a review.** `review_requested_at` is stored on the
+  notification when it is made, so a push that goes out late names the version it
+  was about. An app sends it back unchanged to
+  `POST /api/me/reviews/:task_id/request_changes`, which answers `409` with
+  `resubmitted` when the task was submitted again meanwhile. The value gives no
+  right by itself: the endpoint still checks who may decide. A notification made
+  before the time was stored sends no such key, so an app opens the review
+  instead. The quiet-hours summary never has it, and opens Now. An iPhone push
+  carries the same key and value.
 - **Silent or visible.** A message with neither `title` nor `body` is silent: the
   app shows nothing for it. It still carries `count` when the payload has a
   badge, since Apple's rule for background pushes does not apply here.

@@ -490,8 +490,10 @@ A biometric check on its own happens only in the app. A compromised app could sk
 - **The notification:**
   - title "W2701 is ready for review";
   - body "Add seat count to org admin page. Tests pass, 1 pattern finding. Holds up 3 tasks.";
-  - one action, **Open review**.
-- **Every notification opens the app.** "There is no Approve on a notification: approving needs the review screen and Face ID."
+  - one action, **Open review**. From 1.1 there is a second, **Request changes**, with a text field ([the 1.1 plan, §2.4](NATIVE-MOBILE-APPS-1.1-PLAN.md#24-request-changes-from-the-notification)).
+- **Every notification opens the app,** and in 1.0 that is all it does. "There is no Approve on a notification: approving needs the review screen and Face ID." That stays so in 1.1: only a request for changes can be sent from the notification of a review.
+  - The push names the submission it is about in `review_requested_at`, stored on the notification when it is made. The app sends it with the notes, and the server answers 409 `resubmitted` when the task was submitted again since ([§7.5](#75-review-api)).
+  - A push without that value, from a notification made before the server stored it, offers no reply and opens the review.
   - On iOS each event type has its own notification category.
   - On Android each event type has its own notification channel, so it can be muted in system settings. The quiet-hours summary has one too, and so does any event the app does not know.
 - **The body's facts come from structured fields only:** verdict counts, the holds-up count and the identifier and title ([§9.4](#94-what-a-notification-and-the-widget-may-show)).

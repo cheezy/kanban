@@ -47,7 +47,12 @@ defmodule Kanban.Push.AndroidMessageDocsTest do
       board_id: 3,
       task_id: 4812,
       url_path: "/targets/977",
-      metadata: %{"status" => "at_risk", "target_date" => "2026-12-01", "comment_id" => 9}
+      metadata: %{
+        "status" => "at_risk",
+        "target_date" => "2026-12-01",
+        "comment_id" => 9,
+        "review_requested_at" => "2026-11-18T09:30:00Z"
+      }
     }
 
     PayloadBuilder.build(notification, %{

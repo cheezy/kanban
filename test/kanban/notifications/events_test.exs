@@ -129,6 +129,66 @@ defmodule Kanban.Notifications.EventsTest do
 
       assert length(rows(:review_requested)) == 2
     end
+
+    test "the notification keeps the submission's time", ctx do
+      task = %{ctx.task | review_requested_at: ~U[2026-11-18 09:30:00Z]}
+
+      :ok = Events.review_requested(task)
+
+      assert submissions(task) == ["2026-11-18T09:30:00Z"]
+    end
+
+    test "a resubmission makes its own notification and leaves the first one's time", ctx do
+      first = %{ctx.task | review_requested_at: ~U[2026-11-18 09:30:00Z]}
+
+      second = %{
+        first
+        | review_requested_at: ~U[2026-11-18 11:00:00Z],
+          updated_at: NaiveDateTime.add(first.updated_at, 90, :minute)
+      }
+
+      :ok = Events.review_requested(first)
+      :ok = Events.review_requested(second)
+
+      assert submissions(ctx.task) == ["2026-11-18T09:30:00Z", "2026-11-18T11:00:00Z"]
+    end
+
+    test "a task with no submission time is still notified, without one", ctx do
+      task = %{ctx.task | review_requested_at: nil}
+
+      :ok = Events.review_requested(task)
+
+      assert [%{metadata: metadata}, _other_member] = rows(:review_requested)
+      assert metadata == %{}
+    end
+
+    test "a completed task's notification has the time the task was stamped with", ctx do
+      task =
+        task_fixture(ctx.cols["Ready"], %{
+          needs_review: true,
+          status: :open,
+          created_by_id: ctx.owner.id
+        })
+
+      {:ok, claimed, _hook} =
+        Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier, "Agent")
+
+      assert {:ok, %Tasks.Task{}, _hooks} =
+               Tasks.complete_task(claimed, ctx.owner, complete_params(), "Agent")
+
+      assert %{review_requested_at: %DateTime{} = at} = Repo.get!(Tasks.Task, task.id)
+      assert submissions(task) == [DateTime.to_iso8601(at)]
+    end
+  end
+
+  # The submission each notification of `task` names, the first one first.
+  defp submissions(task) do
+    :review_requested
+    |> rows()
+    |> Enum.filter(&(&1.task_id == task.id))
+    |> Enum.map(& &1.metadata["review_requested_at"])
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   describe "task_assigned/2" do

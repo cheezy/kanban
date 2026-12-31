@@ -73,6 +73,9 @@ defmodule Kanban.Notifications.Events do
   Notifies every board member with write access (owner or modify) that
   `task` is waiting in Review. The user whose token completed the task is
   included: they are usually the reviewer.
+
+  The metadata keeps the submission's `review_requested_at`, which the push
+  carries so that changes can be requested for that submission only.
   """
   @spec review_requested(Task.t()) :: :ok
   def review_requested(%Task{} = task) do
@@ -278,12 +281,20 @@ defmodule Kanban.Notifications.Events do
     recipients = write_access_members(board_id)
     dedupe_key = "review_requested:#{task.id}:#{unix(task.updated_at)}"
 
-    Notifications.notify(
-      :review_requested,
-      recipients,
-      attrs(task, board_id, "/review", dedupe_key)
-    )
+    attrs =
+      task
+      |> attrs(board_id, "/review", dedupe_key)
+      |> Map.put(:metadata, submission(task))
+
+    Notifications.notify(:review_requested, recipients, attrs)
   end
+
+  # Which submission this is about, so that a push sent late still names it and
+  # not a newer one.
+  defp submission(%Task{review_requested_at: %DateTime{} = at}),
+    do: %{"review_requested_at" => DateTime.to_iso8601(at)}
+
+  defp submission(_task), do: %{}
 
   defp emit_task_assigned(%Task{assigned_to_id: nil}, _actor), do: :ok
   defp emit_task_assigned(%Task{assigned_to_id: id}, %{id: id}), do: :ok

@@ -862,6 +862,124 @@ defmodule Kanban.Push.PayloadTest do
     end
   end
 
+  describe "the submission a review push names" do
+    @requested_at "2026-11-18T09:30:00Z"
+    @submission %{"review_requested_at" => @requested_at}
+
+    defp review_data(attrs, context_attrs \\ %{}),
+      do: build(notification(:review_requested, attrs), context(context_attrs)).data
+
+    defp apns_payload(payload),
+      do: APNs.build_notification(%Device{push_token: "t"}, payload, "com.example.app").payload
+
+    # Whether any form of the push has the key at all, with or without a value.
+    defp names_submission?(payload) do
+      [payload.data, android(payload).data, apns_payload(payload)]
+      |> Enum.flat_map(&Map.keys/1)
+      |> Enum.any?(&(to_string(&1) == "review_requested_at"))
+    end
+
+    test "review_requested carries review_requested_at" do
+      assert review_data(%{metadata: @submission}).review_requested_at == @requested_at
+    end
+
+    test "APNs and FCM get the same string" do
+      payload = build(notification(:review_requested, %{metadata: @submission}), context())
+
+      assert android(payload).data["review_requested_at"] == @requested_at
+      assert apns_payload(payload)["review_requested_at"] == @requested_at
+    end
+
+    test "it is there with hidden titles, and in no text" do
+      payload =
+        build(
+          notification(:review_requested, %{metadata: @submission}),
+          context(hide_titles: true)
+        )
+
+      assert payload.data.review_requested_at == @requested_at
+      refute "#{payload.title} #{payload.body}" =~ "2026-11-18"
+    end
+
+    test "no other kind carries it" do
+      others = @push_events -- [:review_requested]
+
+      carrying =
+        for type <- others,
+            metadata = Map.merge(event_notification(type).metadata, @submission),
+            subject = %{identifier: "W2701", title: "T", name: "N"},
+            payload =
+              build(%{event_notification(type) | metadata: metadata}, context(subject: subject)),
+            names_submission?(payload),
+            do: type
+
+      assert :mentioned in others
+      assert carrying == []
+    end
+
+    test "a held push keeps the first submission's time" do
+      # The decision in the list is the task's newest submission by then.
+      resubmitted =
+        Map.merge(decision_item(), %{
+          since: ~U[2026-11-18 11:00:00Z],
+          review_requested_at: ~U[2026-11-18 11:00:00Z]
+        })
+
+      data = review_data(%{metadata: @submission}, %{decision: resubmitted})
+
+      assert data.review_requested_at == @requested_at
+      assert data.decision_id == "review:task:4812"
+    end
+
+    test "each submission's own notification names its own time" do
+      later = %{"review_requested_at" => "2026-11-18T11:00:00Z"}
+
+      assert review_data(%{metadata: @submission}).review_requested_at == @requested_at
+
+      assert review_data(%{id: 502, metadata: later}).review_requested_at ==
+               "2026-11-18T11:00:00Z"
+    end
+
+    test "an old notification builds a push without the key" do
+      empty = build(notification(:review_requested, %{metadata: %{}}), context())
+      none = build(notification(:review_requested, %{metadata: nil}), context())
+
+      refute names_submission?(empty)
+      refute names_submission?(none)
+      assert empty.title == "W2701 is ready for review"
+      assert none == empty
+    end
+
+    test "the rest of its data is unchanged" do
+      old = review_data(%{metadata: %{}})
+
+      assert old == %{
+               kind: "review_requested",
+               route: "review",
+               notification_id: 501,
+               board_id: 3,
+               task_id: 4812,
+               decision_id: "review:task:4812"
+             }
+
+      assert review_data(%{metadata: @submission}) ==
+               Map.put(old, :review_requested_at, @requested_at)
+    end
+
+    test "a summary carries no review_requested_at" do
+      refute names_submission?(PayloadBuilder.summary(1, "en"))
+      refute names_submission?(PayloadBuilder.summary(3, "en"))
+    end
+
+    test "a summary keeps its count" do
+      summary = PayloadBuilder.summary(3, "en")
+
+      assert summary.badge == 3
+      assert android(summary).data["count"] == "3"
+      assert summary.data == %{kind: "quiet_hours_summary", route: "now"}
+    end
+  end
+
   describe "the Android message" do
     @named_subject %{identifier: "W2701", title: "Add seat count", name: "Q4 launch"}
 

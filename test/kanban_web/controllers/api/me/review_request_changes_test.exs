@@ -15,6 +15,10 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
   alias Kanban.Accounts.Scope
   alias Kanban.AuditLog
   alias Kanban.Devices.Nonce
+  alias Kanban.Notifications.Events
+  alias Kanban.Notifications.Notification
+  alias Kanban.Push.Payload
+  alias Kanban.Push.PayloadBuilder
   alias Kanban.Repo
   alias Kanban.Reviews.Approval
   alias Kanban.Reviews.ApprovalChallenge
@@ -411,6 +415,93 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
                ctx.phone.token
                |> post_json("/api/me/reviews/#{decided.id}/approval_challenge", %{}, nil)
                |> json_response(400)
+
+      assert undecided?(task)
+    end
+  end
+
+  describe "the submission a review push names (W3442)" do
+    # The data of the push for the notification the person got about `task`, as
+    # the strings that APNs and FCM carry.
+    defp pushed(task, user) do
+      :ok = Events.review_requested(task)
+
+      Notification
+      |> where(event_type: :review_requested, task_id: ^task.id, user_id: ^user.id)
+      |> Repo.one!()
+      |> PayloadBuilder.build(%{
+        locale: "en",
+        hide_titles: false,
+        badge: 1,
+        subject: %{identifier: task.identifier, title: task.title},
+        decision: nil
+      })
+      |> Payload.string_data()
+    end
+
+    defp reply(push), do: %{body() | "review_requested_at" => push["review_requested_at"]}
+
+    defp resubmit!(task, at) do
+      task |> Repo.reload!() |> Ecto.Changeset.change(review_requested_at: at) |> Repo.update!()
+    end
+
+    test "the pushed value is accepted, and answers 409 after a resubmission", ctx do
+      task = pending_task!(ctx.review)
+      push = pushed(task, ctx.user)
+
+      resubmit!(task, ~U[2026-11-18 11:00:00Z])
+
+      assert %{
+               "error" => "resubmitted",
+               "review" => %{"review_requested_at" => "2026-11-18T11:00:00Z"}
+             } = ctx.phone |> request_changes(task.id, reply(push)) |> json_response(409)
+
+      assert undecided?(task)
+      assert Repo.get!(Task, task.id).review_notes == nil
+
+      # The first submission's own push is accepted while it is the current one.
+      resubmit!(task, @requested_at)
+
+      assert ctx.phone |> request_changes(task.id, reply(push)) |> json_response(200)
+      assert Repo.get!(Task, task.id).review_notes == @notes
+    end
+
+    test "the stamp of a real submission is accepted as it was pushed", ctx do
+      # Stamped by the move into Review, not by the test.
+      doing = column_fixture(ctx.board, %{name: "Doing", position: 3})
+      task = doing |> task_fixture() |> Ecto.Changeset.change(needs_review: true)
+      assert {:ok, task} = task |> Repo.update!() |> Tasks.move_task(ctx.review, 0)
+
+      push = task |> Repo.reload!() |> pushed(ctx.user)
+
+      assert ctx.tablet |> request_changes(task.id, reply(push)) |> json_response(200)
+    end
+
+    test "a push built after the resubmission still names the first one, and answers 409", ctx do
+      task = pending_task!(ctx.review)
+      :ok = Events.review_requested(task)
+      resubmit!(task, ~U[2026-11-18 09:30:01Z])
+
+      # Only the notification of the first submission exists; emitting it again
+      # makes no second one.
+      push = pushed(task, ctx.user)
+
+      assert push["review_requested_at"] == @stamp
+
+      assert %{"error" => "resubmitted"} =
+               ctx.phone |> request_changes(task.id, reply(push)) |> json_response(409)
+
+      assert undecided?(task)
+    end
+
+    test "the pushed value gives no right by itself", ctx do
+      task = pending_task!(ctx.review)
+      push = pushed(task, ctx.user)
+      {_device, tokens} = device_with_tokens_fixture(Scope.for_user(user_fixture()), %{})
+
+      assert %{token: tokens.access_token}
+             |> request_changes(task.id, reply(push))
+             |> json_response(404) == %{"error" => "Not Found"}
 
       assert undecided?(task)
     end
