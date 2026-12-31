@@ -96,7 +96,7 @@ defmodule KanbanWeb.ImportLive.NewTest do
       assert has_element?(
                view,
                "#import-agent-notice",
-               "Supported agents: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode."
+               "Supported agents: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode, Pi."
              )
 
       assert has_element?(view, "#import-agent-notice", "only started and done work")

@@ -35,6 +35,13 @@
       "entry_point": "/rewrite-epic",
       "example_ids": [41, 42],
       "example": "/rewrite-epic 41 42"
+    },
+    {
+      "runtime": "pi",
+      "plugin": "stride-pi-import",
+      "entry_point": "/skill:stride-import-rewrite-epic",
+      "example_ids": [41, 42],
+      "example": "/skill:stride-import-rewrite-epic 41 42"
     }
   ]
 }

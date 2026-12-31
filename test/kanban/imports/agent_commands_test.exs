@@ -50,7 +50,8 @@ defmodule Kanban.Imports.AgentCommandsTest do
                :codex_cli,
                :copilot_cli,
                :gemini_cli,
-               :opencode
+               :opencode,
+               :pi
              ]
 
       for {name, runtime} <- [
@@ -58,7 +59,8 @@ defmodule Kanban.Imports.AgentCommandsTest do
             {"codex_cli", :codex_cli},
             {"copilot_cli", :copilot_cli},
             {"gemini_cli", :gemini_cli},
-            {"opencode", :opencode}
+            {"opencode", :opencode},
+            {"pi", :pi}
           ],
           do: assert(AgentCommands.from_param(name) == {:ok, runtime})
     end

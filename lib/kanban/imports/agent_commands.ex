@@ -19,7 +19,7 @@ defmodule Kanban.Imports.AgentCommands do
   """
 
   @typedoc "An agent runtime with an import plugin variant."
-  @type runtime :: :claude_code | :codex_cli | :copilot_cli | :gemini_cli | :opencode
+  @type runtime :: :claude_code | :codex_cli | :copilot_cli | :gemini_cli | :opencode | :pi
 
   @typedoc "A runtime's plugin and the entry point that starts a rewrite."
   @type entry :: %{runtime: runtime(), plugin: String.t(), entry_point: String.t()}
@@ -37,7 +37,12 @@ defmodule Kanban.Imports.AgentCommands do
       entry_point: "/stride-import-rewrite-epic"
     },
     %{runtime: :gemini_cli, plugin: "stride-gemini-import", entry_point: "/rewrite-epic"},
-    %{runtime: :opencode, plugin: "stride-opencode-import", entry_point: "/rewrite-epic"}
+    %{runtime: :opencode, plugin: "stride-opencode-import", entry_point: "/rewrite-epic"},
+    %{
+      runtime: :pi,
+      plugin: "stride-pi-import",
+      entry_point: "/skill:stride-import-rewrite-epic"
+    }
   ]
 
   @doc "Every runtime's entry, in the order the run page offers them."

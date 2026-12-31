@@ -519,6 +519,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
              "/stride-import-rewrite-epic"},
             {"gemini_cli", "Gemini CLI", "stride-gemini-import", "/rewrite-epic"},
             {"opencode", "OpenCode", "stride-opencode-import", "/rewrite-epic"},
+            {"pi", "Pi", "stride-pi-import", "/skill:stride-import-rewrite-epic"},
             {"claude_code", "Claude Code", "stride-import", "/stride-import:rewrite-epic"}
           ] do
         tab = "#rewrite-runtime-#{runtime}[role=tab]"
@@ -596,7 +597,8 @@ defmodule KanbanWeb.ImportLive.ShowTest do
                 {"codex_cli", "Codex CLI"},
                 {"copilot_cli", "GitHub Copilot CLI"},
                 {"gemini_cli", "Gemini CLI"},
-                {"opencode", "OpenCode"}
+                {"opencode", "OpenCode"},
+                {"pi", "Pi"}
               ],
               do: assert(text(view, "#rewrite-runtime-#{runtime}") == name)
 

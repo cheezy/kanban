@@ -233,6 +233,7 @@ defmodule KanbanWeb.ImportLive.RewriteList do
   def runtime_name(:copilot_cli), do: "GitHub Copilot CLI"
   def runtime_name(:gemini_cli), do: "Gemini CLI"
   def runtime_name(:opencode), do: "OpenCode"
+  def runtime_name(:pi), do: "Pi"
 
   @doc "The names of every runtime that can run a rewrite, separated by commas."
   @spec runtime_names() :: String.t()

@@ -93,6 +93,10 @@ under that same goal.
   - Gemini CLI: `stride-gemini-import`. It also needs a few lines in the
     project's `.geminiignore`, which its README gives.
   - OpenCode: `stride-opencode-import`
+  - Pi: `stride-pi-import`. A separate review of the draft also needs the
+    `stride-pi` plugin and your model provider's API key in an environment
+    variable; the README has the version and the details. Without them one
+    session drafts and reviews, and the draft says so.
 
 ## Step by step
 
@@ -431,9 +435,12 @@ When the import has finished, the run page lists each rewrite. One whose
 issues have files shows **Preparing** until they are copied, usually a few
 minutes; when Jira is slow or limits requests it can take longer. The page
 updates by itself, and then shows the command to run. Choose your agent in the
-tabs above the list: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI or
-OpenCode. The page then shows the command for that agent, and the rest of this
-step is the same for each of them. In Claude Code, for example:
+tabs above the list: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI,
+OpenCode or Pi. The page then shows the command for that agent. The rest of this
+step is the same for each of them, with two exceptions: in Pi the second agent
+below needs more setup (see [Before you start](#before-you-start)), and in Codex
+CLI, GitHub Copilot CLI and Pi the agent does not read PDF files. In Claude Code,
+for example:
 
 ```
 /stride-import:rewrite-epic 41 42
@@ -446,9 +453,10 @@ that command in your agent. Add `--dry-run`
 the first time to see a draft without sending it. Add `--with-files` to have
 the plugin download the files copied for each rewrite, so the agent reads the
 screenshots and documents and names the tasks each one belongs to; without it,
-no file is copied onto the tasks at sign-off. For each rewrite the plugin
-fetches the epic's frozen bundle, drafts a goal and its tasks, has a second
-agent check the draft's coverage, and sends the draft to Stride. Nothing
+no file is copied onto the tasks at sign-off. When your agent does not read PDF
+files, check the drafted tasks against each PDF yourself. For each rewrite the
+plugin fetches the epic's frozen bundle, drafts a goal and its tasks, has a
+second agent check the draft's coverage, and sends the draft to Stride. Nothing
 reaches a board until you sign it off.
 
 An issue whose text looks like it holds a credential is **held out** of the
@@ -765,7 +773,7 @@ does not yet:
 - start a run or list runs from the Imports page (an operator starts it);
 - import into a personal workspace, or let anyone but an org-admin import;
 - rewrite with an agent other than Claude Code, Codex CLI, GitHub Copilot CLI,
-  Gemini CLI and OpenCode;
+  Gemini CLI, OpenCode and Pi;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
 - offer custom field mapping, or matching a person to a Stride user by hand;
