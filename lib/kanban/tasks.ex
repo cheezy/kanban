@@ -156,7 +156,7 @@ defmodule Kanban.Tasks do
   defdelegate move_to_backlog(scope, board, task), to: MoveToBacklog, as: :move
   defdelegate get_task_for_app(scope, id), to: AppTasks
   defdelegate get_goal_for_app(scope, id), to: AppTasks
-  defdelegate capture_task(scope, board, attrs), to: AppTasks
+  defdelegate capture_task(scope, board, attrs, opts \\ []), to: AppTasks
 
   # ── Dependency delegations ─────────────────────────────────────────
 

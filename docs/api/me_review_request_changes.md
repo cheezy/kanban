@@ -98,6 +98,8 @@ Both review decisions, this route and
 take an optional `Idempotency-Key` header. A phone on a train can send a
 decision and lose the answer; without a key its retry would find the review
 already decided and answer `409`.
+[A captured task](me_tasks.md#retrying-a-capture-safely-idempotency-key) takes
+the same header.
 
 ```http
 Idempotency-Key: 4f8e2a6c-1b3d-4e5f-8a7b-9c0d1e2f3a4b

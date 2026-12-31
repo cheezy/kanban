@@ -63,6 +63,9 @@ defmodule KanbanWeb.API.Me.FallbackController do
       `:move_failed` are `422 {"error": reason, "message"}`
       (`MeTaskRefusal`); and `:backlog_wip_limit_reached` is `422 {"error":
       "wip_limit_reached", "message"}` with a message about Backlog.
+    * `:idempotency_key_reused`, a task captured with an `Idempotency-Key`
+      already used for another one (W3443), is `409 {"error":
+      "idempotency_key_reused", "message"}` (`Error`), and never says which.
     * `{:rate_limited, retry_after_ms}`, the app approval's per-device limit,
       is `429 {"error": "rate_limited", "message": message}` (`Error`) with a
       `retry-after` header in seconds.
@@ -270,6 +273,15 @@ defmodule KanbanWeb.API.Me.FallbackController do
     |> json(%{
       error: "wip_limit_reached",
       message: "Backlog has no room for this task under its WIP limit."
+    })
+  end
+
+  def call(conn, {:error, :idempotency_key_reused}) do
+    conn
+    |> put_status(:conflict)
+    |> json(%{
+      error: "idempotency_key_reused",
+      message: "This Idempotency-Key was already used for another task. Send a new key."
     })
   end
 

@@ -19,6 +19,20 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>A task sent twice from an app is saved once.</strong>
+              <code>POST /api/me/tasks</code> accepts an optional
+              <code>Idempotency-Key</code> header, for version 1.1 of the apps.
+              When a phone loses the answer and sends the same task again with
+              the same key within 24 hours, Stride answers with the task it
+              already made. The same key with another task is refused with
+              <code>409 idempotency_key_reused</code>. A key belongs to one
+              device, and a repeat never shows a task the person can no longer
+              read. Stride keeps only hashes and the task's id with the key,
+              never the title or text. Without the header, and so for version
+              1.0 of the apps, nothing changes.
+              <code>docs/api/me_tasks.md</code> describes it.
+            </li>
+            <li>
               <strong>Make one target wait for another.</strong> Every target
               can now depend on other targets. Its owner adds and removes them on
               the <strong>Edit Target</strong> page. The target's page lists what

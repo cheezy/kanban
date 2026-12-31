@@ -108,6 +108,16 @@ defmodule KanbanWeb.API.Me.FallbackControllerTest do
              }
     end
 
+    test "a reused Idempotency-Key answers 409 without naming the first task", %{conn: conn} do
+      assert conn
+             |> FallbackController.call({:error, :idempotency_key_reused})
+             |> json_response(409) == %{
+               "error" => "idempotency_key_reused",
+               "message" =>
+                 "This Idempotency-Key was already used for another task. Send a new key."
+             }
+    end
+
     test "a changeset in the device's locale is translated, English without a device",
          %{conn: conn} do
       changeset =

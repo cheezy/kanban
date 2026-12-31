@@ -27,6 +27,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias Kanban.AgentActivity.Report
   alias Kanban.AgentActivity.UserWait
   alias Kanban.ApiTokens
+  alias Kanban.Devices.Nonces
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.DiffHighlighter
   alias Kanban.Reviews.MobileReview
@@ -39,6 +40,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias KanbanWeb.API.Me.DeviceJSON
   alias KanbanWeb.API.Me.FallbackController
   alias KanbanWeb.API.Me.GoalJSON
+  alias KanbanWeb.API.Me.Idempotent
   alias KanbanWeb.API.Me.MeJSON
   alias KanbanWeb.API.Me.NotificationSettingsController
   alias KanbanWeb.API.Me.NotificationSettingsJSON
@@ -1835,9 +1837,9 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert header["name"] == "Idempotency-Key"
       assert header["in"] == "header"
       assert header["required"] == false
-      assert header["description"] =~ KanbanWeb.API.Me.Idempotent.bad_key_message()
+      assert header["description"] =~ Idempotent.bad_key_message()
       assert header["description"] =~ "24 hours"
-      assert Kanban.Devices.Nonces.valid_key?(header["example"])
+      assert Nonces.valid_key?(header["example"])
 
       for path <- [@approve_path, @request_changes_path] do
         assert %{"$ref" => "#/components/parameters/IdempotencyKey"} in get_in(spec, [
@@ -1853,6 +1855,33 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       assert example(spec, @request_changes_path, "200")["data"]["review_status"] ==
                "changes_requested"
+    end
+
+    test "the capture documents an optional Idempotency-Key header (W3443)", %{spec: spec} do
+      parameters = spec["components"]["parameters"]
+      header = parameters["CaptureIdempotencyKey"]
+
+      assert Map.take(header, ["name", "in", "required", "schema"]) ==
+               Map.take(parameters["IdempotencyKey"], ["name", "in", "required", "schema"])
+
+      assert header["required"] == false
+      assert Nonces.valid_key?(header["example"])
+
+      for fragment <- [
+            Idempotent.bad_key_message(),
+            "24 hours",
+            "idempotency_key_reused"
+          ] do
+        assert header["description"] =~ fragment
+      end
+
+      operation = get_in(spec, ["paths", "/api/me/tasks", "post"])
+
+      assert %{"$ref" => "#/components/parameters/CaptureIdempotencyKey"} in operation[
+               "parameters"
+             ]
+
+      assert operation["description"] =~ "Idempotency-Key"
     end
 
     test "the approve description documents the canonical signing string", %{spec: spec} do
@@ -2231,6 +2260,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {{move, "post", "422", "wipLimitReached"}, {:error, :backlog_wip_limit_reached}},
         {{move, "post", "422", "moveFailed"}, {:error, :move_failed}},
         {{capture, "post", "403", "forbidden"}, {:error, :forbidden}},
+        {{capture, "post", "409", nil}, {:error, :idempotency_key_reused}},
         {{capture, "post", "422", "noBacklogColumn"}, {:error, :no_backlog_column}},
         {{capture, "post", "422", "wipLimitReached"}, {:error, :backlog_wip_limit_reached}},
         {{capture, "post", "422", "goalRefused"},

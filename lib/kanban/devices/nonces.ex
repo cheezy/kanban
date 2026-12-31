@@ -1,9 +1,10 @@
 defmodule Kanban.Devices.Nonces do
   @moduledoc """
   The device nonce store (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md
-  §7.5, §8): the first result of an app review decision sent with an
-  `Idempotency-Key` header, kept for 24 hours so a retried request replays
-  it instead of answering 409.
+  §7.5, §8): the first result of an app review decision, or of a task captured
+  in the app, sent with an `Idempotency-Key` header, kept for 24 hours so a
+  retried request replays it instead of answering 409 or making a second
+  task.
 
   ## How a key is stored
 
@@ -23,11 +24,20 @@ defmodule Kanban.Devices.Nonces do
   A result is kept for at least 24 hours: the expiry is rounded up to the
   next whole second.
 
+  ## A captured task
+
+  A capture has no task yet, and a decided review refuses a second decision
+  while nothing refuses a second task. So `capture_key/3` leaves the request
+  out of the row's hash and keeps its digest beside the created task's id:
+  the same key sent with another request finds the first row, and
+  `captured_task_id/2` refuses it. Neither the task's title nor its text is
+  stored, so a replay reads the task again, as the person may see it now.
+
   ## Running the action once
 
-  A decision calls `claim/2` as the first statement of its own commit
-  transaction, and `record/2` with the decided task as the last, so a claim
-  is only ever committed together with its result and a failed decision
+  A decision or a capture calls `claim/2` as the first statement of its own
+  commit transaction, and `record/2` with the task as the last, so a claim
+  is only ever committed together with its result and a failed action
   stores nothing. Two parallel requests with one key both insert into the
   unique index on `(device_id, kind, key_hash)`: the second waits until the
   first transaction ends, then finds the committed row and is told to replay
@@ -105,6 +115,45 @@ defmodule Kanban.Devices.Nonces do
   end
 
   @doc """
+  The idempotency key `key` sent by `device` with a task to capture, where
+  `request` is the task's fields, encoded. The row is found by the device and
+  the key alone, so the same key sent with another request is found too, and
+  refused by `captured_task_id/2`.
+
+  What is stored is the created task's id and a digest of `request`. The
+  digest covers the key as well, which is never stored, so a task's text
+  cannot be guessed from it.
+  """
+  @spec capture_key(Device.t(), String.t(), String.t()) :: IdempotencyKey.t()
+  def capture_key(%Device{id: device_id}, key, request)
+      when is_binary(key) and is_binary(request) do
+    request_hash = DeviceToken.hash_token("capture_request:v1:#{key}:#{request}")
+
+    %IdempotencyKey{
+      device_id: device_id,
+      key_hash: DeviceToken.hash_token("idempotency:v1:capture:#{key}"),
+      request_hash: request_hash,
+      status: 201,
+      render: &%{task_id: &1.id, request_sha256: request_hash}
+    }
+  end
+
+  @doc """
+  The id of the task the first request with `key`, a `capture_key/3`, made:
+  `{:ok, id}`, or `{:error, :idempotency_key_reused}` when the key was first
+  sent with another request. `nonce` is the stored result `find_replay/2` or
+  `claim/2` returned for the key.
+  """
+  @spec captured_task_id(IdempotencyKey.t(), Nonce.t()) ::
+          {:ok, integer()} | {:error, :idempotency_key_reused}
+  def captured_task_id(%IdempotencyKey{request_hash: hash}, %Nonce{
+        response_body: %{"task_id" => id, "request_sha256" => hash}
+      }),
+      do: {:ok, id}
+
+  def captured_task_id(%IdempotencyKey{}, %Nonce{}), do: {:error, :idempotency_key_reused}
+
+  @doc """
   The stored result for `key`, unexpired at `now`: `{:ok, nonce}` with its
   `response_status` and `response_body`, or `:none`. `nil` (no key sent) is
   always `:none`.
@@ -128,7 +177,7 @@ defmodule Kanban.Devices.Nonces do
   end
 
   @doc """
-  Claims `key` at `now`, inside the decision's transaction, before anything
+  Claims `key` at `now`, inside the action's transaction, before anything
   else it does. Returns `:ok` for a new key or one whose 24 hours ran out, or
   `{:error, {:replay, nonce}}` when an unexpired result is stored for it. A
   parallel claim of the same key waits for this transaction to end. `nil`
@@ -172,20 +221,21 @@ defmodule Kanban.Devices.Nonces do
   end
 
   @doc """
-  Stores `task`, the decided task, as the result of the claimed `key`: status
-  200 and the body `key.render` makes of it, as JSON would send it. `nil` (no
-  key sent) stores nothing. Call it in the transaction that claimed the key.
+  Stores `task`, the decided or captured task, as the result of the claimed
+  `key`: `key.status` and the body `key.render` makes of it, as JSON would
+  send it. `nil` (no key sent) stores nothing. Call it in the transaction that
+  claimed the key.
   """
   @spec record(IdempotencyKey.t() | nil, Task.t()) :: :ok
   def record(nil, _task), do: :ok
 
-  def record(%IdempotencyKey{render: render} = key, %Task{} = task) do
+  def record(%IdempotencyKey{render: render, status: status} = key, %Task{} = task) do
     body = task |> render.() |> Jason.encode!() |> Jason.decode!()
 
     {1, _rows} =
       key
       |> key_query()
-      |> Repo.update_all(set: [response_status: 200, response_body: body])
+      |> Repo.update_all(set: [response_status: status, response_body: body])
 
     :ok
   end

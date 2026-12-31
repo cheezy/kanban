@@ -7,6 +7,7 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
   # async: false - some tests switch the global :plans_enforced application env on.
   use KanbanWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [order_by: 2, where: 2, where: 3]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
@@ -20,10 +21,13 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
   alias Kanban.Boards
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns
+  alias Kanban.Columns.Column
+  alias Kanban.Devices.Nonce
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
+  alias KanbanWeb.API.Me.Idempotent
 
   @forbidden %{"error" => "Forbidden", "message" => "This needs write access to the board."}
   @not_found %{"error" => "Not Found"}
@@ -56,6 +60,22 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
 
   defp move(token, task_id), do: post_json(token, "/api/me/tasks/#{task_id}/move_to_backlog", %{})
   defp capture(token, body), do: post_json(token, "/api/me/tasks", body)
+
+  defp capture(token, body, key) do
+    token
+    |> authed()
+    |> put_req_header("content-type", "application/json")
+    |> with_key(key)
+    |> post("/api/me/tasks", Jason.encode!(body))
+  end
+
+  # A list is the header sent once per value, as a client that repeats it does.
+  defp with_key(conn, keys) when is_list(keys) do
+    headers = Enum.map(keys, &{"idempotency-key", &1})
+    %{conn | req_headers: headers ++ conn.req_headers}
+  end
+
+  defp with_key(conn, key), do: put_req_header(conn, "idempotency-key", key)
 
   defp add_comments!(scope, task, count) do
     for n <- 1..count do
@@ -613,6 +633,428 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
                ctx.phone |> capture(capture_body(ctx.board)) |> json_response(422)
 
       refute Repo.get_by(Task, title: "Captured")
+    end
+  end
+
+  describe "POST /api/me/tasks with an Idempotency-Key (W3443)" do
+    @key "4f8e2a6c-1b3d-4e5f-8a7b-9c0d1e2f3a4b"
+    @reused %{
+      "error" => "idempotency_key_reused",
+      "message" => "This Idempotency-Key was already used for another task. Send a new key."
+    }
+
+    defp captured, do: Task |> where([t], t.created_via == :mobile) |> order_by(:id) |> Repo.all()
+    defp captured_count, do: length(captured())
+    defp nonces, do: Repo.all(Nonce)
+
+    # Runs `fun` once, in the test process, right after its first query on
+    # `device_nonces`: the request has found no stored result and not yet
+    # claimed the key.
+    defp after_first_lookup(fun) do
+      test_pid = self()
+      handler_id = "first-nonce-lookup-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == test_pid and metadata[:source] == "device_nonces" do
+            :telemetry.detach(handler_id)
+            fun.()
+          end
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+    end
+
+    # A whole capture from another process, answered before this returns.
+    defp capture_meanwhile(token, body, key) do
+      test_pid = self()
+
+      after_first_lookup(fn ->
+        request = Elixir.Task.async(fn -> capture(token, body, key) end)
+        response = Elixir.Task.await(request)
+        send(test_pid, {:meanwhile, response.status, Jason.decode!(response.resp_body)})
+      end)
+    end
+
+    test "a repeated capture answers with the first task", ctx do
+      body = capture_body(ctx.board, %{"description" => "One sentence about it."})
+      first = ctx.phone |> capture(body, @key) |> json_response(201)
+      assert first["data"]["title"] == "Captured"
+
+      # The answer was lost: the app sends the same task again, and again.
+      repeat = capture(ctx.phone, body, @key)
+      assert json_response(repeat, 201) == first
+      assert get_resp_header(repeat, "cache-control") == ["private, no-store"]
+      assert ctx.phone |> capture(body, @key) |> json_response(201) == first
+
+      assert [%Task{id: id}] = captured()
+      assert id == first["data"]["id"]
+    end
+
+    test "only one task and one telemetry event exist after the repeat", ctx do
+      attach_telemetry([:kanban, :task, :creation])
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      %{"data" => %{"id" => id}} =
+        ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      assert ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      assert_received {:telemetry_event, [:kanban, :task, :creation], %{count: 1},
+                       %{task_id: ^id}}
+
+      refute_received {:telemetry_event, [:kanban, :task, :creation], _, _}
+      assert_received {Kanban.Tasks, :task_created, %Task{id: ^id}}
+      refute_received {Kanban.Tasks, :task_created, _}
+
+      assert captured_count() == 1
+      assert TaskHistory |> where(task_id: ^id) |> Repo.aggregate(:count) == 1
+      assert length(nonces()) == 1
+    end
+
+    test "the nonce row holds the task's id and a digest, never its title or text", ctx do
+      body = capture_body(ctx.board, %{"title" => "Zebra", "description" => "Giraffe"})
+      %{"data" => %{"id" => id}} = ctx.phone |> capture(body, @key) |> json_response(201)
+
+      assert [%Nonce{kind: :idempotency, response_status: 201, response_body: stored} = row] =
+               nonces()
+
+      assert %{"task_id" => ^id, "request_sha256" => _digest} = stored
+      assert map_size(stored) == 2
+
+      text = row |> Map.from_struct() |> Map.delete(:__meta__) |> inspect(limit: :infinity)
+      for secret <- ["Zebra", "Giraffe", @key], do: refute(text =~ secret)
+    end
+
+    test "a repeat with the fields in another order or an ignored key is the same task", ctx do
+      first = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      again =
+        capture_body(ctx.board, %{
+          "board_id" => to_string(ctx.board.id),
+          "description" => nil,
+          "status" => "completed"
+        })
+
+      assert ctx.phone |> capture(again, @key) |> json_response(201) == first
+      assert captured_count() == 1
+    end
+
+    test "a call with no key makes a task each time", ctx do
+      first = ctx.phone |> capture(capture_body(ctx.board)) |> json_response(201)
+      second = ctx.phone |> capture(capture_body(ctx.board)) |> json_response(201)
+
+      refute first["data"]["id"] == second["data"]["id"]
+      assert captured_count() == 2
+      assert nonces() == []
+    end
+
+    test "a call with no key after one with a key makes its own task", ctx do
+      first = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+      second = ctx.phone |> capture(capture_body(ctx.board)) |> json_response(201)
+
+      refute first["data"]["id"] == second["data"]["id"]
+      assert length(nonces()) == 1
+    end
+
+    test "another key makes another task from the same body", ctx do
+      first = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+      second = ctx.phone |> capture(capture_body(ctx.board), "another") |> json_response(201)
+
+      refute first["data"]["id"] == second["data"]["id"]
+      assert captured_count() == 2
+    end
+
+    test "a changed body with the same key is refused", ctx do
+      other_board = ai_optimized_board_fixture(ctx.user)
+      body = capture_body(ctx.board, %{"description" => "First"})
+      assert ctx.phone |> capture(body, @key) |> json_response(201)
+
+      for change <- [
+            %{"title" => "Captured again"},
+            %{"title" => "captured"},
+            %{"description" => "Second"},
+            %{"description" => nil},
+            %{"type" => "defect"},
+            %{"board_id" => other_board.id}
+          ] do
+        assert ctx.phone |> capture(Map.merge(body, change), @key) |> json_response(409) ==
+                 @reused,
+               inspect(change)
+      end
+    end
+
+    test "the refusal makes no task", ctx do
+      first = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+      [row] = nonces()
+
+      other = capture_body(ctx.board, %{"title" => "Something else"})
+      assert ctx.phone |> capture(other, @key) |> json_response(409) == @reused
+
+      assert captured_count() == 1
+      refute Repo.get_by(Task, title: "Something else")
+
+      # The first task still answers its own retry, and a new key sends the other.
+      assert nonces() == [row]
+      assert ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201) == first
+      assert ctx.phone |> capture(other, "another") |> json_response(201)
+    end
+
+    test "text moved between the title and the description is a changed body", ctx do
+      # Both read "Sync fails offline" when the fields are run together.
+      body = capture_body(ctx.board, %{"title" => "Sync fails", "description" => " offline"})
+      assert ctx.phone |> capture(body, @key) |> json_response(201)
+
+      moved = capture_body(ctx.board, %{"title" => "Sync", "description" => " fails offline"})
+      assert ctx.phone |> capture(moved, @key) |> json_response(409) == @reused
+    end
+
+    test "two devices may use the same key", ctx do
+      {_tablet, tablet} = device_with_tokens_fixture(ctx.scope, %{device_class: :tablet})
+
+      assert ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      # The other device's body is its own: a changed one is not refused.
+      other = capture_body(ctx.board, %{"title" => "From the tablet"})
+
+      assert %{"data" => %{"title" => "From the tablet"}} =
+               tablet.access_token |> capture(other, @key) |> json_response(201)
+
+      assert length(nonces()) == 2
+    end
+
+    test "each device gets its own task", ctx do
+      {_tablet, tablet} = device_with_tokens_fixture(ctx.scope, %{device_class: :tablet})
+      body = capture_body(ctx.board)
+
+      phone_task = ctx.phone |> capture(body, @key) |> json_response(201)
+      tablet_task = tablet.access_token |> capture(body, @key) |> json_response(201)
+      refute phone_task["data"]["id"] == tablet_task["data"]["id"]
+
+      assert ctx.phone |> capture(body, @key) |> json_response(201) == phone_task
+      assert tablet.access_token |> capture(body, @key) |> json_response(201) == tablet_task
+      assert captured_count() == 2
+    end
+
+    test "a device of another account never gets the first person's task", ctx do
+      {member, member_phone} = member_token(ctx.board, ctx.user, :modify)
+      body = capture_body(ctx.board)
+
+      mine = ctx.phone |> capture(body, @key) |> json_response(201)
+      theirs = member_phone |> capture(body, @key) |> json_response(201)
+
+      refute theirs["data"]["id"] == mine["data"]["id"]
+      assert Repo.get!(Task, theirs["data"]["id"]).created_by_id == member.id
+    end
+
+    test "a stranger with the key and body gets the board's 404", ctx do
+      {_device, stranger} = device_with_tokens_fixture(user_scope_fixture(user_fixture()))
+      assert ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      assert stranger.access_token
+             |> capture(capture_body(ctx.board), @key)
+             |> json_response(404) == @not_found
+
+      assert captured_count() == 1
+    end
+
+    test "an empty, malformed or repeated key is a 400 and makes no task", ctx do
+      for key <- ["", String.duplicate("k", 256), "has space", "tab\t", ["one", "two"]] do
+        assert ctx.phone |> capture(capture_body(ctx.board), key) |> json_response(400) ==
+                 %{"error" => "Bad Request", "message" => Idempotent.bad_key_message()},
+               inspect(key)
+      end
+
+      assert captured() == []
+      assert nonces() == []
+    end
+
+    test "the longest and the shortest key are accepted", ctx do
+      for key <- [String.duplicate("k", 255), "k"] do
+        first = ctx.phone |> capture(capture_body(ctx.board), key) |> json_response(201)
+        assert ctx.phone |> capture(capture_body(ctx.board), key) |> json_response(201) == first
+      end
+
+      assert captured_count() == 2
+    end
+
+    test "a refused capture leaves the key unused for the corrected one", ctx do
+      # Refused by the cast, by the task's own fields and by the WIP limit.
+      task_fixture(ctx.cols["Backlog"])
+
+      for title <- ["", String.duplicate("t", 256)] do
+        assert %{"errors" => %{"title" => [_]}} =
+                 ctx.phone
+                 |> capture(capture_body(ctx.board, %{"title" => title}), @key)
+                 |> json_response(422)
+      end
+
+      full = ctx.cols["Backlog"] |> Ecto.Changeset.change(wip_limit: 1) |> Repo.update!()
+
+      assert %{"error" => "wip_limit_reached"} =
+               ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(422)
+
+      assert nonces() == []
+      full |> Ecto.Changeset.change(wip_limit: 0) |> Repo.update!()
+
+      corrected = capture_body(ctx.board, %{"title" => "Corrected"})
+
+      assert %{"data" => %{"title" => "Corrected"}} =
+               ctx.phone |> capture(corrected, @key) |> json_response(201)
+
+      assert captured_count() == 1
+    end
+
+    test "a repeat is answered though Backlog filled up, was renamed or went read-only", ctx do
+      {member, token} = member_token(ctx.board, ctx.user, :modify)
+      first = token |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      ctx.cols["Backlog"] |> Ecto.Changeset.change(wip_limit: 1) |> Repo.update!()
+      assert token |> capture(capture_body(ctx.board), @key) |> json_response(201) == first
+
+      BoardUser
+      |> Repo.get_by!(board_id: ctx.board.id, user_id: member.id)
+      |> Ecto.Changeset.change(access: :read_only)
+      |> Repo.update!()
+
+      # They may still read the task, and no other one is made for them.
+      assert token |> capture(capture_body(ctx.board), @key) |> json_response(201) == first
+      assert token |> capture(capture_body(ctx.board), "another") |> json_response(403)
+
+      ctx.cols["Backlog"]
+      |> Repo.reload!()
+      |> Ecto.Changeset.change(name: "Ideas")
+      |> Repo.update!()
+
+      renamed = token |> capture(capture_body(ctx.board), @key) |> json_response(201)
+      assert renamed["data"]["id"] == first["data"]["id"]
+      assert captured_count() == 1
+    end
+
+    test "a repeat after the task was deleted is a 404 and makes no other", ctx do
+      %{"data" => %{"id" => id}} =
+        ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      {:ok, _deleted} = Task |> Repo.get!(id) |> Tasks.delete_task(ctx.user)
+
+      assert ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(404) ==
+               @not_found
+
+      assert captured() == []
+    end
+
+    test "a repeat after the task moved and changed answers with it as it is now", ctx do
+      %{"data" => %{"id" => id}} =
+        ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      task = Repo.get!(Task, id)
+      add_comments!(ctx.scope, task, 1)
+      {:ok, _moved} = Tasks.move_task(task, ctx.cols["Ready"], 0)
+      Task |> Repo.get!(id) |> Ecto.Changeset.change(title: "Renamed") |> Repo.update!()
+
+      assert %{
+               "data" => %{
+                 "id" => ^id,
+                 "title" => "Renamed",
+                 "column" => %{"name" => "Ready"},
+                 "comments" => [%{"content" => "comment 1"}]
+               }
+             } = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      assert captured_count() == 1
+    end
+
+    test "a repeat after the task moved to a board the person cannot see is a 404", ctx do
+      %{"data" => %{"id" => id}} =
+        ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      hidden = ai_optimized_board_fixture(user_fixture())
+      column = Repo.get_by!(Column, board_id: hidden.id, name: "Backlog")
+      Task |> Repo.get!(id) |> Ecto.Changeset.change(column_id: column.id) |> Repo.update!()
+
+      assert ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(404) ==
+               @not_found
+
+      assert captured_count() == 1
+    end
+
+    test "a repeat by a person who lost the board is a 404, changed body or not", ctx do
+      {member, token} = member_token(ctx.board, ctx.user, :modify)
+      assert token |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      BoardUser |> Repo.get_by!(board_id: ctx.board.id, user_id: member.id) |> Repo.delete!()
+
+      assert token |> capture(capture_body(ctx.board), @key) |> json_response(404) == @not_found
+      assert captured_count() == 1
+
+      # A changed body is refused without a word about the first task.
+      changed = capture_body(ctx.board, %{"title" => "Other"})
+      assert token |> capture(changed, @key) |> json_response(409) == @reused
+    end
+
+    test "a key past its 24 hours makes a new task", ctx do
+      first = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+      Repo.update_all(Nonce, set: [expires_at: DateTime.add(DateTime.utc_now(:second), -1)])
+
+      second = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+      refute second["data"]["id"] == first["data"]["id"]
+
+      # The key now answers with the second.
+      assert ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201) == second
+      assert length(nonces()) == 1
+    end
+
+    test "two calls at once make one task", ctx do
+      answers =
+        1..2
+        |> Enum.map(fn _n ->
+          Elixir.Task.async(fn ->
+            response = capture(ctx.phone, capture_body(ctx.board), @key)
+            {response.status, Jason.decode!(response.resp_body)}
+          end)
+        end)
+        |> Enum.map(&Elixir.Task.await(&1, 10_000))
+
+      assert [{201, first}, {201, first}] = answers
+      assert [%Task{id: id}] = captured()
+      assert first["data"]["id"] == id
+    end
+
+    test "the second call gets the first task or a clear retry answer", ctx do
+      attach_telemetry([:kanban, :task, :creation])
+
+      # The first call commits after the second found no stored result and
+      # before it claims the key, so the claim itself sends it the first task.
+      capture_meanwhile(ctx.phone, capture_body(ctx.board), @key)
+      second = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      assert_received {:meanwhile, 201, ^second}
+      assert captured_count() == 1
+      assert_received {:telemetry_event, [:kanban, :task, :creation], _, _}
+      refute_received {:telemetry_event, [:kanban, :task, :creation], _, _}
+    end
+
+    test "the second of two calls gets the first task though it took the last WIP place", ctx do
+      ctx.cols["Backlog"] |> Ecto.Changeset.change(wip_limit: 1) |> Repo.update!()
+
+      capture_meanwhile(ctx.phone, capture_body(ctx.board), @key)
+      second = ctx.phone |> capture(capture_body(ctx.board), @key) |> json_response(201)
+
+      assert_received {:meanwhile, 201, ^second}
+      assert captured_count() == 1
+    end
+
+    test "two calls at once with one key and two bodies make one task and refuse one", ctx do
+      capture_meanwhile(ctx.phone, capture_body(ctx.board), @key)
+      other = capture_body(ctx.board, %{"title" => "Other"})
+
+      assert ctx.phone |> capture(other, @key) |> json_response(409) == @reused
+      assert_received {:meanwhile, 201, %{"data" => %{"title" => "Captured"}}}
+      assert [%Task{title: "Captured"}] = captured()
     end
   end
 

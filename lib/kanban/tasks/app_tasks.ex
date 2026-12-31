@@ -2,7 +2,7 @@ defmodule Kanban.Tasks.AppTasks do
   @moduledoc """
   The task lookup and the quick capture of the Stride app (W2760,
   docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §6.11, §7.10), called as
-  `Kanban.Tasks.get_task_for_app/2` and `Kanban.Tasks.capture_task/3`, and
+  `Kanban.Tasks.get_task_for_app/2` and `Kanban.Tasks.capture_task/4`, and
   its goal lookup (W2761), called as `Kanban.Tasks.get_goal_for_app/2`.
 
   A task is found as the web finds its board (`Kanban.Boards.get_board/2`):
@@ -14,7 +14,7 @@ defmodule Kanban.Tasks.AppTasks do
   task is found, as the web's task page shows it.
 
   A capture creates a work or defect task in the board's Backlog through the
-  web's create path (`Kanban.Tasks.create_task/2`), so positions, the
+  web's create path (`Kanban.Tasks.Creation.create_task/3`), so positions, the
   identifier, the WIP limit, the history row and the board broadcast are
   those of a task created on the web. Only the title, the description and
   the type come from the caller; the column, `created_via: :mobile` and the
@@ -29,6 +29,7 @@ defmodule Kanban.Tasks.AppTasks do
   alias Kanban.Boards.Board
   alias Kanban.Columns
   alias Kanban.Columns.Column
+  alias Kanban.Devices.Nonce
   alias Kanban.Repo
   alias Kanban.Tasks.Creation
   alias Kanban.Tasks.Task
@@ -113,23 +114,33 @@ defmodule Kanban.Tasks.AppTasks do
   more task (`{:error, :backlog_wip_limit_reached}`). A title or description
   the task schema refuses is `{:error, changeset}`.
 
+  `opts` takes `:idempotency`, the `Kanban.Devices.IdempotencyKey` the request
+  was sent with (`Kanban.Devices.Nonces.capture_key/3`), stored with the task
+  in one transaction. When a result is already stored for it, nothing is
+  created and the result is `{:error, {:replay, nonce}}`.
+
   Returns `{:ok, task}` with its `:column` and `:labels` loaded.
   """
-  @spec capture_task(Scope.t() | nil, Board.t(), capture()) ::
+  @spec capture_task(Scope.t() | nil, Board.t(), capture(), keyword()) ::
           {:ok, Task.t()}
           | {:error,
              :forbidden
              | :no_backlog_column
              | :backlog_wip_limit_reached
+             | {:replay, Nonce.t()}
              | Ecto.Changeset.t()}
-  def capture_task(scope, %Board{} = board, attrs) when is_map(attrs) do
+  def capture_task(scope, %Board{} = board, attrs, opts \\ []) when is_map(attrs) do
     with :ok <- authorize_write(scope, board),
          {:ok, type} <- capture_type(attrs),
          {:ok, backlog} <- fetch_backlog(board) do
-      backlog
-      |> Creation.create_task(capture_attrs(scope, attrs, type))
-      |> created()
+      create_captured(backlog, capture_attrs(scope, attrs, type), opts)
     end
+  end
+
+  defp create_captured(backlog, attrs, opts) do
+    backlog
+    |> Creation.create_task(attrs, Keyword.take(opts, [:idempotency]))
+    |> created()
   end
 
   # Only these keys reach the task: the app's form has no other field.
@@ -182,5 +193,6 @@ defmodule Kanban.Tasks.AppTasks do
 
   defp created({:ok, task}), do: {:ok, Repo.preload(task, [:column, :labels])}
   defp created({:error, :wip_limit_reached}), do: {:error, :backlog_wip_limit_reached}
+  defp created({:error, {:replay, %Nonce{}}} = replay), do: replay
   defp created({:error, %Ecto.Changeset{} = changeset}), do: {:error, changeset}
 end

@@ -13,7 +13,10 @@ defmodule KanbanWeb.API.Me.TaskController do
       Ready, or an expired claim from Doing, to the end of Backlog
       (`Kanban.Tasks.move_to_backlog/3`);
     * `POST /api/me/tasks` captures a work or defect task into a board's
-      Backlog with `created_via: "mobile"` (`Kanban.Tasks.capture_task/3`).
+      Backlog with `created_via: "mobile"` (`Kanban.Tasks.capture_task/4`).
+      It takes an optional `Idempotency-Key` header
+      (`KanbanWeb.API.Me.Idempotent`): a retry with the same key within 24
+      hours is answered with the task the first request made (W3443).
 
   It runs behind the `:device_api` pipeline, so `:current_scope` and
   `:current_device` come from `KanbanWeb.Plugs.AuthenticateDeviceToken`.
@@ -37,6 +40,7 @@ defmodule KanbanWeb.API.Me.TaskController do
   alias Kanban.Plans
   alias Kanban.Tasks
   alias KanbanWeb.API.Me.CaptureParams
+  alias KanbanWeb.API.Me.Idempotent
   alias KanbanWeb.IdParams
 
   action_fallback KanbanWeb.API.Me.FallbackController
@@ -48,10 +52,13 @@ defmodule KanbanWeb.API.Me.TaskController do
     %{current_scope: scope} = conn.assigns
 
     with :ok <- check_user(scope),
-         {:ok, task, _board} <- task_for(scope, id, :read) do
-      {comments, has_more} = Tasks.list_recent_comments(task, @recent_comments)
-      render(conn, :show, task: task, comments: comments, has_more: has_more)
-    end
+         {:ok, task, _board} <- task_for(scope, id, :read),
+         do: render_task(conn, task)
+  end
+
+  defp render_task(conn, task) do
+    {comments, has_more} = Tasks.list_recent_comments(task, @recent_comments)
+    render(conn, :show, task: task, comments: comments, has_more: has_more)
   end
 
   def comment(conn, %{"id" => id}) do
@@ -85,18 +92,29 @@ defmodule KanbanWeb.API.Me.TaskController do
     result =
       with :ok <- check_user(scope),
            {:ok, attrs} <- CaptureParams.cast(conn.body_params),
-           {:ok, task} <- capture(scope, attrs) do
+           {:ok, task} <- capture_once(conn, scope, attrs) do
         conn
         |> put_status(:created)
-        |> render(:show, task: task, comments: [], has_more: false)
+        |> render_task(task)
       end
 
     in_device_locale(result)
   end
 
-  defp capture(scope, attrs) do
+  defp capture_once(conn, scope, attrs) do
+    with {:ok, key} <- Idempotent.capture_key(conn, conn.assigns.current_device, attrs),
+         do: Idempotent.capture(key, &capture(scope, attrs, &1), &captured(scope, &1))
+  end
+
+  defp capture(scope, attrs, key) do
     with {:ok, board} <- board_for(scope, attrs.board_id),
-         do: Tasks.capture_task(scope, board, attrs)
+         do: Tasks.capture_task(scope, board, attrs, idempotency: key)
+  end
+
+  # The task an earlier request with the same Idempotency-Key made, checked
+  # as `show/2` checks it: a repeat never shows a task the person cannot read.
+  defp captured(scope, task_id) do
+    with {:ok, task, _board} <- task_for(scope, task_id, :read), do: {:ok, task}
   end
 
   # The task, then the access the action needs, then the board's plan, in

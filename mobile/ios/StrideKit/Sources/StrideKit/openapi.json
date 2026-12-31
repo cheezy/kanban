@@ -4282,7 +4282,7 @@
       "post": {
         "operationId": "captureMyTask",
         "summary": "Capture a task into a board's Backlog",
-        "description": "Creates a work or defect task at the end of the board's Backlog through the web's create path, so the identifier, position, WIP limit, history row and board broadcast are those of a task created on the web. Only board_id, type, title and description are read from the body; any other key (parent_id, identifier, status, column_id, assigned_to_id, created_via, ...) is ignored, and a goal is refused. The task is stored with created_via mobile and the person as its creator. There is no draft flag: the task is an ordinary Backlog task. The checks run in this order: the person's plan (403 plan_required), the body (422 errors.board_id, errors.type or errors.title), the board: one the person holds access to (404), write access: owner or modify (403 Forbidden), the board's plan (403 plan_required), the board's Backlog column (422 no_backlog_column), Backlog's WIP limit (422 wip_limit_reached) and the task's own fields (422, for example a title over 255 characters). Validation messages are in the device's language (its locale); match on the field and on error codes, never on the message text. Takes a device access token only. Human-readable reference: docs/api/me_tasks.md.",
+        "description": "Creates a work or defect task at the end of the board's Backlog through the web's create path, so the identifier, position, WIP limit, history row and board broadcast are those of a task created on the web. Only board_id, type, title and description are read from the body; any other key (parent_id, identifier, status, column_id, assigned_to_id, created_via, ...) is ignored, and a goal is refused. The task is stored with created_via mobile and the person as its creator. There is no draft flag: the task is an ordinary Backlog task. An optional Idempotency-Key header makes a retry safe: the same key and task from the same device within 24 hours is answered with the task the first request made, and no other is made. The checks run in this order: the person's plan (403 plan_required), the body (422 errors.board_id, errors.type or errors.title), the Idempotency-Key header (400), an earlier request with the same key (201 with its task, 409 idempotency_key_reused for another task, or 404 or 403 when the person can no longer read it), the board: one the person holds access to (404), write access: owner or modify (403 Forbidden), the board's plan (403 plan_required), the board's Backlog column (422 no_backlog_column), Backlog's WIP limit (422 wip_limit_reached) and the task's own fields (422, for example a title over 255 characters). Validation messages are in the device's language (its locale); match on the field and on error codes, never on the message text. Takes a device access token only. Human-readable reference: docs/api/me_tasks.md.",
         "tags": [
           "Mobile"
         ],
@@ -4294,6 +4294,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/StrideApp"
+          },
+          {
+            "$ref": "#/components/parameters/CaptureIdempotencyKey"
           }
         ],
         "requestBody": {
@@ -4314,7 +4317,7 @@
         },
         "responses": {
           "201": {
-            "description": "The task was captured. comments is empty and has_more_comments false.",
+            "description": "The task was captured: comments is empty and has_more_comments false. A retry with the same Idempotency-Key gets the task the first request made, as it is now, with its last 20 comments.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4398,7 +4401,7 @@
             }
           },
           "404": {
-            "description": "The person holds no access to a board with this board_id. Nothing is created.",
+            "description": "The person holds no access to a board with this board_id, or, on a retry with the same Idempotency-Key, the task the first request made was deleted or the person can no longer read it. Nothing is created.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4406,6 +4409,25 @@
                 },
                 "example": {
                   "error": "Not Found"
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key was already sent from this device with another board_id, type, title or description in the last 24 hours (idempotency_key_reused). Nothing is created, and the answer does not say which task the key made. Only a request with the header gets it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "idempotency_key_reused",
+                  "message": "This Idempotency-Key was already used for another task. Send a new key."
                 }
               }
             },
@@ -6717,6 +6739,19 @@
         "in": "header",
         "required": false,
         "description": "A key the app picks for one decision, such as a UUID, and sends again unchanged when it retries that request. A retry with the same key from the same device, for the same decision on the same task, within 24 hours is answered with the first request's status and body instead of being run again, so a response lost on the way back never turns into a 409; two parallel requests with one key run the decision once. Only a successful result is stored: a refused request stores nothing and its retry runs again. A key sent for another task or the other decision acts anew. The key is bound to the request it was sent with (review_requested_at and a SHA-256 hash of the signature for an approval; review_requested_at and notes for a request for changes): the same key sent with others is a new request, which on a decided review answers 409 already_decided. So a retried approval must resend the same body, with the same nonce and signature: one resent with other signature bytes (a new challenge's, a bad signature or the high-s twin of the first) or with none runs as a new request and is refused, never answered with the stored 200 unchecked. Before a stored result is replayed, the person's access to the task and the mobile_app plan are checked again, so a lost access answers 404 and a lost plan 403. The window is at least 24 hours, rounded up to the next whole second. Only a SHA-256 hash of the key is stored, scoped to the device, and the key is never logged. Without the header the request runs as it always did. An empty, malformed or repeated header is 400 Bad Request with the message \"Idempotency-Key must be sent at most once, as 1 to 255 visible ASCII characters, such as a UUID.\"",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7E]{1,255}$"
+        },
+        "example": "4f8e2a6c-1b3d-4e5f-8a7b-9c0d1e2f3a4b"
+      },
+      "CaptureIdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "A key the app picks for one task, such as a UUID, and sends again unchanged when it retries that request. A retry with the same key and the same board_id, type, title and description from the same device within 24 hours is answered with 201 and the task the first request made, and no other task is made; two parallel requests with one key make one task. The same key sent with another board_id, type, title or description is refused with 409 idempotency_key_reused. The task is read again for the answer, so it comes as it is now, and a person who can no longer read it, or whose plan no longer includes the app, gets 404 or 403. Only a created task is stored: a refused request stores nothing, so the corrected task can be sent with the same key. The window is at least 24 hours, rounded up to the next whole second; after it the key makes a new task. Only SHA-256 hashes of the key and of the request, and the task's id, are stored, scoped to the device, so the same key from another device is another key. Neither the key nor the task's title or text is stored with it or logged. Without the header every request makes a task. An empty, malformed or repeated header is 400 Bad Request with the message \"Idempotency-Key must be sent at most once, as 1 to 255 visible ASCII characters, such as a UUID.\"",
         "schema": {
           "type": "string",
           "minLength": 1,

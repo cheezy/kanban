@@ -228,19 +228,65 @@ when it is ready.
 `201 Created` with the task in the shape `GET /api/me/tasks/:id` gives it,
 with no comments.
 
+### Retrying a capture safely: Idempotency-Key
+
+The capture takes an optional `Idempotency-Key` header. A phone that sends a
+task and loses the answer cannot know whether the task was made; without a key
+its retry makes a second one.
+
+```http
+Idempotency-Key: 4f8e2a6c-1b3d-4e5f-8a7b-9c0d1e2f3a4b
+```
+
+- Pick a new key, such as a UUID, for each task, and send the same key again,
+  with the same body, when retrying that request.
+- A retry with the same key and the same `board_id`, `type`, `title` and
+  `description` from the same device within **24 hours** is answered with
+  `201` and the task the first request made. No other task is made. Keys of
+  the body that are ignored are not compared.
+- The task is read again for that answer, so it comes as it is now, with its
+  last 20 comments. A task that was deleted, or that the person can no longer
+  read, answers `404`, and a plan that no longer includes the app `403`.
+- The same key sent with another board, type, title or description is refused
+  with `409 idempotency_key_reused` and makes no task. This differs from
+  [the review decisions](me_review_request_changes.md#retrying-safely-idempotency-key),
+  where a changed request runs anew and the review itself, decided already,
+  refuses it.
+- Two requests with one key sent at the same time make one task, and both
+  answer with it.
+- Only a created task is stored. A refused capture stores nothing, so the
+  corrected task can be sent with the same key.
+- The same key from another device is a different key, also when both devices
+  belong to one person.
+- After 24 hours the key makes a new task. The window is at least 24 hours: it
+  is rounded up to the next whole second.
+- Without the header every request makes a task, as it always did.
+- An empty, malformed or repeated header is refused with
+  `400 {"error": "Bad Request", "message": "Idempotency-Key must be sent at most once, as 1 to 255 visible ASCII characters, such as a UUID."}`.
+
+Stride stores only SHA-256 hashes of the key and of the request, with the
+task's id. The key itself, and the task's title and text, are never stored
+with them or logged.
+
 ### Check order
 
 1. the person's plan (`403 plan_required`);
 2. the body (`422` with `errors.board_id`, `errors.type` or `errors.title`);
-3. the board: one the person holds access to (`404`);
-4. write access, `owner` or `modify` (`403 Forbidden`);
-5. the board's plan (`403 plan_required`);
-6. the board's Backlog column (`422 no_backlog_column`);
-7. Backlog's WIP limit (`422 wip_limit_reached`);
-8. the task's own fields (`422`, for example a title over 255 characters).
+3. the `Idempotency-Key` header, when it is sent (`400`);
+4. an earlier capture with the same key: its task (`201`), `404` or `403` when
+   the person can no longer read that task, or `409 idempotency_key_reused`
+   for another body;
+5. the board: one the person holds access to (`404`);
+6. write access, `owner` or `modify` (`403 Forbidden`);
+7. the board's plan (`403 plan_required`);
+8. the board's Backlog column (`422 no_backlog_column`);
+9. Backlog's WIP limit (`422 wip_limit_reached`);
+10. the task's own fields (`422`, for example a title over 255 characters).
 
 ## Errors
 
+- `400 {"error": "Bad Request", "message": "..."}` for a capture with an
+  unacceptable `Idempotency-Key`.
 - `401 {"error": "Missing or invalid Authorization header"}` when no
   `Authorization: Bearer` header is sent.
 - `401 {"error": "Invalid access token"}` for an unknown, expired or revoked
@@ -254,6 +300,8 @@ with no comments.
   archived, in the meantime.
 - `409 {"error": "conflict", "message": "A task was moved by someone else at the same time. Try again."}`
   when a concurrent move kept changing the task in the middle of a move.
+- `409 {"error": "idempotency_key_reused", "message": "This Idempotency-Key was already used for another task. Send a new key."}`
+  for a capture whose key was first sent with another task.
 - `422 {"errors": {field: [message]}}` for an invalid body, in the device's
   language: for example `{"errors": {"content": ["can't be blank"]}}`.
 - `422 {"error": "not_movable", "message": "..."}`,

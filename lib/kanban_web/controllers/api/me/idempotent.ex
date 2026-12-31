@@ -2,7 +2,8 @@ defmodule KanbanWeb.API.Me.Idempotent do
   @moduledoc """
   The `Idempotency-Key` header of the app's review decisions (W2755,
   docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.5):
-  `POST /api/me/reviews/:task_id/approve` and `.../request_changes`.
+  `POST /api/me/reviews/:task_id/approve` and `.../request_changes`, and of
+  a captured task, `POST /api/me/tasks` (W3443, "A captured task" below).
 
   A request may send one `Idempotency-Key` of 1 to 255 visible ASCII
   characters, such as a UUID. A retry with the same key from the same device,
@@ -30,6 +31,17 @@ defmodule KanbanWeb.API.Me.Idempotent do
   An empty, malformed or repeated header is `400 Bad Request`. The key is
   read here and handed to `Kanban.Devices.Nonces`, which keeps only its hash;
   it is never logged, stored or put in telemetry metadata.
+
+  ## A captured task
+
+  A retry with the same key and task from the same device within 24 hours is
+  answered with the task the first request made, and makes no other. Nothing
+  about a board refuses a second task, as a decided review refuses a second
+  decision, so the same key sent with another board, type, title or
+  description is refused here with `409 idempotency_key_reused`. Only the
+  task's id and a digest of the request are stored; the task is read again for
+  the answer, so a person who can no longer see it gets the `404` or `403`
+  that `GET /api/me/tasks/:id` gives them.
   """
 
   import Plug.Conn
@@ -40,6 +52,7 @@ defmodule KanbanWeb.API.Me.Idempotent do
   alias Kanban.Devices.IdempotencyKey
   alias Kanban.Devices.Nonce
   alias Kanban.Devices.Nonces
+  alias KanbanWeb.API.Me.CaptureParams
 
   @header "idempotency-key"
   @typep render :: (term() -> map())
@@ -69,19 +82,32 @@ defmodule KanbanWeb.API.Me.Idempotent do
   @spec key(Plug.Conn.t(), Device.t(), Nonces.action(), integer(), render()) ::
           {:ok, IdempotencyKey.t() | nil} | {:error, {:bad_request, String.t()}}
   def key(%Plug.Conn{} = conn, %Device{} = device, action, task_id, render) do
+    with {:ok, value} when is_binary(value) <- sent_key(conn) do
+      {:ok, Nonces.idempotency_key(device, action, task_id, value, render, bound(conn, action))}
+    end
+  end
+
+  @doc """
+  The idempotency key of a request to capture a task (W3443), bound to
+  `attrs`, the task's fields as `KanbanWeb.API.Me.CaptureParams.cast/1`
+  returned them: `{:ok, nil}` when the header is absent, `{:ok, key}` for one
+  acceptable header, or `{:error, {:bad_request, message}}`.
+  """
+  @spec capture_key(Plug.Conn.t(), Device.t(), CaptureParams.t()) ::
+          {:ok, IdempotencyKey.t() | nil} | {:error, {:bad_request, String.t()}}
+  def capture_key(%Plug.Conn{} = conn, %Device{} = device, attrs) do
+    with {:ok, value} when is_binary(value) <- sent_key(conn) do
+      request = Jason.encode!([attrs.board_id, attrs.type, attrs.title, attrs.description])
+      {:ok, Nonces.capture_key(device, value, request)}
+    end
+  end
+
+  # The header's value, or nil when it was not sent.
+  defp sent_key(conn) do
     case get_req_header(conn, @header) do
-      [] ->
-        {:ok, nil}
-
-      [value] ->
-        if Nonces.valid_key?(value),
-          do:
-            {:ok,
-             Nonces.idempotency_key(device, action, task_id, value, render, bound(conn, action))},
-          else: bad_key()
-
-      _repeated ->
-        bad_key()
+      [] -> {:ok, nil}
+      [value] -> if Nonces.valid_key?(value), do: {:ok, value}, else: bad_key()
+      _repeated -> bad_key()
     end
   end
 
@@ -125,6 +151,44 @@ defmodule KanbanWeb.API.Me.Idempotent do
   end
 
   def replay_stored(%Plug.Conn{}, nil, _replayable), do: :none
+
+  @doc """
+  Captures one task for `key`: `create`, given the key, makes it, and `read`
+  returns the task with an id as the person may see it now. The first request
+  is answered with `create`'s result. A repeat is answered with the task the
+  first one made, read again, so `read`'s refusal is returned when the person
+  can no longer see it, or with `{:error, :idempotency_key_reused}` when it
+  sends another task. Without a key `create` just runs.
+
+  The stored result is looked up before `create` runs and again when it
+  fails, as `run/5` does.
+  """
+  @spec capture(IdempotencyKey.t() | nil, decide(), (integer() -> result)) :: result
+        when result: {:ok, term()} | {:error, term()}
+  def capture(nil, create, _read), do: create.(nil)
+
+  def capture(%IdempotencyKey{} = key, create, read) do
+    with :none <- captured(key, read), do: capture_once(key, create, read)
+  end
+
+  # A parallel request with the same key may have stored its result while this
+  # one ran, and may have taken Backlog's last place with it.
+  defp capture_once(key, create, read) do
+    case create.(key) do
+      {:ok, _task} = created -> created
+      {:error, {:replay, %Nonce{} = nonce}} -> read_captured(key, nonce, read)
+      {:error, _reason} = refused -> with(:none <- captured(key, read), do: refused)
+    end
+  end
+
+  # The task an earlier request with this key made, or :none.
+  defp captured(key, read) do
+    with {:ok, nonce} <- Nonces.find_replay(key), do: read_captured(key, nonce, read)
+  end
+
+  defp read_captured(key, nonce, read) do
+    with {:ok, task_id} <- Nonces.captured_task_id(key, nonce), do: read.(task_id)
+  end
 
   defp decide_once(conn, key, decide, replayable) do
     case decide.(key) do

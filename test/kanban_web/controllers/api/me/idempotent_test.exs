@@ -8,6 +8,9 @@ defmodule KanbanWeb.API.Me.IdempotentTest do
   An approval's key is bound to a hash of its signature too (W2923): an
   identical retry replays the first 200, and a resend with other signature
   bytes, or none, runs as a new request and is refused.
+
+  A captured task's key (W3443) is tested here without a request; the route's
+  tests are in `KanbanWeb.API.Me.TaskControllerTest`.
   """
   # async: false - one test approves from two processes at once.
   use KanbanWeb.ConnCase, async: false
@@ -22,12 +25,14 @@ defmodule KanbanWeb.API.Me.IdempotentTest do
   alias Kanban.Accounts.Scope
   alias Kanban.AuditLog
   alias Kanban.Devices.Nonce
+  alias Kanban.Devices.Nonces
   alias Kanban.Repo
   alias Kanban.Reviews.Approval
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.ApprovalSignature
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
+  alias KanbanWeb.API.Me.Idempotent
 
   @requested_at ~U[2026-11-18 09:30:00Z]
   @stamp "2026-11-18T09:30:00Z"
@@ -249,6 +254,103 @@ defmodule KanbanWeb.API.Me.IdempotentTest do
 
       assert %{"error" => "already_decided"} =
                ctx |> approve(body(signed), @key) |> json_response(409)
+    end
+  end
+
+  describe "a captured task (W3443)" do
+    setup ctx do
+      %{device: ctx.user |> Scope.for_user() |> device_fixture()}
+    end
+
+    defp attrs(changes \\ %{}),
+      do: Map.merge(%{board_id: 55, type: "work", title: "Once", description: nil}, changes)
+
+    defp capture_key(device, attrs, key \\ @key) do
+      {:ok, key} =
+        build_conn()
+        |> put_req_header("idempotency-key", key)
+        |> Idempotent.capture_key(device, attrs)
+
+      key
+    end
+
+    defp store!(key, task_id) do
+      :ok = Nonces.claim(key, DateTime.utc_now())
+      :ok = Nonces.record(key, %Task{id: task_id})
+    end
+
+    defp never(_arg), do: flunk("this must not run")
+    defp read(task_id), do: {:ok, {:read, task_id}}
+
+    test "capture_key/3 is nil without the header and refuses a bad one", ctx do
+      assert Idempotent.capture_key(build_conn(), ctx.device, attrs()) == {:ok, nil}
+
+      for bad <- ["", "has space", String.duplicate("k", 256)] do
+        conn = put_req_header(build_conn(), "idempotency-key", bad)
+
+        assert Idempotent.capture_key(conn, ctx.device, attrs()) ==
+                 {:error, {:bad_request, Idempotent.bad_key_message()}}
+      end
+    end
+
+    test "capture_key/3 binds every field of the task", ctx do
+      same = capture_key(ctx.device, attrs())
+      assert capture_key(ctx.device, attrs()).request_hash == same.request_hash
+
+      for change <- [%{board_id: 56}, %{type: "defect"}, %{title: "Two"}, %{description: ""}] do
+        changed = capture_key(ctx.device, attrs(change))
+        assert changed.key_hash == same.key_hash
+        refute changed.request_hash == same.request_hash, inspect(change)
+      end
+    end
+
+    test "capture/3 without a key only creates" do
+      assert Idempotent.capture(nil, fn nil -> {:ok, :made} end, &never/1) == {:ok, :made}
+      assert Idempotent.capture(nil, fn nil -> {:error, :no} end, &never/1) == {:error, :no}
+    end
+
+    test "capture/3 returns what the first request made or why it was refused", ctx do
+      key = capture_key(ctx.device, attrs())
+
+      assert Idempotent.capture(key, fn ^key -> {:ok, :made} end, &never/1) == {:ok, :made}
+      assert Idempotent.capture(key, fn ^key -> {:error, :no} end, &never/1) == {:error, :no}
+    end
+
+    test "capture/3 reads a stored result's task and never creates", ctx do
+      key = capture_key(ctx.device, attrs())
+      store!(key, 42)
+
+      assert Idempotent.capture(key, &never/1, &read/1) == {:ok, {:read, 42}}
+
+      assert Idempotent.capture(key, &never/1, fn 42 -> {:error, :not_found} end) ==
+               {:error, :not_found}
+
+      other = capture_key(ctx.device, attrs(%{title: "Other"}))
+      assert Idempotent.capture(other, &never/1, &never/1) == {:error, :idempotency_key_reused}
+    end
+
+    test "capture/3 reads the task a parallel request stored while it was refused", ctx do
+      key = capture_key(ctx.device, attrs())
+
+      create = fn key ->
+        store!(key, 42)
+        {:error, :backlog_wip_limit_reached}
+      end
+
+      assert Idempotent.capture(key, create, &read/1) == {:ok, {:read, 42}}
+    end
+
+    test "capture/3 reads the task a claim replays, though its row is gone by then", ctx do
+      key = capture_key(ctx.device, attrs())
+      store!(key, 42)
+      {:ok, stored} = Nonces.find_replay(key)
+      Repo.delete_all(Nonce)
+
+      replay = fn _key -> {:error, {:replay, stored}} end
+      assert Idempotent.capture(key, replay, &read/1) == {:ok, {:read, 42}}
+
+      other = capture_key(ctx.device, attrs(%{title: "Other"}))
+      assert Idempotent.capture(other, replay, &never/1) == {:error, :idempotency_key_reused}
     end
   end
 end

@@ -52,9 +52,9 @@ defmodule KanbanWeb.ErrorTrackerFilter do
       claims and completions as tool arguments. On these routes the params
       are redacted as a whole, not by key, so a field added later is covered
       too, and so is the query string. The path and method stay.
-    * An app review decision may send an `Idempotency-Key` header (W2755),
-      which is only ever stored as a hash, so that header is redacted from a
-      failing request's headers on any route.
+    * An app review decision (W2755) or a captured task (W3443) may send an
+      `Idempotency-Key` header, which is only ever stored as a hash, so that
+      header is redacted from a failing request's headers on any route.
 
   ErrorTracker hands this filter an error's context only. The error's own
   message is stored as it is, and it can quote a value: PostgreSQL's does

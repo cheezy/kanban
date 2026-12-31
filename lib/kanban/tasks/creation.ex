@@ -13,6 +13,7 @@ defmodule Kanban.Tasks.Creation do
   `Kanban.Tasks.CreationSupport`.
   """
 
+  alias Kanban.Devices.Nonces
   alias Kanban.Repo
   alias Kanban.Tasks.Assignees
   alias Kanban.Tasks.Broadcaster
@@ -54,9 +55,16 @@ defmodule Kanban.Tasks.Creation do
   as a move into Done would leave it, also when `attrs` name an open, started or
   blocked status (D523). As in any column, `attrs` that name the status
   completed need a `completed_at`, which the New task form supplies.
+
+  `opts` takes `:idempotency`, the `Kanban.Devices.IdempotencyKey` a task
+  captured in the app was sent with (W3443). It is claimed before the column
+  is locked and stored with the task in the same transaction, so a create that
+  fails leaves the key unused. When a result is already stored for it, nothing
+  is created, broadcast or counted, and the result is
+  `{:error, {:replay, nonce}}` (`Kanban.Devices.Nonces.claim/2`).
   """
-  def create_task(column, attrs \\ %{}) do
-    do_create_task(column, attrs, &Task.changeset/2)
+  def create_task(column, attrs \\ %{}, opts \\ []) do
+    do_create_task(column, attrs, &Task.changeset/2, opts)
   end
 
   @doc """
@@ -88,7 +96,7 @@ defmodule Kanban.Tasks.Creation do
          do: do_create_task(column, attrs, &Task.api_create_changeset/2, opts)
   end
 
-  defp do_create_task(column, attrs, changeset_fn, opts \\ []) do
+  defp do_create_task(column, attrs, changeset_fn, opts) do
     attrs =
       attrs
       |> TaskType.blank_to_nil()
@@ -173,9 +181,18 @@ defmodule Kanban.Tasks.Creation do
 
   defp build_task_creation_multi(column, attrs, changeset_fn, opts) do
     Ecto.Multi.new()
+    |> Ecto.Multi.run(:claim, fn _repo, _changes -> claim(opts[:idempotency]) end)
     |> Ecto.Multi.run(:lock_and_prepare, task_lock_and_prepare_fun(column, attrs))
     |> Ecto.Multi.run(:parent_goal, parent_goal_check_fun(column, attrs, opts))
     |> Ecto.Multi.insert(:task, task_insert_fun(column, attrs, changeset_fn))
+    |> after_task_insert()
+    |> Ecto.Multi.run(:record, fn _repo, %{task: task} ->
+      {:ok, Nonces.record(opts[:idempotency], task)}
+    end)
+  end
+
+  defp after_task_insert(multi) do
+    multi
     |> Ecto.Multi.insert(:history, fn %{task: task} ->
       TaskHistory.changeset(%TaskHistory{}, %{task_id: task.id, type: :creation})
     end)
@@ -188,6 +205,12 @@ defmodule Kanban.Tasks.Creation do
       Goals.update_parent_goal_position_locked(task, held: prep.locked_columns)
       {:ok, :ok}
     end)
+  end
+
+  # The idempotency key comes before the column locks, as it does for a review
+  # decision, so a parallel request with the same key waits here holding none.
+  defp claim(idempotency) do
+    with :ok <- Nonces.claim(idempotency, DateTime.utc_now()), do: {:ok, :ok}
   end
 
   # Locks the new task's column and its parent goal's columns in ONE ascending
@@ -268,6 +291,9 @@ defmodule Kanban.Tasks.Creation do
         update_blocking_status_after_creation(task, attrs)
         DoneCreation.settle(task, column.board_id)
         {:ok, task}
+
+      {:error, :claim, {:replay, _nonce} = replay, _} ->
+        {:error, replay}
 
       {:error, step, changeset, _} when step in [:parent_goal, :task, :history] ->
         {:error, changeset}

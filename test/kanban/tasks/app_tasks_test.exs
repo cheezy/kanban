@@ -5,12 +5,15 @@ defmodule Kanban.Tasks.AppTasksTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Devices.Nonce
+  alias Kanban.Devices.Nonces
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
 
@@ -249,6 +252,48 @@ defmodule Kanban.Tasks.AppTasksTest do
       backlog |> Ecto.Changeset.change(name: "Ideas") |> Repo.update!()
       assert Tasks.capture_task(ctx.scope, ctx.board, attrs) == {:error, :no_backlog_column}
       refute Repo.get_by(Task, title: "No")
+    end
+  end
+
+  describe "capture_task/4 with an idempotency key (W3443)" do
+    setup ctx do
+      device = device_fixture(ctx.scope)
+      %{key: Nonces.capture_key(device, "a-key", "the request")}
+    end
+
+    test "stores the task with the key, and a second capture is told to replay it", ctx do
+      attrs = %{type: "work", title: "Once"}
+      opts = [idempotency: ctx.key]
+
+      assert {:ok, task} = Tasks.capture_task(ctx.scope, ctx.board, attrs, opts)
+      assert {:ok, stored} = Nonces.find_replay(ctx.key)
+      assert Nonces.captured_task_id(ctx.key, stored) == {:ok, task.id}
+
+      assert {:error, {:replay, %Nonce{} = nonce}} =
+               Tasks.capture_task(ctx.scope, ctx.board, attrs, opts)
+
+      assert nonce.id == stored.id
+      assert Task |> where(title: "Once") |> Repo.aggregate(:count) == 1
+    end
+
+    test "a capture that fails in the transaction stores nothing for the key", ctx do
+      attrs = %{type: "work", title: String.duplicate("t", 256)}
+
+      assert {:error, %Ecto.Changeset{}} =
+               Tasks.capture_task(ctx.scope, ctx.board, attrs, idempotency: ctx.key)
+
+      assert Nonces.find_replay(ctx.key) == :none
+      assert Repo.aggregate(Nonce, :count) == 0
+    end
+
+    test "a nil key captures as without one, each time", ctx do
+      attrs = %{type: "work", title: "Twice"}
+
+      for _n <- 1..2,
+          do: assert({:ok, _} = Tasks.capture_task(ctx.scope, ctx.board, attrs, idempotency: nil))
+
+      assert Task |> where(title: "Twice") |> Repo.aggregate(:count) == 2
+      assert Repo.aggregate(Nonce, :count) == 0
     end
   end
 end
