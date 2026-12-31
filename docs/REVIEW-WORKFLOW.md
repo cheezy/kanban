@@ -286,19 +286,11 @@ All hooks receive the `TASK_NEEDS_REVIEW` environment variable:
 ## before_review
 ```bash
 # Always run automated quality checks
-mix test || exit 1
-mix credo --strict || exit 1
+mix test
+mix credo --strict
 
 # Only request human review if needed
-if [ "$TASK_NEEDS_REVIEW" = "true" ]; then
-  echo "Requesting human review for task $TASK_IDENTIFIER"
-  # Send Slack notification to reviewers
-  curl -X POST https://slack.com/api/chat.postMessage \
-    -d "text=Task $TASK_IDENTIFIER requires review: $TASK_TITLE" \
-    -d "channel=#code-review"
-else
-  echo "Task $TASK_IDENTIFIER auto-approved (no review required)"
-fi
+[ "$TASK_NEEDS_REVIEW" != "true" ] || ./scripts/request-review.sh "$TASK_IDENTIFIER" "$TASK_TITLE"
 ```
 
 ## after_review
@@ -306,20 +298,16 @@ fi
 # Runs only after an approval: the agent runs this section when the task
 # went straight to Done (needs_review=false) or its review_status is
 # "approved". On changes_requested or rejected the agent never runs it.
-# The hook env has no review status, so this script cannot check that itself.
-if [ "$TASK_NEEDS_REVIEW" = "true" ]; then
-  # Manual review approved - merge PR
-  gh pr merge --auto --squash
-else
-  # Auto-approved - merge immediately
-  gh pr merge --squash
-fi
+# The hook env has no review status, so this section cannot check that itself.
+gh pr merge --squash
 
-# Clean up branch regardless
+# Clean up the branch
 git checkout main
 git pull origin main
 ```
 ````
+
+Write each command on one line. The Stride plugin for Claude Code runs every line as a command of its own, so an `if` that spans lines does not run, and an `exit 0` ends only its own line. Put longer steps in a script and call the script.
 
 `TASK_NEEDS_REVIEW` says whether the task needed a review, not what the reviewer decided, so the `## after_review` example above is safe only when the agent runs it after an approval and never on `changes_requested` or `rejected`; see [The Placeholder after_review_result](#the-placeholder-after_review_result). An agent that runs hooks by hand can keep that promise. An automatic-hook plugin cannot, so with one, use the guarded section below instead.
 
@@ -330,12 +318,21 @@ The Claude Code and OpenCode plugins run `## after_review` after **every** `mark
 ````markdown
 ## after_review
 ```bash
-# Plugins run this section after every mark_reviewed call, so check the decision.
+./scripts/merge-if-approved.sh
+```
+````
+
+with this as `scripts/merge-if-approved.sh`:
+
+```bash
+#!/usr/bin/env bash
+# Plugins run after_review after every mark_reviewed call, so check the decision.
 # review_status is kept on the task after it moves back to Doing.
 # Only an explicit needs_review=false skips the check: an unset value does not.
-if [ "$TASK_NEEDS_REVIEW" != "false" ]; then
-  REVIEW_STATUS=$(curl -s -H "Authorization: Bearer $STRIDE_API_TOKEN" \
-    "$STRIDE_API_URL/api/tasks/$TASK_ID" | jq -r '.data.review_status')
+set -euo pipefail
+if [ "${TASK_NEEDS_REVIEW:-}" != "false" ]; then
+  REVIEW_STATUS=$(curl -s -H "Authorization: Bearer ${STRIDE_API_TOKEN:-}" \
+    "${STRIDE_API_URL:-}/api/tasks/${TASK_ID:-}" | jq -r '.data.review_status') || REVIEW_STATUS=unknown
   if [ "$REVIEW_STATUS" != "approved" ]; then
     echo "after_review skipped: review_status is $REVIEW_STATUS"
     exit 0
@@ -343,7 +340,8 @@ if [ "$TASK_NEEDS_REVIEW" != "false" ]; then
 fi
 gh pr merge --squash
 ```
-````
+
+The check has to be in a script: the Stride plugin for Claude Code runs every line of a section as a command of its own, so an `exit 0` written in the section would end only that line, and the merge below it would still run.
 
 The check fails closed: when `TASK_NEEDS_REVIEW`, `TASK_ID`, `STRIDE_API_URL` or `STRIDE_API_TOKEN` is missing from the hook's environment, or the request fails, `REVIEW_STATUS` is not `approved` and nothing is merged. Only a task whose `TASK_NEEDS_REVIEW` is exactly `false` skips the check, because it has no review decision, and its section runs as before.
 

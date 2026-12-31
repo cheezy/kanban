@@ -407,16 +407,11 @@ echo "- $TASK_TITLE (#$TASK_IDENTIFIER)" >> CHANGELOG.md
 
 # Create PR
 gh pr create --title "$TASK_TITLE" \
-  --body "## Summary
-$TASK_DESCRIPTION
-
-## Test Plan
-- All tests passing
-- Manual testing completed
-
-Closes $TASK_IDENTIFIER"
+  --body "Closes $TASK_IDENTIFIER. $TASK_DESCRIPTION"
 ```
 ````
+
+Write each command on one line, or join its lines with a backslash at the end of each. The Stride plugin for Claude Code runs every line as a command of its own, so a quoted text or an `if` that spans lines does not run. Put longer steps in a script and call the script.
 
 ## Error Handling
 
