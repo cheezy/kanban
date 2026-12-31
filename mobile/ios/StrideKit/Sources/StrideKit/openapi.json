@@ -2197,7 +2197,7 @@
       "get": {
         "operationId": "getMe",
         "summary": "Get the signed-in person, their Organization, workspaces and device",
-        "description": "Called by the mobile app at launch and after every sign-in. Returns the person's display name and initials, their Organization and its workspaces, whether their plan includes the app, the minimum app versions, the phone guard limits and the device the token belongs to, and records the device as seen now. Takes a device access token only. Human-readable reference: docs/api/get_me.md.",
+        "description": "Called by the mobile app at launch and after every sign-in. Returns the person's display name and initials, their Organization and its workspaces, whether their plan includes the app, the minimum app versions, the size of change a phone and a tablet may approve and the device the token belongs to, and records the device as seen now. Takes a device access token only. Human-readable reference: docs/api/get_me.md.",
         "tags": [
           "Mobile"
         ],
@@ -3345,7 +3345,7 @@
       "post": {
         "operationId": "createMyReviewApprovalChallenge",
         "summary": "Issue a single-use approval nonce for this device and review",
-        "description": "The first step of an app approval. Returns a nonce valid for 2 minutes and usable once, bound to this device, the task, the task's review_requested_at and the review_fingerprint the review screen was rendered with. Only its SHA-256 hash is stored. It runs the approval's checks 1 to 4 in order: (1) the person can review the task (404 otherwise), (2) the review is still pending and, when the body sends review_requested_at, it matches (409 resubmitted otherwise), (3) the mobile_app plan feature for the person and then the board (403), (4) the large-change guard for the device's class (422 too_large_for_phone on a phone), so a phone learns a change is too large before it asks for a biometric. It then checks the review_fingerprint the body sends: missing or malformed is 400, and one that differs from the task's now is 409 edited, so the nonce is bound to what the review screen showed and an edit made after the screen loaded is never signed unseen. The app then signs the signing string and calls approveMyReview. The app signs five lines joined by a line feed (\\n, 0x0A), in UTF-8, with no trailing line feed: `stride-approval-v1`, the nonce, the task id in decimal, the challenge's review_requested_at exactly as returned (the empty string when it is empty), and `approve`. For example: \"stride-approval-v1\\nsdan_EXAMPLE0nonce0value0only0for0documentation0\\n4812\\n2026-11-18T09:30:00Z\\napprove\". The signature is ECDSA P-256 with SHA-256 over those bytes, as a DER ECDSA-Sig-Value in unpadded URL-safe base64, verified against the approval public key the device registered at sign-in (the uncompressed P-256 point, unpadded URL-safe base64). A raw r||s signature is refused as invalid. Takes a device access token only. Human-readable reference: docs/api/me_review_approval.md.",
+        "description": "The first step of an app approval. Returns a nonce valid for 2 minutes and usable once, bound to this device, the task, the task's review_requested_at and the review_fingerprint the review screen was rendered with. Only its SHA-256 hash is stored. It runs the approval's checks 1 to 4 in order: (1) the person can review the task (404 otherwise), (2) the review is still pending and, when the body sends review_requested_at, it matches (409 resubmitted otherwise), (3) the mobile_app plan feature for the person and then the board (403), (4) the large-change guard, with the limits of the Organization the task's board belongs to for this device (422 too_large_for_phone, on a phone or a tablet), so a device learns a change is too large before it asks for a biometric. It then checks the review_fingerprint the body sends: missing or malformed is 400, and one that differs from the task's now is 409 edited, so the nonce is bound to what the review screen showed and an edit made after the screen loaded is never signed unseen. The app then signs the signing string and calls approveMyReview. The app signs five lines joined by a line feed (\\n, 0x0A), in UTF-8, with no trailing line feed: `stride-approval-v1`, the nonce, the task id in decimal, the challenge's review_requested_at exactly as returned (the empty string when it is empty), and `approve`. For example: \"stride-approval-v1\\nsdan_EXAMPLE0nonce0value0only0for0documentation0\\n4812\\n2026-11-18T09:30:00Z\\napprove\". The signature is ECDSA P-256 with SHA-256 over those bytes, as a DER ECDSA-Sig-Value in unpadded URL-safe base64, verified against the approval public key the device registered at sign-in (the uncompressed P-256 point, unpadded URL-safe base64). A raw r||s signature is refused as invalid. Takes a device access token only. Human-readable reference: docs/api/me_review_approval.md.",
         "tags": [
           "Mobile"
         ],
@@ -3519,7 +3519,7 @@
             }
           },
           "422": {
-            "description": "The change is too large to approve on a phone. A tablet, and the web, may approve it.",
+            "description": "The change is too large to approve on this device: over the limit of the Organization the task's board belongs to, or Stride's own limit for phones. The web may always approve it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3527,7 +3527,7 @@
                 },
                 "example": {
                   "error": "too_large_for_phone",
-                  "message": "This change is too large to approve on a phone. Approve it on a tablet or on the web.",
+                  "message": "This change is too large to approve on a phone. Approve it on the web.",
                   "size": {
                     "files": 14,
                     "files_unknown": false,
@@ -3537,6 +3537,12 @@
                   "limits": {
                     "max_files": 10,
                     "max_changed_lines": 500
+                  },
+                  "device_limits": {
+                    "max_files": 10,
+                    "max_files_set_by": "stride",
+                    "max_changed_lines": 500,
+                    "max_changed_lines_set_by": "stride"
                   }
                 }
               }
@@ -3561,7 +3567,7 @@
       "post": {
         "operationId": "approveMyReview",
         "summary": "Approve a review with the device's approval-key signature",
-        "description": "Approves a task waiting in Review from the app. The body carries review_requested_at, the nonce from createMyReviewApprovalChallenge and the signature. The checks run in this order and the first that fails answers: (1) the person can review the task: it exists, is not archived and is on a board they can write to (404); (2) the review is still pending and review_requested_at matches (409 already_decided or resubmitted, with the current state); (3) the mobile_app plan feature, for the person and then the board (403 plan_required); (4) the large-change guard for the device's class (422 too_large_for_phone on a phone); (5) the signature: a nonce and a signature are sent (reason missing), the nonce was issued to this device for this task, this review_requested_at and this submission, so work resubmitted since the challenge is refused even inside the same second, and the task fields the review screen shows (title, priority, time_spent_minutes, acceptance_criteria and security_considerations) the description and the status of each section verdict are unchanged since the challenge (invalid), is unused (reused) and unexpired (expired), and the signature verifies against the device's approval public key (invalid); a refusal is 422 signature_rejected and writes an approval_signature_rejected audit event with the reason, never the nonce or the signature. Then the approval is made exactly as on the web: the task moves to Done, and the review_approved audit event records via, the device, its class and approval_key true. The commit locks the task and runs the access, state and submission checks again, so a task archived or write access removed since the checks is 404 and work resubmitted is 409 or invalid; a device revoked while its request was in flight is 401 Invalid access token. The nonce is consumed in the same transaction, so it is used at most once and two devices approving at once get one 200 and one 409. The app signs five lines joined by a line feed (\\n, 0x0A), in UTF-8, with no trailing line feed: `stride-approval-v1`, the nonce, the task id in decimal, the challenge's review_requested_at exactly as returned (the empty string when it is empty), and `approve`. For example: \"stride-approval-v1\\nsdan_EXAMPLE0nonce0value0only0for0documentation0\\n4812\\n2026-11-18T09:30:00Z\\napprove\". The signature is ECDSA P-256 with SHA-256 over those bytes, as a DER ECDSA-Sig-Value in unpadded URL-safe base64, verified against the approval public key the device registered at sign-in (the uncompressed P-256 point, unpadded URL-safe base64). A raw r||s signature, padded base64 or base64 with stray bits in its last character is refused as invalid; the same canonical encoding is required of the key. A body without review_requested_at, or with one that is neither an ISO 8601 extended-format timestamp (send the challenge's value back unchanged), null nor the empty string, is 400 Bad Request with the message \"review_requested_at is required: the ISO 8601 extended-format timestamp the challenge returned, such as 2026-11-18T09:30:00Z, or null or an empty string for a task that has none.\" The request may carry an Idempotency-Key header: a retry with the same key within 24 hours is answered with the first successful result, so a retried approval returns its first 200 rather than 409 already_decided; the key is bound to the signature, so the retry resends the same body, and other signature bytes or none are a new request; an empty, malformed or repeated key is 400 Bad Request. Takes a device access token only. Human-readable reference: docs/api/me_review_approval.md.",
+        "description": "Approves a task waiting in Review from the app. The body carries review_requested_at, the nonce from createMyReviewApprovalChallenge and the signature. The checks run in this order and the first that fails answers: (1) the person can review the task: it exists, is not archived and is on a board they can write to (404); (2) the review is still pending and review_requested_at matches (409 already_decided or resubmitted, with the current state); (3) the mobile_app plan feature, for the person and then the board (403 plan_required); (4) the large-change guard, with the limits of the Organization the task's board belongs to for this device (422 too_large_for_phone, on a phone or a tablet, which writes an approval_limit_refused audit event with the limits); (5) the signature: a nonce and a signature are sent (reason missing), the nonce was issued to this device for this task, this review_requested_at and this submission, so work resubmitted since the challenge is refused even inside the same second, and the task fields the review screen shows (title, priority, time_spent_minutes, acceptance_criteria and security_considerations) the description and the status of each section verdict are unchanged since the challenge (invalid), is unused (reused) and unexpired (expired), and the signature verifies against the device's approval public key (invalid); a refusal is 422 signature_rejected and writes an approval_signature_rejected audit event with the reason, never the nonce or the signature. Then the approval is made exactly as on the web: the task moves to Done, and the review_approved audit event records via, the device, its class, whether the device was checked, the limits used and approval_key true. The commit locks the task and runs the access, state, submission and size checks again, so a task archived or write access removed since the checks is 404, work resubmitted is 409 or invalid, and a change over a limit lowered since the checks is too_large_for_phone; a device revoked while its request was in flight is 401 Invalid access token. The nonce is consumed in the same transaction, so it is used at most once and two devices approving at once get one 200 and one 409. The app signs five lines joined by a line feed (\\n, 0x0A), in UTF-8, with no trailing line feed: `stride-approval-v1`, the nonce, the task id in decimal, the challenge's review_requested_at exactly as returned (the empty string when it is empty), and `approve`. For example: \"stride-approval-v1\\nsdan_EXAMPLE0nonce0value0only0for0documentation0\\n4812\\n2026-11-18T09:30:00Z\\napprove\". The signature is ECDSA P-256 with SHA-256 over those bytes, as a DER ECDSA-Sig-Value in unpadded URL-safe base64, verified against the approval public key the device registered at sign-in (the uncompressed P-256 point, unpadded URL-safe base64). A raw r||s signature, padded base64 or base64 with stray bits in its last character is refused as invalid; the same canonical encoding is required of the key. A body without review_requested_at, or with one that is neither an ISO 8601 extended-format timestamp (send the challenge's value back unchanged), null nor the empty string, is 400 Bad Request with the message \"review_requested_at is required: the ISO 8601 extended-format timestamp the challenge returned, such as 2026-11-18T09:30:00Z, or null or an empty string for a task that has none.\" The request may carry an Idempotency-Key header: a retry with the same key within 24 hours is answered with the first successful result, so a retried approval returns its first 200 rather than 409 already_decided; the key is bound to the signature, so the retry resends the same body, and other signature bytes or none are a new request; an empty, malformed or repeated key is 400 Bad Request. Takes a device access token only. Human-readable reference: docs/api/me_review_approval.md.",
         "tags": [
           "Mobile"
         ],
@@ -3722,7 +3728,7 @@
             }
           },
           "422": {
-            "description": "The phone guard refused the change (too_large_for_phone), the signature check refused the approval (signature_rejected, with a reason), or the approval itself could not be made (approval_failed).",
+            "description": "The change is over the size this device may approve (too_large_for_phone, on a phone or a tablet), the signature check refused the approval (signature_rejected, with a reason), or the approval itself could not be made (approval_failed).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3743,7 +3749,7 @@
                     "summary": "Too large to approve on a phone",
                     "value": {
                       "error": "too_large_for_phone",
-                      "message": "This change is too large to approve on a phone. Approve it on a tablet or on the web.",
+                      "message": "This change is too large to approve on a phone. Approve it on the web.",
                       "size": {
                         "files": 14,
                         "files_unknown": false,
@@ -3753,6 +3759,12 @@
                       "limits": {
                         "max_files": 10,
                         "max_changed_lines": 500
+                      },
+                      "device_limits": {
+                        "max_files": 10,
+                        "max_files_set_by": "stride",
+                        "max_changed_lines": 500,
+                        "max_changed_lines_set_by": "stride"
                       }
                     }
                   },
@@ -10220,13 +10232,28 @@
         "properties": {
           "phone_max_files": {
             "type": "integer",
-            "description": "The most changed files a change may have to be approved on a phone."
+            "description": "The most changed files a change may have to be approved on a phone. 0 means a phone cannot approve."
           },
           "phone_max_lines": {
             "type": "integer",
-            "description": "The most changed lines a change may have to be approved on a phone."
+            "description": "The most changed lines a change may have to be approved on a phone. 0 means a phone cannot approve."
+          },
+          "tablet_max_files": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The most changed files a change may have to be approved on a tablet. null means no limit, and 0 that a tablet cannot approve. App version 1.0 does not know it."
+          },
+          "tablet_max_lines": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The most changed lines a change may have to be approved on a tablet. null means no limit, and 0 that a tablet cannot approve. App version 1.0 does not know it."
           }
-        }
+        },
+        "description": "The sizes of change the person's own Organization lets a phone and a tablet approve, for a general sentence about them. A phone limit above 10 files or 500 lines is shown only to a phone that passed its device check. A review follows the Organization of its own board, which may be another one: read device_limits of GET /api/me/reviews/{task_id} for it."
       },
       "MeDevice": {
         "type": "object",
@@ -11409,7 +11436,7 @@
           },
           "approvable_here": {
             "type": "boolean",
-            "description": "Whether this device may approve the review. A phone may not approve a large change; a tablet may approve any. The approve route applies the same rule."
+            "description": "Whether this device may approve the review: whether its change is within device_limits. The approve route works the limits out again when it is called, so this answer gives no right to approve."
           },
           "approvable_here_reason": {
             "anyOf": [
@@ -11423,7 +11450,10 @@
                 "type": "string"
               }
             ],
-            "description": "Why approvable_here is false, or null when it is true. The same code the approve route answers with."
+            "description": "Why approvable_here is false, or null when it is true. The same code the approve route answers with; a tablet over its limit gets it too."
+          },
+          "device_limits": {
+            "$ref": "#/components/schemas/DeviceLimits"
           },
           "review_requested_at": {
             "type": [
@@ -12123,7 +12153,7 @@
           },
           "files_unknown": {
             "type": "boolean",
-            "description": "True when the task stored no diffs and recorded its changed files as a count (such as 14 files) rather than paths, so the change cannot be shown to be small: a phone may not approve it."
+            "description": "True when the task stored no diffs and recorded its changed files as a count (such as 14 files) rather than paths, so the change cannot be shown to be small: a device with a limit may not approve it."
           },
           "changed_lines": {
             "type": "integer",
@@ -12135,7 +12165,61 @@
           },
           "large_change": {
             "type": "boolean",
-            "description": "More than the phone limits in GET /api/me, files that are unknown, or a diff cut at the cap."
+            "description": "More than 10 files or 500 changed lines, files that are unknown, a diff cut at the cap, or a change this device may not approve."
+          }
+        }
+      },
+      "DeviceLimits": {
+        "type": "object",
+        "description": "The size of change this device may approve on the task's board, and who set each number. The Organization the board belongs to sets them; where it set none, Stride's own limits hold: 10 files and 500 changed lines on a phone, and none on a tablet. A phone limit above those counts only for a phone that passed its device check. App version 1.0 does not know it.",
+        "required": [
+          "max_files",
+          "max_changed_lines"
+        ],
+        "properties": {
+          "max_files": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The most changed files, or null for no limit. 0 means this kind of device cannot approve."
+          },
+          "max_files_set_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "organization",
+                  "stride"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Who set max_files, or null when there is no limit."
+          },
+          "max_changed_lines": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The most changed lines, or null for no limit. 0 means this kind of device cannot approve."
+          },
+          "max_changed_lines_set_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "organization",
+                  "stride"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Who set max_changed_lines, or null when there is no limit."
           }
         }
       },
@@ -12391,7 +12475,7 @@
       },
       "TooLargeForPhone": {
         "type": "object",
-        "description": "A phone may not approve a large change; a tablet and the web may.",
+        "description": "The change is over the size this device may approve, on a phone or a tablet; the web may always approve it.",
         "required": [
           "error",
           "message",
@@ -12444,7 +12528,11 @@
               "max_changed_lines": {
                 "type": "integer"
               }
-            }
+            },
+            "description": "The two limits as app version 1.0 reads them. A number the device has no limit for is 2147483647; device_limits says null instead."
+          },
+          "device_limits": {
+            "$ref": "#/components/schemas/DeviceLimits"
           }
         }
       },
@@ -12736,7 +12824,7 @@
                 }
               ]
             },
-            "description": "The actions the server lets this person take, on the device asking. A phone is not offered approve on a review whose change is too large to approve on a phone, so approve is present exactly when GET /api/me/reviews/{task_id} answers approvable_here true for the same device; a tablet keeps it. An app ignores an action it does not know."
+            "description": "The actions the server lets this person take, on the device asking. A device is not offered approve on a review whose change is over the size it may approve on the task's board, so approve is present exactly when GET /api/me/reviews/{task_id} answers approvable_here true for the same device. An app ignores an action it does not know."
           },
           "web_url": {
             "type": "string",

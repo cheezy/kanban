@@ -5,7 +5,7 @@ defmodule Kanban.Reviews.MobileReview do
   `docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md` §6.4, §7.5).
 
   `build/3` takes the task, the tasks that depend on it and the requesting
-  device's class, and returns:
+  device's limits (`Kanban.Reviews.MobileLimits`), and returns:
 
     * the summary: the task's `completion_summary`;
     * the verdicts: one per review section, each with its status and note.
@@ -23,9 +23,9 @@ defmodule Kanban.Reviews.MobileReview do
     * the files, flagged first (`flag/2` below), each with its additions,
       deletions and whether its diff was cut at the cap;
     * the size and `approvable_here`, both from `Kanban.Reviews.MobileGuard`,
-      so the screen and the approve route apply one rule; `size.files`
-      counts the file rows (`MobileGuard.file_paths/1`), and a count in place
-      of paths lists none, with `size.files_unknown` set;
+      so the screen and the approve route apply one rule, and `device_limits`,
+      the limits it was given; `size.files` counts the file rows, and a count in
+      place of paths lists none, with `size.files_unknown` set;
     * `files_version` (`MobileReviewFile.files_version/1`),
       `review_fingerprint` (`Kanban.Reviews.ApprovalChallenge.review_fingerprint/1`,
       which the app sends back when it asks for an approval challenge), and
@@ -50,7 +50,7 @@ defmodule Kanban.Reviews.MobileReview do
   in diff order.
 
   `size` counts every stored diff, an entry with no usable path included, so
-  the phone limit never misses a diff; `files` lists only the entries with a
+  a limit never misses a diff; `files` lists only the entries with a
   path, so its counts can sum to less than `size.changed_lines`, and
   `size.files_unknown` is then set, which makes the change a large one. A security
   issue whose severity is not `critical`, `important` or `minor` counts as
@@ -66,6 +66,7 @@ defmodule Kanban.Reviews.MobileReview do
   alias Kanban.Reviews
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.MobileGuard
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Reviews.MobileReviewFile
   alias Kanban.Tasks.Task
   alias KanbanWeb.ReviewAcceptance
@@ -92,6 +93,7 @@ defmodule Kanban.Reviews.MobileReview do
           size: map(),
           approvable_here: boolean(),
           approvable_here_reason: atom() | nil,
+          device_limits: MobileLimits.t(),
           review_requested_at: DateTime.t() | nil,
           waiting_since: DateTime.t() | nil,
           holds_up: [Task.t()]
@@ -99,15 +101,14 @@ defmodule Kanban.Reviews.MobileReview do
 
   @doc """
   The review screen's data for `task`, as described in the moduledoc.
-  `dependents` are the tasks whose `dependencies` name it, and
-  `device_class` is the requesting device's (`:phone`, `:tablet`, or `nil`
-  for the web).
+  `dependents` are the tasks whose `dependencies` name it, and `limits` are the
+  requesting device's on the task's board.
   """
-  @spec build(Task.t(), [Task.t()], MobileGuard.device_class()) :: t()
-  def build(%Task{} = task, dependents, device_class) when is_list(dependents) do
+  @spec build(Task.t(), [Task.t()], MobileLimits.t()) :: t()
+  def build(%Task{} = task, dependents, %MobileLimits{} = limits) when is_list(dependents) do
     task
     |> review_details()
-    |> Map.merge(change_details(task, device_class))
+    |> Map.merge(change_details(task, limits))
     |> Map.merge(%{
       review_fingerprint: ApprovalChallenge.review_fingerprint(task),
       review_requested_at: task.review_requested_at,
@@ -130,25 +131,22 @@ defmodule Kanban.Reviews.MobileReview do
     }
   end
 
-  defp change_details(%Task{} = task, device_class) do
+  defp change_details(%Task{} = task, limits) do
     size = MobileGuard.size(task)
-    {approvable, reason} = approval(size, device_class)
+    allowed = MobileGuard.check(size, limits)
 
     %{
       files: files(task),
       files_version: MobileReviewFile.files_version(task),
-      size: Map.put(size, :large_change, MobileGuard.large_change?(size)),
-      approvable_here: approvable,
-      approvable_here_reason: reason
+      size: Map.put(size, :large_change, MobileGuard.large_change?(size, limits)),
+      approvable_here: allowed == :ok,
+      approvable_here_reason: refusal_reason(allowed),
+      device_limits: limits
     }
   end
 
-  defp approval(size, device_class) do
-    case MobileGuard.check(size, device_class) do
-      :ok -> {true, nil}
-      {:error, reason} -> {false, reason}
-    end
-  end
+  defp refusal_reason(:ok), do: nil
+  defp refusal_reason({:error, reason}), do: reason
 
   @doc """
   The verdict of each review section, in a fixed order: acceptance criteria,

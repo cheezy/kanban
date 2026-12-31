@@ -13,10 +13,10 @@ defmodule Kanban.Decisions.Sources do
   Actions follow the same write checks the web applies: approving, asking
   for changes and moving a task need owner or modify access; replying needs
   only membership, as `Kanban.Tasks.CommentPolicy` allows any member to
-  comment. Approving also follows the app's large-change guard: a phone is
-  not offered `:approve` on a change `Kanban.Reviews.MobileGuard` refuses for
-  a phone, the rule the review detail's `approvable_here` and the approve
-  route apply. A tablet and the web keep it.
+  comment. Approving also follows the app's large-change guard: a device is
+  not offered `:approve` on a change above its limits on that board
+  (`Kanban.Reviews.MobileLimits`), the rule the review detail's
+  `approvable_here` and the approve route apply. The web always keeps it.
 
   A task item's `:web_url` is the task's edit page for a person who can write
   to the board, and the board itself for a read-only member, because the edit
@@ -35,6 +35,7 @@ defmodule Kanban.Decisions.Sources do
   alias Kanban.Repo
   alias Kanban.Reviews
   alias Kanban.Reviews.MobileGuard
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Reviews.MobileReview
   alias Kanban.Tasks.AfterGoalAttempt
   alias Kanban.Tasks.Task
@@ -47,16 +48,16 @@ defmodule Kanban.Decisions.Sources do
   @doc """
   Builds the context every source reads, for `boards`: the boards the
   scoped `user` can access that the plan unlocks, each with its virtual
-  `:user_access` set. `device_class` is the class of the device asking,
-  `:phone` or `:tablet`, or `nil` for the web.
+  `:user_access` set. `device` is the device asking, or `nil` for the web;
+  its limits on every board are read here, in one query.
   """
   @spec context(
           Scope.t(),
           Kanban.Accounts.User.t(),
           [Kanban.Boards.Board.t()],
-          MobileGuard.device_class()
+          Kanban.Devices.Device.t() | nil
         ) :: map()
-  def context(%Scope{} = scope, user, boards, device_class \\ nil) do
+  def context(%Scope{} = scope, user, boards, device \\ nil) do
     board_ids = Enum.map(boards, & &1.id)
 
     boards
@@ -64,7 +65,7 @@ defmodule Kanban.Decisions.Sources do
     |> Map.merge(%{
       scope: scope,
       user: user,
-      device_class: device_class,
+      limits: MobileLimits.by_board(board_ids, device),
       now: DateTime.utc_now(),
       notifications: open_task_notifications(scope, board_ids),
       columns: ColumnCounts.by_board(board_ids)
@@ -100,7 +101,8 @@ defmodule Kanban.Decisions.Sources do
   defp review_item(task, ctx) do
     board_id = task.column.board_id
     verdicts = MobileReview.verdicts(task)
-    size = review_size(task)
+    limits = Map.fetch!(ctx.limits, board_id)
+    size = review_size(task, limits)
 
     item(ctx, :review, "review:task:#{task.id}", %{
       since: Reviews.waiting_since(task),
@@ -112,7 +114,7 @@ defmodule Kanban.Decisions.Sources do
         first_failed_note: first_failed_note(verdicts),
         size: size
       },
-      actions: review_actions(size, ctx, board_id),
+      actions: review_actions(size, limits, writable?(ctx, board_id)),
       path: task_path(ctx, board_id, task.id)
     })
   end
@@ -120,9 +122,9 @@ defmodule Kanban.Decisions.Sources do
   # The change's size as `MobileGuard` counts it, with its verdict, so the
   # queue can show the file count and label a large change, and the approve
   # check below reads the same numbers.
-  defp review_size(task) do
+  defp review_size(task, limits) do
     size = MobileGuard.size(task)
-    Map.put(size, :large_change, MobileGuard.large_change?(size))
+    Map.put(size, :large_change, MobileGuard.large_change?(size, limits))
   end
 
   defp first_failed_note(verdicts) do
@@ -136,20 +138,15 @@ defmodule Kanban.Decisions.Sources do
   # `Kanban.Reviews.DecisionChecks.decidable/5` (app) and by the write check
   # in `Kanban.Reviews.ReviewCommit` (web), so only offer them where both
   # would pass. Archived tasks never reach here: the pending-review query
-  # leaves them out. Approval is also refused on a phone for a change
-  # `MobileGuard` finds too large; asking for changes never is.
-  defp review_actions(size, ctx, board_id) do
-    if writable?(ctx, board_id),
-      do: [:open_review] ++ approve(size, ctx) ++ [:request_changes, :open_on_web],
-      else: [:open_on_web]
-  end
+  # leaves them out. Approval is also refused on a device for a change above
+  # its limits; asking for changes never is.
+  defp review_actions(_size, _limits, false), do: [:open_on_web]
 
-  defp approve(size, ctx) do
-    case MobileGuard.check(size, ctx.device_class) do
-      :ok -> [:approve]
-      {:error, :too_large_for_phone} -> []
-    end
-  end
+  defp review_actions(size, limits, true),
+    do: [:open_review] ++ approve(size, limits) ++ [:request_changes, :open_on_web]
+
+  defp approve(size, limits),
+    do: if(MobileGuard.check(size, limits) == :ok, do: [:approve], else: [])
 
   # -- released --------------------------------------------------------------
 

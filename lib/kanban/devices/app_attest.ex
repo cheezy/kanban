@@ -12,7 +12,8 @@ defmodule Kanban.Devices.AppAttest do
   counter must have risen.
 
   A check that fails, or is never sent, changes nothing for the person: signing in
-  and approving do not read the result.
+  does not read the result, and approving reads it only to raise a phone's limit
+  above Stride's own (`Kanban.Reviews.MobileLimits`).
 
   ## What it trusts
 

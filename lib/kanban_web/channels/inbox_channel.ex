@@ -27,6 +27,10 @@ defmodule KanbanWeb.InboxChannel do
   `KanbanWeb.API.Me.DecisionJSON.index/1`, so the push is exactly what
   `GET /api/me/decisions` returns for the same device. It pushes only when
   that full list differs from the last one pushed, and never a partial diff.
+
+  Saving an Organization's approval limits asks for no rebuild. The next one uses
+  the limits of that moment, and until then the approve route refuses what the
+  list still offers.
   """
   use KanbanWeb, :channel
 
@@ -59,9 +63,7 @@ defmodule KanbanWeb.InboxChannel do
   def handle_info(_change, socket), do: {:noreply, MeChannel.request_rebuild(socket)}
 
   defp push_decisions(%{assigns: %{current_scope: scope, current_device: device}} = socket) do
-    decisions =
-      Decisions.build_with_summary(scope, source: :channel, device_class: device.device_class)
-
+    decisions = Decisions.build_with_summary(scope, source: :channel, device: device)
     MeChannel.push_changed(socket, "decisions", DecisionJSON.index(%{decisions: decisions}))
   end
 end

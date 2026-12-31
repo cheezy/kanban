@@ -337,9 +337,14 @@ defmodule Kanban.Telemetry.Catalog.Families do
        :app_version,
        :approval_key,
        :files,
-       :changed_lines
+       :changed_lines,
+       :max_files,
+       :max_files_set_by,
+       :max_changed_lines,
+       :max_changed_lines_set_by,
+       :device_checked
      ],
-     "A reviewer approved a task, on the web or in the app. via is web, ios or android; device_id, device_class and app_version are set only for the app; approval_key is true when the device's approval signature was verified; files and changed_lines are the change size. Review notes and titles are never recorded."},
+     "A reviewer approved a task, on the web or in the app. via is web, ios or android; device_id, device_class and app_version are set only for the app; approval_key is true when the device's approval signature was verified; files and changed_lines are the change size. For the app, max_files and max_changed_lines are the limits that allowed it, left out where there was none, each with who set it (organization or stride), and device_checked is whether the device passed Apple's or Google's check. Review notes and titles are never recorded."},
     {:review_changes_requested,
      [
        :user_id,
@@ -357,7 +362,25 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "A reviewer requested changes to a task, on the web or in the app. The same fields as review_approved, without approval_key. The review notes are never recorded."},
     {:approval_signature_rejected,
      [:user_id, :organization_id, :task_id, :board_id, :device_id, :device_class, :reason],
-     "An approval made in the app was refused at its signature check. reason is missing (no nonce or signature), invalid (the nonce was not issued to this device for this review, or the signature does not verify), expired or reused. The nonce and the signature are never recorded."}
+     "An approval made in the app was refused at its signature check. reason is missing (no nonce or signature), invalid (the nonce was not issued to this device for this review, or the signature does not verify), expired or reused. The nonce and the signature are never recorded."},
+    {:approval_limit_refused,
+     [
+       :user_id,
+       :organization_id,
+       :task_id,
+       :board_id,
+       :device_id,
+       :device_class,
+       :files,
+       :changed_lines,
+       :size_unknown,
+       :max_files,
+       :max_files_set_by,
+       :max_changed_lines,
+       :max_changed_lines_set_by,
+       :device_checked
+     ],
+     "An approval made in the app, or its challenge, was refused because the change is above the device's limits. files and changed_lines are the change size, and size_unknown is true when part of it could not be counted. max_files and max_changed_lines are the limits, left out where there was none, each with who set it (organization or stride); device_checked is whether the device passed Apple's or Google's check. Titles are never recorded."}
   ]
 
   # The API actions whose metrics existed, and were stored in metrics_events,

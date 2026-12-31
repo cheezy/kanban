@@ -10,6 +10,7 @@ defmodule Kanban.DecisionsTest do
   import Ecto.Query, only: [where: 3]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.DevicesFixtures
   import Kanban.NotificationsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
@@ -21,6 +22,7 @@ defmodule Kanban.DecisionsTest do
   alias Kanban.Columns
   alias Kanban.Decisions
   alias Kanban.Decisions.Sources
+  alias Kanban.Devices.Device
   alias Kanban.Notifications
   alias Kanban.Notifications.Events
   alias Kanban.Notifications.Notification
@@ -263,17 +265,17 @@ defmodule Kanban.DecisionsTest do
         |> Map.new(&{&1.task_id, &1.actions})
       end
 
-      phone = actions.(device_class: :phone)
+      phone = actions.(device: %Device{device_class: :phone})
       assert phone[large.id] == [:open_review, :request_changes, :open_on_web]
       assert phone[small.id] == [:open_review, :approve, :request_changes, :open_on_web]
 
-      for opts <- [[device_class: :tablet], [device_class: nil], []] do
+      for opts <- [[device: %Device{device_class: :tablet}], [device: nil], []] do
         assert :approve in actions.(opts)[large.id]
       end
 
       assert [%{actions: [:open_review, :request_changes, :open_on_web]}, _small] =
                ctx.scope
-               |> Decisions.review_queue(device_class: :phone)
+               |> Decisions.review_queue(device: %Device{device_class: :phone})
                |> Enum.sort_by(&(&1.task_id != large.id))
     end
 
@@ -288,7 +290,9 @@ defmodule Kanban.DecisionsTest do
 
       small = pending_task!(ctx.cols["Review"])
 
-      for opts <- [[device_class: :phone], [device_class: :tablet], []] do
+      devices = [%Device{device_class: :phone}, %Device{device_class: :tablet}, nil]
+
+      for opts <- Enum.map(devices, &[device: &1]) do
         sizes =
           ctx.scope
           |> Decisions.build(opts)
@@ -300,10 +304,126 @@ defmodule Kanban.DecisionsTest do
       end
     end
 
-    test "an unknown device class raises", ctx do
-      assert_raise ArgumentError, ~r/unknown device class :watch/, fn ->
-        Decisions.build(ctx.scope, device_class: :watch)
+    test "anything but a device, or a device class alone, raises", ctx do
+      message = ~r/expected :device to be a Kanban.Devices.Device or nil/
+
+      assert_raise ArgumentError, message, fn -> Decisions.build(ctx.scope, device: :phone) end
+
+      assert_raise ArgumentError, message, fn ->
+        Decisions.build(ctx.scope, device_class: :phone)
       end
+    end
+
+    # A review of `n` changed files on a new board of an Organization whose
+    # policy has `attrs`.
+    defp limited_review!(ctx, n, attrs) do
+      organization = organization_fixture()
+      security_policy_fixture(organization, attrs)
+      board = ai_optimized_board_fixture(ctx.owner)
+      move_board_to_organization(board, organization)
+      changed!(columns(board)["Review"], n)
+    end
+
+    defp changed!(column, n) do
+      files = Enum.map_join(1..n, ", ", &"lib/file_#{&1}.ex")
+
+      column
+      |> pending_task!()
+      |> Ecto.Changeset.change(actual_files_changed: files)
+      |> Repo.update!()
+    end
+
+    defp approvable_ids(scope, device) do
+      scope
+      |> Decisions.build(device: device)
+      |> of_kind(:review)
+      |> Enum.filter(&(:approve in &1.actions))
+      |> Enum.map(& &1.task_id)
+      |> Enum.sort()
+    end
+
+    test "the Now list agrees for a phone and a tablet", ctx do
+      phone = device_fixture(ctx.scope, %{device_class: :phone})
+      tablet = device_fixture(ctx.scope, %{device_class: :tablet})
+
+      plain = changed!(ctx.cols["Review"], 5)
+      lowered = limited_review!(ctx, 5, %{phone_max_files: 4, tablet_max_files: 5})
+      raised = limited_review!(ctx, 11, %{phone_max_files: 40, tablet_max_files: 10})
+      off = limited_review!(ctx, 1, %{phone_max_files: 0, tablet_max_lines: 0})
+      all = Enum.sort([plain.id, lowered.id, raised.id, off.id])
+      checked = check_device_fixture(phone)
+
+      assert approvable_ids(ctx.scope, phone) == [plain.id]
+      assert approvable_ids(ctx.scope, tablet) == Enum.sort([plain.id, lowered.id])
+      assert approvable_ids(ctx.scope, checked) == Enum.sort([plain.id, raised.id])
+      assert approvable_ids(ctx.scope, nil) == all
+
+      # The ids whose review screen says the device may approve them.
+      shown = fn device ->
+        Enum.filter(all, fn id ->
+          {:ok, task} = Reviews.get_reviewable_task(ctx.scope, id)
+          Reviews.mobile_review(task, device).approvable_here
+        end)
+      end
+
+      devices = [phone, tablet, checked]
+      assert Enum.map(devices, &approvable_ids(ctx.scope, &1)) == Enum.map(devices, shown)
+    end
+
+    test "a change over a lower limit is labelled large on that device only", ctx do
+      task = limited_review!(ctx, 5, %{phone_max_files: 4})
+      phone = device_fixture(ctx.scope, %{device_class: :phone})
+      tablet = device_fixture(ctx.scope, %{device_class: :tablet})
+
+      large? = fn device ->
+        [item] = ctx.scope |> Decisions.build(device: device) |> of_kind(:review)
+        assert item.task_id == task.id
+        item.details.size.large_change
+      end
+
+      assert large?.(phone)
+      refute large?.(tablet)
+      refute large?.(nil)
+    end
+
+    defp policy_reads(scope, device) do
+      attach_telemetry([:kanban, :repo, :query])
+      Decisions.build(scope, device: device)
+      count_policy_reads(0)
+    end
+
+    defp count_policy_reads(count) do
+      receive do
+        {:telemetry_event, [:kanban, :repo, :query], _measurements, %{query: query}} ->
+          count_policy_reads(if query =~ "phone_max_files", do: count + 1, else: count)
+      after
+        0 -> count
+      end
+    end
+
+    test "the policies are read once with two tasks on one board", ctx do
+      phone = device_fixture(ctx.scope, %{device_class: :phone})
+      changed!(ctx.cols["Review"], 1)
+      changed!(ctx.cols["Review"], 2)
+
+      assert policy_reads(ctx.scope, phone) == 1
+    end
+
+    test "the policies are read once whatever the tasks and boards", ctx do
+      phone = device_fixture(ctx.scope, %{device_class: :phone})
+
+      for n <- 1..3 do
+        task = limited_review!(ctx, n, %{phone_max_files: n})
+        changed!(Repo.get!(Kanban.Columns.Column, task.column_id), n + 1)
+      end
+
+      assert policy_reads(ctx.scope, phone) == 1
+    end
+
+    test "the policies are not read for the web", ctx do
+      limited_review!(ctx, 1, %{phone_max_files: 0})
+
+      assert policy_reads(ctx.scope, nil) == 0
     end
 
     test "a read-only member's review links to a page they can open", ctx do

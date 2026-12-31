@@ -5,6 +5,7 @@ defmodule KanbanWeb.Plugs.AppVersionTest do
   import Kanban.TelemetryHelpers
 
   alias Kanban.Devices.AppPolicy
+  alias Kanban.Devices.Device
   alias KanbanWeb.Plugs.AppVersion
 
   @refused [:kanban, :api, :outdated_app_refused]
@@ -165,8 +166,14 @@ defmodule KanbanWeb.Plugs.AppVersionTest do
       assert read.() == %{ios: %{min_version: "2.0.0"}}
     end
 
-    test "phone_limits/0 and platforms/0" do
-      assert AppPolicy.phone_limits() == %{phone_max_files: 10, phone_max_lines: 500}
+    test "approval_limits/2 outside an Organization, and platforms/0" do
+      assert AppPolicy.approval_limits(nil, %Device{device_class: :phone}) == %{
+               phone_max_files: 10,
+               phone_max_lines: 500,
+               tablet_max_files: nil,
+               tablet_max_lines: nil
+             }
+
       assert AppPolicy.platforms() == [:ios, :android]
     end
   end

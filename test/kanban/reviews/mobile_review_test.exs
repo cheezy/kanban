@@ -2,6 +2,7 @@ defmodule Kanban.Reviews.MobileReviewTest do
   use ExUnit.Case, async: true
 
   alias Kanban.ChangedFiles.Backfill
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Reviews.MobileReview
   alias Kanban.Tasks.Task
   alias KanbanWeb.ReviewAcceptance
@@ -15,8 +16,9 @@ defmodule Kanban.Reviews.MobileReviewTest do
     struct!(%Task{id: 1, changed_files: [], actual_files_changed: nil}, attrs)
   end
 
+  # For a device with Stride's own limits, no Organization having set any.
   defp build(task, device_class \\ :phone, dependents \\ []),
-    do: MobileReview.build(task, dependents, device_class)
+    do: MobileReview.build(task, dependents, MobileLimits.resolve(nil, device_class, false))
 
   defp paths(review), do: Enum.map(review.files, & &1.path)
 

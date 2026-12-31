@@ -10,11 +10,13 @@ defmodule Kanban.Reviews.ApprovalTest do
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.AuditLog
   alias Kanban.Boards
+  alias Kanban.Organizations.SecurityPolicy
   alias Kanban.Reviews.Approval
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.ApprovalChallengePurgeWorker
@@ -234,7 +236,7 @@ defmodule Kanban.Reviews.ApprovalTest do
                })
 
       # 4. The guard beats the signature.
-      assert {:error, {:too_large_for_phone, %{files: 11}}} =
+      assert {:error, {:too_large_for_phone, %{files: 11}, %{max_files: 10}}} =
                Approval.approve(ctx.scope, ctx.phone, large.id, no_signature)
 
       # Only now is the signature checked, and only its refusal is audited.
@@ -261,7 +263,7 @@ defmodule Kanban.Reviews.ApprovalTest do
                  )
       end
 
-      assert {:error, {:too_large_for_phone, _size}} =
+      assert {:error, {:too_large_for_phone, _size, _limits}} =
                Approval.issue_challenge(ctx.scope, ctx.phone, large.id, shown(large))
 
       assert {:error, {:conflict, :resubmitted, _task}} =
@@ -599,6 +601,269 @@ defmodule Kanban.Reviews.ApprovalTest do
       assert still_pending?(task)
       assert :ok = DecisionChecks.replayable(ctx.scope, task.id)
     end
+  end
+
+  # ctx.board in an Organization whose policy has `attrs`.
+  defp limited!(ctx, attrs) do
+    organization = organization_fixture()
+    security_policy_fixture(organization, attrs)
+    move_board_to_organization(ctx.board, organization)
+    organization
+  end
+
+  defp files_changed(n),
+    do: %{actual_files_changed: Enum.map_join(1..n, ", ", &"lib/f#{&1}.ex")}
+
+  defp lines_changed(n) do
+    diff = Enum.map_join(1..n, "\n", &"+line #{&1}")
+    %{changed_files: [%{"path" => "lib/a.ex", "diff" => diff, "diff_url" => nil}]}
+  end
+
+  defp limit_rows, do: AuditLog.list_events([action: :approval_limit_refused], order: :asc)
+
+  defp approved_row do
+    [row] = AuditLog.list_events([action: :review_approved], order: :asc)
+    row
+  end
+
+  defp assert_not_approved(task, challenge) do
+    assert still_pending?(task)
+    assert Repo.get!(ApprovalChallenge, challenge.id).used_at == nil
+  end
+
+  describe "the Organization's limits" do
+    test "the limit at approval time decides", ctx do
+      organization = limited!(ctx, %{phone_max_files: 8})
+      task = pending_task!(ctx.review, files_changed(5))
+      challenge = challenge!(ctx, task)
+
+      # An org-admin lowers the limit while the review is open on the phone.
+      security_policy_fixture(organization, %{phone_max_files: 4})
+
+      assert {:error, {:too_large_for_phone, %{files: 5}, %{max_files: 4}}} =
+               approve_with(ctx, task, challenge)
+
+      assert_not_approved(task, challenge)
+
+      # Raised again before the challenge runs out, the same approval goes through.
+      security_policy_fixture(organization, %{phone_max_files: 5})
+      assert {:ok, %{review_status: :approved}} = approve_with(ctx, task, challenge)
+    end
+
+    test "the refusal carries the new limit", ctx do
+      organization = limited!(ctx, %{phone_max_files: 8, phone_max_lines: 100})
+      task = pending_task!(ctx.review, files_changed(5))
+      challenge = challenge!(ctx, task)
+      security_policy_fixture(organization, %{phone_max_files: 2, phone_max_lines: nil})
+
+      assert {:error, {:too_large_for_phone, _size, limits}} = approve_with(ctx, task, challenge)
+
+      assert %{max_files: 2, max_files_set_by: :organization} = limits
+      assert %{max_changed_lines: 500, max_changed_lines_set_by: :stride} = limits
+    end
+
+    test "phones turned off while the review is open refuses the approval", ctx do
+      organization = limited!(ctx, %{})
+      task = pending_task!(ctx.review, files_changed(1))
+      challenge = challenge!(ctx, task)
+      security_policy_fixture(organization, %{phone_max_files: 0})
+
+      assert {:error, {:too_large_for_phone, _size, %{max_files: 0}}} =
+               approve_with(ctx, task, challenge)
+
+      assert_not_approved(task, challenge)
+    end
+
+    test "a limit lowered between the checks and the commit refuses", ctx do
+      organization = limited!(ctx, %{phone_max_files: 8})
+      task = pending_task!(ctx.review, files_changed(5))
+      challenge = challenge!(ctx, task)
+
+      # The first read of the limits is check 5. Lower them right after it, so
+      # only the read under the approval's locks can see the new value.
+      after_first_policy_read(fn ->
+        SecurityPolicy
+        |> where([p], p.organization_id == ^organization.id)
+        |> Repo.update_all(set: [phone_max_files: 4])
+      end)
+
+      assert {:error, {:too_large_for_phone, _size, %{max_files: 4}}} =
+               approve_with(ctx, task, challenge)
+
+      assert_received :policy_lowered
+      assert_not_approved(task, challenge)
+      assert [%{metadata: %{"max_files" => 4}}] = limit_rows()
+    end
+
+    test "such a device is refused above them", ctx do
+      limited!(ctx, %{phone_max_files: 40, phone_max_lines: 900})
+      large = pending_task!(ctx.review, files_changed(11))
+      long = pending_task!(ctx.review, lines_changed(501))
+
+      # Not checked, the phone keeps Stride's 10 files and 500 lines.
+      assert {:error, {:too_large_for_phone, %{files: 11}, %{max_files: 10} = limits}} =
+               Approval.issue_challenge(ctx.scope, ctx.phone, large.id, shown(large))
+
+      assert limits.max_files_set_by == :stride
+
+      assert {:error, {:too_large_for_phone, %{changed_lines: 501}, %{max_changed_lines: 500}}} =
+               Approval.issue_challenge(ctx.scope, ctx.phone, long.id, shown(long))
+
+      # Checked, it has the Organization's.
+      ctx = %{ctx | phone: check_device_fixture(ctx.phone)}
+
+      assert {:ok, %{review_status: :approved}} =
+               approve_with(ctx, large, challenge!(ctx, large))
+    end
+
+    test "a check removed while the review is open refuses a change above 10 files", ctx do
+      limited!(ctx, %{phone_max_files: 40})
+      ctx = %{ctx | phone: check_device_fixture(ctx.phone)}
+      task = pending_task!(ctx.review, files_changed(11))
+      challenge = challenge!(ctx, task)
+
+      # ctx.phone still says it was checked, as a request already admitted would.
+      uncheck_device_fixture(ctx.phone)
+
+      assert {:error, {:too_large_for_phone, _size, %{max_files: 10, device_checked: false}}} =
+               approve_with(ctx, task, challenge)
+
+      assert_not_approved(task, challenge)
+    end
+
+    test "a check removed while the review is open changes nothing up to 10 files", ctx do
+      limited!(ctx, %{phone_max_files: 40})
+      ctx = %{ctx | phone: check_device_fixture(ctx.phone)}
+      task = pending_task!(ctx.review, files_changed(10))
+      challenge = challenge!(ctx, task)
+      uncheck_device_fixture(ctx.phone)
+
+      assert {:ok, %{review_status: :approved}} = approve_with(ctx, task, challenge)
+      refute approved_row().metadata["device_checked"]
+    end
+
+    test "a board moved to a stricter Organization while the review is open refuses", ctx do
+      limited!(ctx, %{phone_max_files: 8})
+      task = pending_task!(ctx.review, files_changed(5))
+      challenge = challenge!(ctx, task)
+      stricter = limited!(ctx, %{phone_max_files: 2})
+
+      assert {:error, {:too_large_for_phone, _size, %{max_files: 2}}} =
+               approve_with(ctx, task, challenge)
+
+      assert_not_approved(task, challenge)
+
+      # The refusal belongs to the Organization that refused it.
+      assert Enum.map(limit_rows(), & &1.organization_id) == [stricter.id]
+    end
+
+    test "an approval over the limit is refused and the audit entry names the limit used",
+         ctx do
+      organization = limited!(ctx, %{phone_max_files: 4})
+      task = pending_task!(ctx.review, files_changed(5))
+
+      attach_telemetry([:kanban, :review, :phone_approval_refused])
+
+      assert {:error, {:too_large_for_phone, _size, _limits}} =
+               Approval.approve(ctx.scope, ctx.phone, task.id, %{
+                 "review_requested_at" => @requested_param
+               })
+
+      assert [row] = limit_rows()
+      assert row.actor_user_id == ctx.user.id
+      assert row.organization_id == organization.id
+
+      assert row.metadata == %{
+               "user_id" => ctx.user.id,
+               "organization_id" => organization.id,
+               "task_id" => task.id,
+               "board_id" => ctx.board.id,
+               "device_id" => ctx.phone.id,
+               "device_class" => "phone",
+               "device_checked" => false,
+               "files" => 5,
+               "changed_lines" => 0,
+               "size_unknown" => false,
+               "max_files" => 4,
+               "max_files_set_by" => "organization",
+               "max_changed_lines" => 500,
+               "max_changed_lines_set_by" => "stride"
+             }
+
+      assert_received {:telemetry_event, [:kanban, :review, :phone_approval_refused],
+                       %{count: 1, files: 5, changed_lines: 0}, metadata}
+
+      assert metadata == %{task_id: task.id, board_id: ctx.board.id, device_class: :phone}
+    end
+
+    test "a tablet over its limit is refused and recorded as a tablet", ctx do
+      limited!(ctx, %{tablet_max_files: 20})
+      tablet = device_fixture(ctx.scope, %{device_class: :tablet})
+      at_limit = pending_task!(ctx.review, files_changed(20))
+      task = pending_task!(ctx.review, files_changed(21))
+
+      assert {:ok, _challenge, _task} =
+               Approval.issue_challenge(ctx.scope, tablet, at_limit.id, shown(at_limit))
+
+      assert {:error, {:too_large_for_phone, %{files: 21}, limits}} =
+               Approval.issue_challenge(ctx.scope, tablet, task.id, shown(task))
+
+      assert %{max_files: 20, max_changed_lines: nil, max_changed_lines_set_by: nil} = limits
+      assert [%{metadata: metadata}] = limit_rows()
+      assert %{"device_class" => "tablet", "max_files" => 20} = metadata
+      refute Map.has_key?(metadata, "max_changed_lines")
+    end
+
+    test "a change whose files are unknown is recorded as unknown", ctx do
+      limited!(ctx, %{})
+      task = pending_task!(ctx.review, %{actual_files_changed: "14 files"})
+
+      assert {:error, {:too_large_for_phone, %{files_unknown: true}, _limits}} =
+               Approval.issue_challenge(ctx.scope, ctx.phone, task.id, shown(task))
+
+      assert [%{metadata: %{"files" => 0, "size_unknown" => true}}] = limit_rows()
+    end
+
+    test "an approval records the limit, the class and whether the device was checked", ctx do
+      limited!(ctx, %{phone_max_files: 40})
+      ctx = %{ctx | phone: check_device_fixture(ctx.phone)}
+      task = pending_task!(ctx.review, files_changed(12))
+
+      assert {:ok, _approved} = approve_with(ctx, task, challenge!(ctx, task))
+
+      assert %{
+               "device_class" => "phone",
+               "device_checked" => true,
+               "files" => 12,
+               "max_files" => 40,
+               "max_files_set_by" => "organization",
+               "max_changed_lines" => 500,
+               "max_changed_lines_set_by" => "stride"
+             } = approved_row().metadata
+
+      assert limit_rows() == []
+    end
+  end
+
+  # Runs `fun` once, in this process, after the first query that reads the limits.
+  defp after_first_policy_read(fun) do
+    handler = "policy-read-#{System.unique_integer([:positive])}"
+    test = self()
+
+    :telemetry.attach(
+      handler,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, %{query: query}, _config ->
+        if self() == test and query =~ "phone_max_files" do
+          :telemetry.detach(handler)
+          fun.()
+          send(test, :policy_lowered)
+        end
+      end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
   end
 
   describe "purge_challenges/2 and ApprovalChallengePurgeWorker" do

@@ -11,6 +11,7 @@ defmodule Kanban.OrganizationsFixtures do
 
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
+  alias Kanban.Organizations.SecurityPolicy
   alias Kanban.Repo
 
   def valid_organization_attributes(attrs \\ %{}) do
@@ -25,6 +26,18 @@ defmodule Kanban.OrganizationsFixtures do
     %Organization{}
     |> Organization.changeset(valid_organization_attributes(attrs))
     |> Repo.insert!()
+  end
+
+  @doc """
+  Sets `attrs` on `organization`'s security policy, through its changeset and
+  keeping the settings it already has. It is saved as an org-admin's change would
+  be, but with no audit event.
+  """
+  def security_policy_fixture(organization, attrs) do
+    (Repo.get_by(SecurityPolicy, organization_id: organization.id) ||
+       %SecurityPolicy{organization_id: organization.id})
+    |> SecurityPolicy.changeset(attrs, DateTime.utc_now())
+    |> Repo.insert_or_update!()
   end
 
   @doc """

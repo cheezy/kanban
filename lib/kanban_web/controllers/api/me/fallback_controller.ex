@@ -22,9 +22,9 @@ defmodule KanbanWeb.API.Me.FallbackController do
       `{:conflict, kind, task}`, a review decided, resubmitted or (for the
       challenge) edited since the app loaded it, is `409 {"error":
       "already_decided" | "resubmitted" | "edited", "message", "review"}` (`ReviewConflict`) with the review's current
-      state; `{:too_large_for_phone, size}` is `422 {"error":
-      "too_large_for_phone", "message", "size", "limits"}`
-      (`TooLargeForPhone`); `{:signature_rejected, reason}` is `422
+      state; `{:too_large_for_phone, size, limits}`, on a phone or a tablet, is
+      `422 {"error": "too_large_for_phone", "message", "size", "limits",
+      "device_limits"}` (`TooLargeForPhone`); `{:signature_rejected, reason}` is `422
       {"error": "signature_rejected", "reason", "message"}`
       (`SignatureRejected`), with the reason only; and a refusal from
       `Kanban.Reviews.approve_review/3` itself is `422 {"error":
@@ -98,7 +98,7 @@ defmodule KanbanWeb.API.Me.FallbackController do
   alias Kanban.Locales
   alias Kanban.Push.GoalProgress
   alias Kanban.Reviews
-  alias Kanban.Reviews.MobileGuard
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Tasks.Promote
   alias Kanban.Tasks.Task
   alias KanbanWeb.API.Me.AttachmentRefusal
@@ -115,6 +115,9 @@ defmodule KanbanWeb.API.Me.FallbackController do
     :invalid_column,
     :invalid_review_status
   ]
+
+  # The largest whole number every supported app can read, for "no limit".
+  @no_limit 2_147_483_647
 
   # The promote refusals that carry only a reason and a message.
   @promote_refusals [:wip_limit_reached, :no_ready_column, :update_failed]
@@ -196,20 +199,25 @@ defmodule KanbanWeb.API.Me.FallbackController do
     })
   end
 
-  def call(conn, {:error, {:too_large_for_phone, size}}) do
+  # App 1.0 needs two whole numbers in `limits`, so a side with no limit carries
+  # @no_limit there and `null` in `device_limits`.
+  def call(conn, {:error, {:too_large_for_phone, size, %MobileLimits{} = limits}}) do
     conn
     |> put_status(:unprocessable_entity)
     |> json(%{
       error: "too_large_for_phone",
-      message:
-        "This change is too large to approve on a phone. Approve it on a tablet or on the web.",
+      message: too_large_message(limits),
       size: %{
         files: size.files,
         files_unknown: Map.get(size, :files_unknown, false),
         changed_lines: size.changed_lines,
         truncated: size.truncated
       },
-      limits: MobileGuard.limits()
+      limits: %{
+        max_files: limits.max_files || @no_limit,
+        max_changed_lines: limits.max_changed_lines || @no_limit
+      },
+      device_limits: ReviewJSON.device_limits(limits)
     })
   end
 
@@ -391,6 +399,22 @@ defmodule KanbanWeb.API.Me.FallbackController do
 
   defp conflict_message(:edited),
     do: "This task was edited since the review was loaded. Reload the review."
+
+  # Zero is the board's Organization, which need not be the reviewer's, saying
+  # this kind of device cannot approve at all.
+  defp too_large_message(%MobileLimits{device_class: class, max_files: files} = limits)
+       when files == 0 or limits.max_changed_lines == 0,
+       do: "This board's Organization does not allow approving on a #{class}. #{on_the_web()}"
+
+  defp too_large_message(%MobileLimits{device_class: :tablet}),
+    do: "This change is too large to approve on this tablet. #{on_the_web()}"
+
+  # No word of a tablet: its own limit, which this device does not know, may
+  # refuse the same change.
+  defp too_large_message(%MobileLimits{}),
+    do: "This change is too large to approve on a phone. #{on_the_web()}"
+
+  defp on_the_web, do: "Approve it on the web."
 
   defp signature_message(:missing), do: "The approval needs a nonce and a signature."
 

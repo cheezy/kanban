@@ -18,7 +18,7 @@ defmodule KanbanWeb.API.Me.MeJSON do
 
   @doc """
   The person, their Organization and its workspaces, the plan status, the
-  minimum app versions, the phone guard limits and the device.
+  minimum app versions, the limits on approving and the device.
   """
   def show(assigns) do
     %{

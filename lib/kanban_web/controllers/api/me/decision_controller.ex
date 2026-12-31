@@ -15,8 +15,8 @@ defmodule KanbanWeb.API.Me.DecisionController do
   boards, as the app's Agents tab does.)
 
   The items and the summary come from `Kanban.Decisions.build_with_summary/2`
-  for the requesting device's class, so a phone is never offered an approval
-  the approve route would refuse as too large for a phone. It emits
+  for the requesting device, so it is never offered an approval the approve
+  route would refuse as above that device's limits. It emits
   `[:kanban, :decisions, :built]` with source `:api`. Every
   refusal is rendered by `KanbanWeb.API.Me.FallbackController`.
   """
@@ -31,9 +31,7 @@ defmodule KanbanWeb.API.Me.DecisionController do
     %{current_scope: scope, current_device: device} = conn.assigns
 
     with :ok <- Plans.check_user(scope, :mobile_app, surface: :controller) do
-      decisions =
-        Decisions.build_with_summary(scope, source: :api, device_class: device.device_class)
-
+      decisions = Decisions.build_with_summary(scope, source: :api, device: device)
       render(conn, :index, decisions: decisions)
     end
   end

@@ -1,7 +1,7 @@
 defmodule Kanban.Devices.AppPolicy do
   @moduledoc """
   What the server decides by the mobile apps' version, the minimum per platform and
-  which versions need an agent's state as text, and the phone guard limits
+  which versions need an agent's state as text, and the limits on approving
   (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.2, §7.3).
 
   ## The version header
@@ -37,7 +37,8 @@ defmodule Kanban.Devices.AppPolicy do
   as well as a request, and chooses a text only, never what the person may see.
   """
 
-  alias Kanban.Reviews.MobileGuard
+  alias Kanban.Devices.Device
+  alias Kanban.Reviews.MobileLimits
 
   @platforms [:ios, :android]
 
@@ -123,17 +124,32 @@ defmodule Kanban.Devices.AppPolicy do
   end
 
   @doc """
-  The phone guard limits: the largest change, in files and lines, the app
-  lets a person approve on a phone (design §7.3). Server policy, so the app
-  can never raise them. They are `Kanban.Reviews.MobileGuard`'s constants, so
-  the limit the app shows is the limit the server enforces.
+  The largest change, in files and lines, a phone and a tablet may approve on
+  the boards of the Organization `organization_id`, as `device` may be told it
+  (design §7.3, `Kanban.Reviews.MobileLimits.for_organization/2`). `nil` is a
+  person in no Organization, who has Stride's own limits. A tablet value is
+  `nil` where there is no limit; a phone always has both.
+
+  Server policy, so the app can never raise them. They are what a screen may
+  say before a review is open. A board of a personal workspace has Stride's
+  limits whatever these say, so the review's own answer is the one that counts.
   """
-  @spec phone_limits() :: %{phone_max_files: pos_integer(), phone_max_lines: pos_integer()}
-  def phone_limits,
-    do: %{
-      phone_max_files: MobileGuard.max_files(),
-      phone_max_lines: MobileGuard.max_changed_lines()
+  @spec approval_limits(integer() | nil, Device.t()) :: %{
+          phone_max_files: non_neg_integer(),
+          phone_max_lines: non_neg_integer(),
+          tablet_max_files: non_neg_integer() | nil,
+          tablet_max_lines: non_neg_integer() | nil
+        }
+  def approval_limits(organization_id, %Device{} = device) do
+    %{phone: phone, tablet: tablet} = MobileLimits.for_organization(organization_id, device)
+
+    %{
+      phone_max_files: phone.max_files,
+      phone_max_lines: phone.max_changed_lines,
+      tablet_max_files: tablet.max_files,
+      tablet_max_lines: tablet.max_changed_lines
     }
+  end
 
   @doc """
   Parses an `X-Stride-App` header value into its platform and version.

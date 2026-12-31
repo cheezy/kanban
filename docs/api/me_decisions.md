@@ -98,12 +98,14 @@ does not know.
   `open_review`, `approve`, `request_changes`, `open_on_web`, `reply`,
   `move_to_backlog`, `view_attempt` and `open_backlog`. A read-only member is
   offered only `open_on_web` on a review. The actions are for the device
-  asking: a phone is not offered `approve` on a review whose change is too
-  large to approve on a phone (more than 10 files, more than 500 changed lines,
-  or a diff cut at the stored cap), so a review item offers `approve` exactly
-  when [GET /api/me/reviews/:task_id](me_reviews.md) answers
-  `approvable_here: true` for the same device. A tablet keeps `approve` on
-  any change. `request_changes` is never limited by size.
+  asking: a device is not offered `approve` on a review whose change is over
+  the size it may approve on the task's board
+  ([size and approvable_here](me_reviews.md#size-and-approvable_here)), so a
+  review item offers `approve` exactly when
+  [GET /api/me/reviews/:task_id](me_reviews.md) answers
+  `approvable_here: true` for the same device. Two devices of one person can
+  therefore be offered different actions on one review. `request_changes` is
+  never limited by size.
 - `web_url` is where the item opens on the web. For a task it is the task's
   edit page when the person can write to the board, and the board itself for
   a read-only member, since the edit page refuses them.
@@ -151,8 +153,13 @@ with the same fields and meaning as `size` on
 [GET /api/me/reviews/:task_id](me_reviews.md#size-and-approvable_here):
 `files`, `files_unknown`, `changed_lines`, `truncated` and `large_change`.
 The app shows the file count on each queue row and labels a large change.
-A phone is offered `request_changes` but not `approve` on a large change,
-which is how the app knows to say it is approved on a tablet or the web.
+A device is offered `request_changes` but not `approve` on a change over its
+limit, which is how the app knows to say it is approved elsewhere.
+
+When an org-admin changes the limits, nothing is pushed to an app that is
+open. Its list shows the new answer at its next refresh, or when anything else
+rebuilds the list on `me:inbox`. The limit that decides is always the one in
+force when the approval is made.
 
 The review items are taken before the decisions list's 100-item cap, so a
 review never drops off the queue because other kinds filled the Now screen;

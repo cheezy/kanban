@@ -1,6 +1,6 @@
 # Organization Security Policies
 
-An Organization's org-admins set three security policies for everyone in it:
+An Organization's org-admins set these security policies for everyone in it:
 
 - **Require two-factor authentication**, with a grace period, for every member.
 - **Audit retention**: how long the Organization's audit events are kept
@@ -9,6 +9,8 @@ An Organization's org-admins set three security policies for everyone in it:
   kept before the same job deletes them.
 - **Notification privacy**: whether push notifications to its members leave
   out task, goal and target titles, so none shows on a lock screen.
+- **Approval limits**: the largest change a phone and a tablet may approve on
+  the Organization's boards.
 
 This page describes what each setting does, how the requirement is enforced,
 what the daily retention job removes, and what an operator has to do after
@@ -41,6 +43,10 @@ a form of its own, saved with **Save archived task retention**; see
 | Retention in days | 90 to 3,650 days, or empty (the field shows "Keep forever") to keep events forever | Empty |
 | Refuse all code diffs | On or off | Off |
 | Hide task titles in push notifications | On or off | Off |
+| Files a phone may approve (`phone_max_files`) | 0 to 10,000, or empty | Empty: 10 files |
+| Lines a phone may approve (`phone_max_lines`) | 0 to 1,000,000, or empty | Empty: 500 lines |
+| Files a tablet may approve (`tablet_max_files`) | 0 to 10,000, or empty | Empty: no limit |
+| Lines a tablet may approve (`tablet_max_lines`) | 0 to 1,000,000, or empty | Empty: no limit |
 | Keep archived tasks (its own card) | Follow the site setting, Forever, or 30 to 3,650 days | Follow the site setting |
 
 An Organization without a saved policy behaves as if it had the defaults.
@@ -73,6 +79,55 @@ only ever one policy to read. When it is on, a notification names the event
 and the identifier only, for example "W2701 is ready for review", as the
 [mobile apps design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#94-what-a-notification-and-the-widget-may-show)
 describes.
+
+## Approval limits
+
+An Organization can set the largest change a phone and a tablet may approve in
+the Stride app, in changed files and in changed lines (added plus deleted). The
+server keeps and applies the four values. The page does not show them yet: the
+card for them comes with W3452.
+
+- **They follow the board.** A review follows the limits of the Organization
+  its task's board belongs to, whoever reviews it. A board that moves to
+  another Organization follows that one's limits from then on, and a board in a
+  personal workspace has Stride's own.
+- **Empty keeps Stride's rule**: 10 files and 500 lines on a phone, and no
+  limit on a tablet. An Organization that sets nothing sees no change. Each of
+  the four values stands alone.
+- **A lower limit applies to every device.**
+- **Zero** means that kind of device cannot approve at all.
+- **A phone limit above 10 files or 500 lines counts only on a phone that
+  passed Apple's or Google's check**
+  ([the device check](api/me_devices.md#check-a-device)). Any other phone keeps
+  10 files and 500 lines. The check belongs to the sign-in: signing out takes it
+  away. A tablet limit needs no check, since a tablet has no limit of
+  Stride's to raise. The app reports what kind of device it is, so a changed
+  app on a phone that says it is a tablet gets the tablet's limit: an
+  Organization that wants a bound on every device sets the tablet's too.
+- **A change Stride cannot read in full is over the limits it could break**: one
+  whose files are unknown over any limit, and one whose stored diffs are cut or
+  unreadable over any limit of lines.
+- **A change with no stored diff counts as 0 lines**, so a limit of lines above
+  zero lets it through and only the limit of files holds it back. An Organization
+  that also turns on [Refuse all code diffs](#refusing-code-diffs) stores none: it bounds
+  approvals with files, or with zero.
+- **Requesting changes is never limited**, and neither is approving on the web.
+
+The server works the limits out again when an approval is made, and once more
+under the lock that records it, so what an app showed earlier gives no right to
+approve. An approval already past that last read when an org-admin saves a new
+limit is still recorded, with the limits it was checked against.
+
+An approval made in the app records the limits used, who set each one, the kind
+of device and whether it was checked, in its `review_approved` audit event. A
+refused one, or its challenge, records the same in an `approval_limit_refused`
+event, shown on the audit log page as **App approval refused by the size
+limit**.
+
+`Kanban.Reviews.MobileLimits` works the limits out for every caller: the
+approval, [the review answer](api/me_reviews.md#size-and-approvable_here), the
+Now list and `GET /api/me`. `Kanban.Reviews.MobileGuard` compares a change with
+them.
 
 ## Refusing code diffs
 

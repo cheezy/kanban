@@ -67,7 +67,13 @@ defmodule KanbanWeb.API.Me.MeControllerTest do
              ]
 
       assert data["app_unlocked"] == true
-      assert data["limits"] == %{"phone_max_files" => 10, "phone_max_lines" => 500}
+
+      assert data["limits"] == %{
+               "phone_max_files" => 10,
+               "phone_max_lines" => 500,
+               "tablet_max_files" => nil,
+               "tablet_max_lines" => nil
+             }
 
       assert %{"ios" => %{"min_version" => _, "store_url" => _}, "android" => %{}} =
                data["min_app_versions"]
@@ -90,6 +96,63 @@ defmodule KanbanWeb.API.Me.MeControllerTest do
       refute body =~ "token_hash"
       refute body =~ "contact_"
       refute body =~ ctx.access_token
+    end
+
+    defp limits(token),
+      do: token |> get_me() |> json_response(200) |> get_in(["data", "limits"])
+
+    test "adds the tablet limits and keeps the two phone keys", ctx do
+      %{organization: organization} = member_of_org(ctx.user)
+
+      security_policy_fixture(organization, %{
+        phone_max_files: 4,
+        phone_max_lines: 60,
+        tablet_max_files: 20,
+        tablet_max_lines: 900
+      })
+
+      assert limits(ctx.access_token) == %{
+               "phone_max_files" => 4,
+               "phone_max_lines" => 60,
+               "tablet_max_files" => 20,
+               "tablet_max_lines" => 900
+             }
+    end
+
+    test "shows a raised phone limit to a checked phone only", ctx do
+      %{organization: organization} = member_of_org(ctx.user)
+      security_policy_fixture(organization, %{phone_max_files: 40, phone_max_lines: 900})
+
+      assert %{"phone_max_files" => 10, "phone_max_lines" => 500} = limits(ctx.access_token)
+
+      checked = check_device_fixture(ctx.device)
+      assert %{"phone_max_files" => 40, "phone_max_lines" => 900} = limits(ctx.access_token)
+
+      uncheck_device_fixture(checked)
+      assert %{"phone_max_files" => 10, "phone_max_lines" => 500} = limits(ctx.access_token)
+    end
+
+    test "a person outside any Organization has the fixed limits", ctx do
+      security_policy_fixture(organization_fixture(), %{phone_max_files: 0, tablet_max_files: 0})
+
+      assert limits(ctx.access_token) == %{
+               "phone_max_files" => 10,
+               "phone_max_lines" => 500,
+               "tablet_max_files" => nil,
+               "tablet_max_lines" => nil
+             }
+    end
+
+    test "zero, a device class that cannot approve, is a number and not null", ctx do
+      %{organization: organization} = member_of_org(ctx.user)
+      security_policy_fixture(organization, %{phone_max_files: 0, tablet_max_lines: 0})
+
+      assert %{
+               "phone_max_files" => 0,
+               "phone_max_lines" => 500,
+               "tablet_max_files" => nil,
+               "tablet_max_lines" => 0
+             } = limits(ctx.access_token)
     end
 
     test "uses the email as the display name when the person has no name", ctx do

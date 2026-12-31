@@ -23,7 +23,7 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
   setup do
     user = user_fixture()
     scope = user_scope_fixture(user)
-    {_phone, phone} = device_with_tokens_fixture(scope, %{device_class: :phone})
+    {phone_device, phone} = device_with_tokens_fixture(scope, %{device_class: :phone})
     {_tablet, tablet} = device_with_tokens_fixture(scope, %{device_class: :tablet})
     board = board_fixture(user)
     review = column_fixture(board, %{name: "Review", position: 1})
@@ -33,6 +33,7 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       board: board,
       review: review,
       phone: phone.access_token,
+      phone_device: phone_device,
       tablet: tablet.access_token
     }
   end
@@ -289,6 +290,123 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       assert tablet["approvable_here_reason"] == nil
     end
 
+    # ctx.board in an Organization whose policy has `attrs`, set again on each call.
+    defp limited!(ctx, attrs) do
+      organization = organization_fixture()
+      security_policy_fixture(organization, attrs)
+      move_board_to_organization(ctx.board, organization)
+    end
+
+    defp shown(token, task) do
+      token |> get_review(task.id) |> json_response(200) |> Map.fetch!("data")
+    end
+
+    # Whether the review answer says this device may approve, and whether the
+    # server then takes the first step of the approval from it.
+    defp shown_and_enforced(token, task) do
+      data = shown(token, task)
+
+      conn =
+        build_conn()
+        |> put_req_header("authorization", "Bearer " <> token)
+        |> put_req_header("content-type", "application/json")
+        |> post(
+          "/api/me/reviews/#{task.id}/approval_challenge",
+          Jason.encode!(%{"review_fingerprint" => data["review_fingerprint"]})
+        )
+
+      enforced = if conn.status == 422, do: json_response(conn, 422)
+
+      if enforced do
+        assert enforced["error"] == "too_large_for_phone"
+        assert enforced["device_limits"] == data["device_limits"]
+        assert data["size"]["large_change"]
+      end
+
+      {data["approvable_here"], conn.status}
+    end
+
+    test "approvable_here agrees with what approval then does", ctx do
+      five = pending_task!(ctx.review, %{changed_files: files(5)})
+      eleven = pending_task!(ctx.review, %{changed_files: files(11)})
+
+      # Each kind of device with both changes, under the policy just set.
+      answers = fn attrs ->
+        limited!(ctx, attrs)
+        for token <- [ctx.phone, ctx.tablet], do: Enum.map([five, eleven], &ask(token, &1))
+      end
+
+      assert answers.(%{}) == [[:yes, :no], [:yes, :yes]]
+      assert answers.(%{phone_max_files: 5, tablet_max_files: 10}) == [[:yes, :no], [:yes, :no]]
+      assert answers.(%{phone_max_files: 4, tablet_max_files: 4}) == [[:no, :no], [:no, :no]]
+      assert answers.(%{phone_max_lines: 4, tablet_max_lines: 5}) == [[:no, :no], [:yes, :no]]
+      assert answers.(%{phone_max_files: 0, tablet_max_lines: 0}) == [[:no, :no], [:no, :no]]
+
+      # Raised: only a phone that passed the check has it.
+      raised = %{phone_max_files: 11}
+      assert answers.(raised) == [[:yes, :no], [:yes, :yes]]
+      check_device_fixture(ctx.phone_device)
+      assert answers.(raised) == [[:yes, :yes], [:yes, :yes]]
+    end
+
+    defp files(n), do: Enum.map(1..n, &entry("lib/f#{&1}.ex", "+line"))
+
+    # :yes and :no are answers that agree; anything else is the disagreement.
+    defp ask(token, task) do
+      case shown_and_enforced(token, task) do
+        {true, 201} -> :yes
+        {false, 422} -> :no
+        disagreement -> disagreement
+      end
+    end
+
+    test "the review answer carries the device's limits and who set them", ctx do
+      task = pending_task!(ctx.review)
+
+      assert shown(ctx.phone, task)["device_limits"] == %{
+               "max_files" => 10,
+               "max_files_set_by" => "stride",
+               "max_changed_lines" => 500,
+               "max_changed_lines_set_by" => "stride"
+             }
+
+      assert shown(ctx.tablet, task)["device_limits"] == %{
+               "max_files" => nil,
+               "max_files_set_by" => nil,
+               "max_changed_lines" => nil,
+               "max_changed_lines_set_by" => nil
+             }
+
+      limited!(ctx, %{phone_max_files: 4, phone_max_lines: 900, tablet_max_lines: 800})
+
+      assert shown(ctx.phone, task)["device_limits"] == %{
+               "max_files" => 4,
+               "max_files_set_by" => "organization",
+               "max_changed_lines" => 500,
+               "max_changed_lines_set_by" => "stride"
+             }
+
+      assert shown(ctx.tablet, task)["device_limits"] == %{
+               "max_files" => nil,
+               "max_files_set_by" => nil,
+               "max_changed_lines" => 800,
+               "max_changed_lines_set_by" => "organization"
+             }
+    end
+
+    test "the limits are those of the task's board, not of the person's Organization", ctx do
+      own = organization_fixture()
+      organization_member_fixture(own, ctx.user)
+      security_policy_fixture(own, %{phone_max_files: 1})
+      task = pending_task!(ctx.review, %{changed_files: files(5)})
+
+      assert shown(ctx.phone, task)["approvable_here"]
+
+      limited!(ctx, %{phone_max_files: 3})
+      assert %{"approvable_here" => false, "device_limits" => limits} = shown(ctx.phone, task)
+      assert limits["max_files"] == 3
+    end
+
     test "a pending task with no review verdicts answers with empty verdicts", ctx do
       task = pending_task!(ctx.review)
 
@@ -483,6 +601,7 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
             {hd(data["behaviour_matrix"]), "ReviewBehaviourRow"},
             {hd(data["files"]), "ReviewFile"},
             {data["size"], "ReviewSize"},
+            {data["device_limits"], "DeviceLimits"},
             {hd(data["holds_up"]), "ReviewHeldTask"}
           ] do
         properties = get_in(spec, ["components", "schemas", schema, "properties"])

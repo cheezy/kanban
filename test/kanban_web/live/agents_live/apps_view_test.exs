@@ -20,6 +20,7 @@ defmodule KanbanWeb.AgentsLive.AppsViewTest do
   alias Kanban.Columns
   alias Kanban.Decisions
   alias Kanban.Devices
+  alias Kanban.Devices.Device
   alias Kanban.Repo
   alias Kanban.Tasks
   alias KanbanWeb.AgentsLive.AppsView
@@ -201,7 +202,10 @@ defmodule KanbanWeb.AgentsLive.AppsViewTest do
       agent_task(ctx.cols["Done"], %{created_by_agent: "Gemini"})
 
       %{summary: %{agents_working: summary_count}} =
-        Decisions.build_with_summary(ctx.scope, source: :api, device_class: :phone)
+        Decisions.build_with_summary(ctx.scope,
+          source: :api,
+          device: %Device{device_class: :phone}
+        )
 
       assert {:ok, %{agents_working: ^summary_count}} =
                AppsView.load(ctx.scope, {"Claude", "none"})

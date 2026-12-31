@@ -1,10 +1,40 @@
 defmodule Kanban.Reviews.MobileGuardTest do
-  use ExUnit.Case, async: true
+  use Kanban.DataCase, async: true
 
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.DevicesFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.Accounts.Scope
   alias Kanban.ChangedFiles.Backfill
+  alias Kanban.Devices
   alias Kanban.Reviews.MobileGuard
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Reviews.MobileReview
+  alias Kanban.Reviews.RequestChanges
   alias Kanban.Tasks.Task
+
+  # Stride's own limits, where no Organization set any.
+  defp phone, do: MobileLimits.resolve(nil, :phone, false)
+  defp tablet, do: MobileLimits.resolve(nil, :tablet, false)
+
+  # A size with nothing unknown about it.
+  defp counted(files, lines) do
+    %{
+      files: files,
+      files_unknown: false,
+      changed_lines: lines,
+      lines_unknown: false,
+      truncated: false
+    }
+  end
+
+  defp check(files, lines, limits), do: files |> counted(lines) |> MobileGuard.check(limits)
 
   defp added(n), do: Enum.map_join(1..n//1, "\n", &"+line #{&1}")
 
@@ -23,12 +53,6 @@ defmodule Kanban.Reviews.MobileGuardTest do
     test "the constants are 10 files and 500 lines" do
       assert MobileGuard.max_files() == 10
       assert MobileGuard.max_changed_lines() == 500
-      assert MobileGuard.limits() == %{max_files: 10, max_changed_lines: 500}
-
-      assert Kanban.Devices.AppPolicy.phone_limits() == %{
-               phone_max_files: MobileGuard.max_files(),
-               phone_max_lines: MobileGuard.max_changed_lines()
-             }
     end
   end
 
@@ -126,8 +150,8 @@ defmodule Kanban.Reviews.MobileGuardTest do
         assert size.files_unknown, inspect(text)
         assert size.files == 0
         assert large?([], text)
-        assert [] |> task(text) |> MobileGuard.check(:phone) == {:error, :too_large_for_phone}
-        assert [] |> task(text) |> MobileGuard.check(:tablet) == :ok
+        assert [] |> task(text) |> MobileGuard.check(phone()) == {:error, :too_large_for_phone}
+        assert [] |> task(text) |> MobileGuard.check(tablet()) == :ok
       end
 
       # A path that merely contains digits is a path.
@@ -173,8 +197,11 @@ defmodule Kanban.Reviews.MobileGuardTest do
         assert size.files == 0
         assert size.changed_lines == 2
         assert large?(entries)
-        assert entries |> task(nil) |> MobileGuard.check(:phone) == {:error, :too_large_for_phone}
-        assert entries |> task(nil) |> MobileGuard.check(:tablet) == :ok
+
+        assert entries |> task(nil) |> MobileGuard.check(phone()) ==
+                 {:error, :too_large_for_phone}
+
+        assert entries |> task(nil) |> MobileGuard.check(tablet()) == :ok
       end
     end
 
@@ -332,8 +359,11 @@ defmodule Kanban.Reviews.MobileGuardTest do
 
         assert size.lines_unknown, name
         assert large?(entries), name
-        assert entries |> task(nil) |> MobileGuard.check(:phone) == {:error, :too_large_for_phone}
-        assert entries |> task(nil) |> MobileGuard.check(:tablet) == :ok
+
+        assert entries |> task(nil) |> MobileGuard.check(phone()) ==
+                 {:error, :too_large_for_phone}
+
+        assert entries |> task(nil) |> MobileGuard.check(tablet()) == :ok
       end
     end
 
@@ -463,7 +493,7 @@ defmodule Kanban.Reviews.MobileGuardTest do
       for text <- counts do
         assert MobileGuard.listed_files(text) == :unknown, inspect(text)
         assert size_of([], text).files_unknown
-        assert [] |> task(text) |> MobileGuard.check(:phone) == {:error, :too_large_for_phone}
+        assert [] |> task(text) |> MobileGuard.check(phone()) == {:error, :too_large_for_phone}
       end
     end
 
@@ -540,12 +570,318 @@ defmodule Kanban.Reviews.MobileGuardTest do
       large = task(files(11), nil)
       small = task(files(1), nil)
 
-      assert MobileGuard.check(large, :phone) == {:error, :too_large_for_phone}
-      assert MobileGuard.check(large, :tablet) == :ok
-      assert MobileGuard.check(large, nil) == :ok
-      assert MobileGuard.check(small, :phone) == :ok
+      assert MobileGuard.check(large, phone()) == {:error, :too_large_for_phone}
+      assert MobileGuard.check(large, tablet()) == :ok
+      assert MobileGuard.check(large, MobileLimits.unlimited()) == :ok
+      assert MobileGuard.check(small, phone()) == :ok
       large_size = MobileGuard.size(large)
-      assert MobileGuard.check(large_size, :phone) == {:error, :too_large_for_phone}
+      assert MobileGuard.check(large_size, phone()) == {:error, :too_large_for_phone}
+    end
+
+    test "exactly the limit is allowed" do
+      limits = %{max_files: 3, max_changed_lines: 40}
+
+      assert check(3, 40, limits) == :ok
+      assert check(10, 500, phone()) == :ok
+    end
+
+    test "one line more is refused" do
+      limits = %{max_files: 3, max_changed_lines: 40}
+
+      assert check(3, 41, limits) == {:error, :too_large_for_phone}
+      assert check(10, 501, phone()) == {:error, :too_large_for_phone}
+    end
+
+    test "one file more is refused" do
+      limits = %{max_files: 3, max_changed_lines: 40}
+
+      assert check(4, 40, limits) == {:error, :too_large_for_phone}
+      assert check(11, 500, phone()) == {:error, :too_large_for_phone}
+    end
+
+    test "zero refuses the smallest change" do
+      no_files = %{max_files: 0, max_changed_lines: nil}
+      no_lines = %{max_files: nil, max_changed_lines: 0}
+
+      assert check(0, 0, no_files) == {:error, :too_large_for_phone}
+      assert check(0, 0, no_lines) == {:error, :too_large_for_phone}
+      assert check(1, 1, no_files) == {:error, :too_large_for_phone}
+    end
+
+    test "each number is a limit of its own" do
+      files_only = %{max_files: 3, max_changed_lines: nil}
+      lines_only = %{max_files: nil, max_changed_lines: 40}
+
+      assert check(3, 9_000, files_only) == :ok
+      assert check(4, 1, files_only) == {:error, :too_large_for_phone}
+      assert check(900, 40, lines_only) == :ok
+      assert check(1, 41, lines_only) == {:error, :too_large_for_phone}
+    end
+
+    test "unknown files are over a limit of files and over a limit of lines" do
+      unknown = %{counted(0, 0) | files_unknown: true}
+      highest = %{max_files: 10_000, max_changed_lines: 1_000_000}
+
+      assert MobileGuard.check(unknown, %{highest | max_changed_lines: nil}) ==
+               {:error, :too_large_for_phone}
+
+      assert MobileGuard.check(unknown, %{highest | max_files: nil}) ==
+               {:error, :too_large_for_phone}
+
+      assert MobileGuard.check(unknown, MobileLimits.unlimited()) == :ok
+    end
+
+    test "unknown or cut lines are over any limit of lines, and no limit of files" do
+      unread = %{counted(1, 0) | lines_unknown: true}
+      cut = %{counted(1, 5) | truncated: true}
+      files_only = %{max_files: 5, max_changed_lines: nil}
+      lines_only = %{max_files: nil, max_changed_lines: 1_000_000}
+
+      assert MobileGuard.check(unread, lines_only) == {:error, :too_large_for_phone}
+      assert MobileGuard.check(cut, lines_only) == {:error, :too_large_for_phone}
+      assert MobileGuard.check(unread, files_only) == :ok
+      assert MobileGuard.check(cut, files_only) == :ok
+    end
+  end
+
+  describe "large_change?/2" do
+    test "labels what the fixed limits call large, and what the device may not approve" do
+      lower = %{max_files: 2, max_changed_lines: nil}
+      higher = %{max_files: 100, max_changed_lines: 9_000}
+
+      refute labelled_large?(2, 1, lower)
+      assert labelled_large?(3, 1, lower)
+      assert labelled_large?(11, 1, higher)
+      refute labelled_large?(10, 500, higher)
+      assert labelled_large?(11, 1, MobileLimits.unlimited())
+    end
+
+    defp labelled_large?(files, lines, limits),
+      do: files |> counted(lines) |> MobileGuard.large_change?(limits)
+  end
+
+  describe "an Organization's limits" do
+    setup do
+      user = user_fixture()
+      scope = Scope.for_user(user)
+      organization = organization_fixture()
+      board = user |> board_fixture() |> move_board_to_organization(organization)
+
+      %{
+        user: user,
+        scope: scope,
+        organization: organization,
+        board: board,
+        phone: device_fixture(scope, %{device_class: :phone}),
+        tablet: device_fixture(scope, %{device_class: :tablet})
+      }
+    end
+
+    defp allowed?(size, board, device),
+      do: MobileGuard.check(size, MobileLimits.for_board(board.id, device)) == :ok
+
+    test "a lower Organization limit refuses a phone", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 4, phone_max_lines: 60})
+
+      assert allowed?(counted(4, 60), ctx.board, ctx.phone)
+      refute allowed?(counted(5, 60), ctx.board, ctx.phone)
+      refute allowed?(counted(4, 61), ctx.board, ctx.phone)
+    end
+
+    test "a higher limit counts for a checked phone only", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 40, phone_max_lines: 900})
+      size = counted(40, 900)
+
+      refute allowed?(size, ctx.board, ctx.phone)
+      assert allowed?(counted(10, 500), ctx.board, ctx.phone)
+
+      checked = check_device_fixture(ctx.phone)
+      assert allowed?(size, ctx.board, checked)
+      refute allowed?(counted(41, 900), ctx.board, checked)
+      refute allowed?(counted(40, 901), ctx.board, checked)
+    end
+
+    test "a check from an environment this server does not take raises nothing", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 40, phone_max_lines: 900})
+      checked = check_device_fixture(ctx.phone, :development)
+
+      refute allowed?(counted(11, 1), ctx.board, checked)
+    end
+
+    test "a tablet limit refuses a tablet", ctx do
+      security_policy_fixture(ctx.organization, %{tablet_max_files: 20, tablet_max_lines: 800})
+
+      assert allowed?(counted(20, 800), ctx.board, ctx.tablet)
+      refute allowed?(counted(21, 800), ctx.board, ctx.tablet)
+      refute allowed?(counted(20, 801), ctx.board, ctx.tablet)
+      # It says nothing about phones.
+      assert allowed?(counted(10, 500), ctx.board, ctx.phone)
+      refute allowed?(counted(11, 500), ctx.board, ctx.phone)
+    end
+
+    test "no setting keeps 10 and 500 for phones and none for tablets", ctx do
+      security_policy_fixture(ctx.organization, %{hide_titles_in_notifications: true})
+
+      assert MobileLimits.for_board(ctx.board.id, ctx.phone) == phone()
+      assert MobileLimits.for_board(ctx.board.id, ctx.tablet) == tablet()
+      assert allowed?(counted(10, 500), ctx.board, ctx.phone)
+      refute allowed?(counted(11, 500), ctx.board, ctx.phone)
+      refute allowed?(counted(10, 501), ctx.board, ctx.phone)
+      assert allowed?(counted(5_000, 900_000), ctx.board, ctx.tablet)
+    end
+
+    test "zero refuses every change on that kind of device only", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 0})
+
+      refute allowed?(counted(0, 0), ctx.board, ctx.phone)
+      refute allowed?(counted(0, 0), ctx.board, check_device_fixture(ctx.phone))
+      assert allowed?(counted(5_000, 900_000), ctx.board, ctx.tablet)
+    end
+
+    test "zero for tablets refuses the smallest change on a tablet", ctx do
+      security_policy_fixture(ctx.organization, %{tablet_max_lines: 0})
+
+      refute allowed?(counted(0, 0), ctx.board, ctx.tablet)
+      refute allowed?(counted(1, 1), ctx.board, ctx.tablet)
+      assert allowed?(counted(1, 1), ctx.board, ctx.phone)
+    end
+
+    test "zero still allows requesting changes", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 0, phone_max_lines: 0})
+
+      {:ok, task} =
+        ctx.board
+        |> column_fixture(%{name: "Review"})
+        |> task_fixture()
+        |> Kanban.Tasks.update_task(%{needs_review: true, completed_by_agent: "Claude"})
+
+      task
+      |> Ecto.Changeset.change(review_requested_at: ~U[2026-11-18 09:30:00Z])
+      |> Repo.update!()
+
+      params = %{"review_requested_at" => "2026-11-18T09:30:00Z", "notes" => "Add a test."}
+
+      assert {:ok, %Task{review_status: :changes_requested}} =
+               RequestChanges.request_changes(ctx.scope, ctx.phone, task.id, params)
+    end
+
+    test "the task's board decides which Organization's limit counts", ctx do
+      other = organization_fixture()
+      # The person belongs to `other` all along: only the board's Organization counts.
+      organization_member_fixture(other, ctx.user)
+      security_policy_fixture(ctx.organization, %{phone_max_files: 2})
+      security_policy_fixture(other, %{phone_max_files: 6})
+      size = counted(5, 5)
+
+      refute allowed?(size, ctx.board, ctx.phone)
+
+      move_board_to_organization(ctx.board, other)
+      assert allowed?(size, ctx.board, ctx.phone)
+      refute allowed?(counted(7, 5), ctx.board, ctx.phone)
+    end
+
+    test "a board that moves to an Organization with a tablet limit takes it on", ctx do
+      stricter = organization_fixture()
+      security_policy_fixture(stricter, %{tablet_max_files: 1})
+      size = counted(2, 5)
+
+      assert allowed?(size, ctx.board, ctx.tablet)
+
+      move_board_to_organization(ctx.board, stricter)
+      refute allowed?(size, ctx.board, ctx.tablet)
+    end
+
+    test "a board that moves out of its Organization loses a raised limit", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 40})
+      checked = check_device_fixture(ctx.phone)
+      assert allowed?(counted(40, 5), ctx.board, checked)
+
+      personal = personal_workspace_fixture(ctx.user)
+      ctx.board |> Ecto.Changeset.change(workspace_id: personal.id) |> Repo.update!()
+
+      refute allowed?(counted(11, 5), ctx.board, checked)
+      assert allowed?(counted(10, 5), ctx.board, checked)
+    end
+
+    test "a board outside any Organization has the fixed limits", ctx do
+      organization_member_fixture(ctx.organization, ctx.user, :org_admin)
+
+      security_policy_fixture(ctx.organization, %{
+        phone_max_files: 1,
+        phone_max_lines: 1,
+        tablet_max_files: 1,
+        tablet_max_lines: 1
+      })
+
+      personal = personal_workspace_fixture(ctx.user)
+      board = %{id: place_board_in_workspace(personal).id}
+
+      assert MobileLimits.for_board(board.id, ctx.phone) == phone()
+      assert MobileLimits.for_board(board.id, ctx.tablet) == tablet()
+    end
+
+    test "a revoked check falls back to 10 and 500", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 40, phone_max_lines: 900})
+      checked = check_device_fixture(ctx.phone)
+      assert MobileLimits.for_board(ctx.board.id, checked).max_files == 40
+
+      unchecked = uncheck_device_fixture(checked)
+      assert MobileLimits.for_board(ctx.board.id, unchecked) == phone()
+    end
+
+    test "a revoked device keeps no raised limit", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 40, phone_max_lines: 900})
+      checked = check_device_fixture(ctx.phone)
+      {:ok, _revoked} = Devices.revoke_device(ctx.scope, checked)
+
+      revoked = Repo.reload!(checked)
+      assert revoked.revoked_at
+      assert MobileLimits.for_board(ctx.board.id, revoked) == phone()
+    end
+
+    test "a removed check keeps a lower limit", ctx do
+      security_policy_fixture(ctx.organization, %{phone_max_files: 3, phone_max_lines: 900})
+      unchecked = ctx.phone |> check_device_fixture() |> uncheck_device_fixture()
+
+      assert %{max_files: 3, max_files_set_by: :organization} =
+               limits = MobileLimits.for_board(ctx.board.id, unchecked)
+
+      assert %{max_changed_lines: 500, max_changed_lines_set_by: :stride} = limits
+      refute limits.device_checked
+    end
+
+    test "by_board/2 reads every board's policy in one query, and none for the web", ctx do
+      other = organization_fixture()
+      security_policy_fixture(ctx.organization, %{phone_max_files: 2})
+      security_policy_fixture(other, %{phone_max_files: 6})
+      elsewhere = other |> org_workspace_fixture() |> place_board_in_workspace()
+      ids = [ctx.board.id, elsewhere.id, -1]
+
+      attach_telemetry([:kanban, :repo, :query])
+      limits = MobileLimits.by_board(ids, ctx.phone)
+
+      assert_received {:telemetry_event, [:kanban, :repo, :query], _measurements, _metadata}
+      refute_received {:telemetry_event, [:kanban, :repo, :query], _measurements, _metadata}
+
+      assert limits[ctx.board.id].max_files == 2
+      assert limits[elsewhere.id].max_files == 6
+      assert limits[-1] == phone()
+
+      assert MobileLimits.by_board(ids, nil) == Map.new(ids, &{&1, MobileLimits.unlimited()})
+      assert MobileLimits.by_board([], ctx.phone) == %{}
+      refute_received {:telemetry_event, [:kanban, :repo, :query], _measurements, _metadata}
+    end
+
+    test "a change that stored no diff has 0 lines: only a limit of zero lines refuses it" do
+      no_diffs = size_of([%{"path" => "lib/a.ex"}, %{"path" => "lib/b.ex"}])
+
+      assert MobileGuard.check(no_diffs, %{max_files: 2, max_changed_lines: 1}) == :ok
+
+      assert MobileGuard.check(no_diffs, %{max_files: nil, max_changed_lines: 0}) ==
+               {:error, :too_large_for_phone}
+
+      assert MobileGuard.check(no_diffs, %{max_files: 1, max_changed_lines: 1}) ==
+               {:error, :too_large_for_phone}
     end
   end
 end

@@ -27,10 +27,17 @@ defmodule KanbanWeb.API.Me.DecisionControllerTest do
   setup do
     user = user_fixture()
     scope = user_scope_fixture(user)
-    {_phone, phone} = device_with_tokens_fixture(scope, %{device_class: :phone})
+    {phone_device, phone} = device_with_tokens_fixture(scope, %{device_class: :phone})
     board = ai_optimized_board_fixture(user)
 
-    %{user: user, scope: scope, board: board, cols: columns(board), phone: phone.access_token}
+    %{
+      user: user,
+      scope: scope,
+      board: board,
+      cols: columns(board),
+      phone: phone.access_token,
+      phone_device: phone_device
+    }
   end
 
   defp columns(board), do: board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
@@ -226,6 +233,30 @@ defmodule KanbanWeb.API.Me.DecisionControllerTest do
              |> api_get("/api/me/reviews/#{large.id}")
              |> json_response(200)
              |> get_in(["data", "approvable_here"])
+    end
+
+    test "both lists follow the Organization's limit and the phone's own check", ctx do
+      organization = organization_fixture()
+      security_policy_fixture(organization, %{phone_max_files: 40})
+      move_board_to_organization(ctx.board, organization)
+
+      ctx.cols["Review"]
+      |> pending_task!()
+      |> Ecto.Changeset.change(actual_files_changed: Enum.map_join(1..11, ", ", &"lib/f#{&1}.ex"))
+      |> Repo.update!()
+
+      offered = fn ->
+        for [item] <- [decisions(ctx.phone)["data"]["items"], reviews(ctx.phone)["data"]],
+            do: "approve" in item["actions"]
+      end
+
+      assert offered.() == [false, false]
+
+      checked = check_device_fixture(ctx.phone_device)
+      assert offered.() == [true, true]
+
+      uncheck_device_fixture(checked)
+      assert offered.() == [false, false]
     end
 
     test "a read-only member's link opens the board", ctx do

@@ -18,6 +18,7 @@ defmodule Kanban.ReviewsTest do
   alias Kanban.AuditLog
   alias Kanban.Boards
   alias Kanban.ColumnLockHelpers
+  alias Kanban.Devices.Device
   alias Kanban.Notifications.EmailWorker
   alias Kanban.Notifications.Notification
   alias Kanban.Reviews
@@ -472,11 +473,13 @@ defmodule Kanban.ReviewsTest do
 
       scope = Scope.for_user(user)
       {:ok, task} = Reviews.get_reviewable_task(scope, task.id)
-      review = Reviews.mobile_review(task, :tablet)
+      review = Reviews.mobile_review(task, %Device{device_class: :tablet})
 
       assert Enum.map(review.holds_up, & &1.id) == [waiting.id]
       assert review.task.id == task.id
       assert review.approvable_here
+      assert %{device_class: :tablet, max_files: nil} = review.device_limits
+      assert %{device_class: nil, max_files: nil} = Reviews.mobile_review(task, nil).device_limits
     end
   end
 

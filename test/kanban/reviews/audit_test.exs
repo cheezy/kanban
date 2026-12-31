@@ -3,6 +3,7 @@ defmodule Kanban.Reviews.AuditTest do
 
   alias Kanban.Devices.Device
   alias Kanban.Reviews.Audit
+  alias Kanban.Reviews.MobileLimits
 
   @reviewer %{id: 7}
 
@@ -20,7 +21,8 @@ defmodule Kanban.Reviews.AuditTest do
                device_id: nil,
                device_class: nil,
                app_version: nil,
-               approval_key: false
+               approval_key: false,
+               limits: nil
              }
     end
 
@@ -30,7 +32,8 @@ defmodule Kanban.Reviews.AuditTest do
                device_id: 3,
                device_class: :phone,
                app_version: "1.2.0 (9)",
-               approval_key: true
+               approval_key: true,
+               limits: nil
              }
 
       assert %{via: :android, device_class: :tablet} =
@@ -38,6 +41,11 @@ defmodule Kanban.Reviews.AuditTest do
                  [device: device(%{platform: :android, device_class: :tablet}), via: :android],
                  @reviewer
                )
+    end
+
+    test "keeps the limits an approval was checked against" do
+      limits = MobileLimits.resolve(nil, :phone, true)
+      assert %{limits: ^limits} = Audit.context([device: device(), limits: limits], @reviewer)
     end
 
     test "approval_key is true only for exactly true" do
@@ -67,7 +75,8 @@ defmodule Kanban.Reviews.AuditTest do
 
   describe "telemetry_metadata/1" do
     test "keeps only via and device_class" do
-      context = Audit.context([device: device()], @reviewer)
+      limits = MobileLimits.resolve(nil, :phone, false)
+      context = Audit.context([device: device(), limits: limits], @reviewer)
       assert Audit.telemetry_metadata(context) == %{via: :ios, device_class: :phone}
     end
   end

@@ -23701,3 +23701,9 @@ msgstr "目前无法验证此设备。请稍后重试。"
 #, elixir-autogen, elixir-format
 msgid "This server cannot check this device."
 msgstr "此服务器无法验证此设备。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "App approval refused by the size limit"
+msgstr "应用审批：因大小限制被拒绝"

@@ -107,6 +107,12 @@ locked panel without matching the message.
     "size": {"files": 2, "files_unknown": false, "changed_lines": 33, "truncated": false, "large_change": false},
     "approvable_here": true,
     "approvable_here_reason": null,
+    "device_limits": {
+      "max_files": 10,
+      "max_files_set_by": "stride",
+      "max_changed_lines": 500,
+      "max_changed_lines_set_by": "stride"
+    },
     "review_requested_at": "2026-11-18T09:30:00Z",
     "waiting_since": "2026-11-18T09:30:00Z",
     "holds_up": [
@@ -215,16 +221,49 @@ What the guard cannot read is never small:
 - A diff whose last line is the truncation marker, with or without
   whitespace around it, was cut at the cap.
 
-`large_change` is `true` above the phone limits that
-[GET /api/me](get_me.md) returns, and in each of those four cases. A tablet
-and the web may still approve such a change.
+`large_change` is `true` above 10 files or 500 changed lines, in each of those
+four cases, and whenever this device may not approve the change.
 
-`approvable_here` says whether **this device** may approve the review: a phone
-may not approve a large change, and a tablet may approve any change.
-`approvable_here_reason` is `"too_large_for_phone"` when it is `false`, the
-same code the approve route answers with, and `null` otherwise. Requesting
-changes is never limited. The app must not work this out for itself; the
-server's answer decides.
+`device_limits` is the size of change **this device** may approve on the task's
+board, and who set it:
+
+```json
+{
+  "max_files": 4,
+  "max_files_set_by": "organization",
+  "max_changed_lines": 500,
+  "max_changed_lines_set_by": "stride"
+}
+```
+
+- The limits are those of the Organization the task's **board** belongs to
+  ([Approval limits](../organization-security-policies.md#approval-limits)),
+  not of the person's own Organization. A board in a personal workspace has
+  Stride's.
+- Where the Organization set nothing, Stride's own limits hold: 10 files and
+  500 changed lines on a phone, and none on a tablet. A number that is no limit
+  is `null`, and so is its `_set_by`.
+- An Organization's phone limit above 10 files or 500 lines counts only on a
+  phone that passed its [check](me_devices.md#check-a-device). Any other phone
+  gets Stride's number, with `"stride"`.
+- `0` means the Organization does not let that kind of device approve at all.
+- A change whose files are unknown is over any limit. A change whose lines are
+  unknown, or whose diff was cut, is over any limit of lines.
+- A change that stored no diff has 0 changed lines, not unknown ones, so of the
+  limits of lines only `0` refuses it.
+
+`approvable_here` says whether **this device** may approve the review: whether
+the change is within `device_limits`. `approvable_here_reason` is
+`"too_large_for_phone"` when it is `false`, on a tablet too, the same code the
+approve route answers with, and `null` otherwise. Requesting changes is never
+limited. The app must not work this out for itself, and the answer gives no
+right to approve: the server reads the limits again when the approval is made.
+
+App version 1.0 does not know `device_limits`. It shows its own sentence for a
+change that is too large for a phone, which a tablet over its limit shows too.
+On an Android tablet, version 1.0 may also say that a change cannot be
+approved on a phone when the Organization's raised limit lets a checked phone
+approve it.
 
 To approve, the app asks for an approval challenge and sends a signed
 approval: see [Approve a review in the app](me_review_approval.md). The

@@ -4,7 +4,8 @@ The first route of the person API the Stride mobile apps call
 ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §7.1–§7.3, §9.2).
 The app calls it at launch and after every sign-in. It returns the person, their
 Organization and its workspaces, whether their plan includes the app, the
-minimum app versions, the phone guard limits and the device the token belongs to.
+minimum app versions, the size of change a phone and a tablet may approve, and the
+device the token belongs to.
 
 This is not an agent endpoint. Agents keep using the routes in the
 [API reference](README.md) with their API token.
@@ -72,7 +73,12 @@ that is not `MAJOR.MINOR.PATCH`, keeps the built-in default of `1.0.0`.
         "store_url": "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
       }
     },
-    "limits": {"phone_max_files": 10, "phone_max_lines": 500},
+    "limits": {
+      "phone_max_files": 10,
+      "phone_max_lines": 500,
+      "tablet_max_files": null,
+      "tablet_max_lines": null
+    },
     "device": {
       "id": 42,
       "name": "Ada's iPhone",
@@ -96,7 +102,7 @@ that is not `MAJOR.MINOR.PATCH`, keeps the built-in default of `1.0.0`.
 | `workspaces` | The Organization workspaces the person can see, for the board picker's grouping. There is no current workspace. Empty without an Organization |
 | `app_unlocked` | Whether the person's plan includes the mobile app (the `mobile_app` paid feature). It comes from the server's plan check, never from anything the app sends, and is always `true` while paid plans are not enforced |
 | `min_app_versions` | Each platform's minimum version and store link |
-| `limits` | The phone guard limits: the most files and lines a change may have to be approved on a phone |
+| `limits` | The most changed files and lines a change may have to be approved on a phone (`phone_max_files`, `phone_max_lines`) and on a tablet (`tablet_max_files`, `tablet_max_lines`), as the person's own Organization set them ([Approval limits](../organization-security-policies.md#approval-limits)). Without a setting they are 10 files and 500 lines on a phone and `null`, no limit, on a tablet. `0` means that kind of device cannot approve. A phone limit above 10 files or 500 lines is shown only to a phone that passed its [check](me_devices.md#check-a-device). They are for a general sentence: a review follows the Organization of its own board, so read `device_limits` of [the review](me_reviews.md#size-and-approvable_here) for it. App version 1.0 does not know the two tablet keys |
 | `device` | The device the token belongs to. Its push token and approval key are never returned |
 
 The response only ever gains fields. A field is never removed or renamed while a

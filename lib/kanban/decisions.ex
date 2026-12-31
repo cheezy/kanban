@@ -45,10 +45,10 @@ defmodule Kanban.Decisions do
       failed hook (never its output), `idle_agents` and `backlog_count` for an
       empty Ready column
     * `:actions` - the actions the server lets this person take, as atoms,
-      on the device asking: with `device_class: :phone`, a review whose change
-      `Kanban.Reviews.MobileGuard` finds too large for a phone has no
-      `:approve`, as the review detail's `approvable_here` says; a tablet and
-      the web (`nil`, the default) keep it
+      on the device asking: with a `:device`, a review whose change is above
+      that device's limits on its board (`Kanban.Reviews.MobileLimits`) has no
+      `:approve`, as the review detail's `approvable_here` says; the web
+      (`nil`, the default) keeps it
     * `:web_url` - the absolute URL of the item on the web: for a task, its
       edit page when the person can write to the board, else the board, which
       a read-only member can open
@@ -94,9 +94,9 @@ defmodule Kanban.Decisions do
   ## Options
 
     * `:source` - `:api` (the default), `:channel` or `:push`; see Telemetry
-    * `:device_class` - `:phone`, `:tablet` or `nil` (the web, the default),
-      the class of the device the items are for; see `:actions` above. Any
-      other value raises `ArgumentError`.
+    * `:device` - the `Kanban.Devices.Device` the items are for, or `nil` (the
+      web, the default); see `:actions` above. Any other value raises
+      `ArgumentError`.
 
   ## Telemetry
 
@@ -114,9 +114,9 @@ defmodule Kanban.Decisions do
   ## Cost
 
   A fixed number of queries whatever the number of tasks: the boards, the
-  plan, the pending reviews, the notifications, the failed goals and the
-  column counts, plus, only when some board's Ready column is empty, one
-  roster query for the person and one per such board. Holds-up adds one
+  plan, the pending reviews, the notifications, the failed goals, the column
+  counts and, for a device, its limits, plus, only when some board's Ready column
+  is empty, one roster query for the person and one per such board. Holds-up adds one
   recursive query per board with at least one task or goal item, and
   `build_with_summary/1` adds one roster query when anything is waiting.
   """
@@ -127,6 +127,7 @@ defmodule Kanban.Decisions do
   alias Kanban.Decisions.ActedOn
   alias Kanban.Decisions.HoldsUp
   alias Kanban.Decisions.Sources
+  alias Kanban.Devices.Device
   alias Kanban.Plans
   alias Kanban.Workspaces.Policy
 
@@ -152,12 +153,11 @@ defmodule Kanban.Decisions do
 
   @type option ::
           {:source, :api | :channel | :push}
-          | {:device_class, Kanban.Reviews.MobileGuard.device_class()}
+          | {:device, Device.t() | nil}
 
   @max_items 100
   @shown_held 5
   @telemetry_sources [:api, :channel, :push]
-  @device_classes [nil, :phone, :tablet]
 
   @sources [
     &Sources.review/1,
@@ -214,9 +214,9 @@ defmodule Kanban.Decisions do
   # the cap) and how long the whole build took, the summary included.
   defp timed(scope, opts, fun) do
     source = source!(opts)
-    device_class = device_class!(opts)
+    device = device!(opts)
     started = System.monotonic_time()
-    {ranked, held_up} = ranked(scope, device_class)
+    {ranked, held_up} = ranked(scope, device)
     result = fun.(ranked, held_up)
 
     Kanban.Telemetry.emit(
@@ -239,27 +239,26 @@ defmodule Kanban.Decisions do
     end
   end
 
-  defp device_class!(opts) do
-    case Keyword.get(opts, :device_class) do
-      device_class when device_class in @device_classes ->
-        device_class
-
-      other ->
-        raise ArgumentError,
-              "unknown device class #{inspect(other)}, expected one of #{inspect(@device_classes)}"
+  # A device's own class and check decide what it may approve, so a bare class
+  # is refused, and so is the option's old name.
+  defp device!(opts) do
+    case {Keyword.get(opts, :device), Keyword.has_key?(opts, :device_class)} do
+      {nil, false} -> nil
+      {%Device{} = device, false} -> device
+      _other -> raise ArgumentError, "expected :device to be a Kanban.Devices.Device or nil"
     end
   end
 
   # Every item, ordered but not capped, and the number of distinct tasks they
   # hold up, so the summary can count past both caps.
-  defp ranked(%Scope{user: %User{} = user} = scope, device_class) do
+  defp ranked(%Scope{user: %User{} = user} = scope, device) do
     case unlocked_boards(user) do
       [] -> {[], 0}
-      boards -> scope |> Sources.context(user, boards, device_class) |> collect() |> rank()
+      boards -> scope |> Sources.context(user, boards, device) |> collect() |> rank()
     end
   end
 
-  defp ranked(_scope, _device_class), do: {[], 0}
+  defp ranked(_scope, _device), do: {[], 0}
 
   defp capped(ranked), do: Enum.take(ranked, @max_items)
 

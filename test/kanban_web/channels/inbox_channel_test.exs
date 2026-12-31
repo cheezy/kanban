@@ -22,6 +22,7 @@ defmodule KanbanWeb.InboxChannelTest do
   alias Kanban.Columns
   alias Kanban.Decisions
   alias Kanban.Devices
+  alias Kanban.Devices.Device
   alias Kanban.Notifications
   alias Kanban.Notifications.Notification
   alias Kanban.Organizations
@@ -86,8 +87,8 @@ defmodule KanbanWeb.InboxChannelTest do
     socket
   end
 
-  defp expected(scope) do
-    DecisionJSON.index(%{decisions: Decisions.build_with_summary(scope, device_class: :phone)})
+  defp expected(scope, device \\ %Device{device_class: :phone}) do
+    DecisionJSON.index(%{decisions: Decisions.build_with_summary(scope, device: device)})
   end
 
   defp item_ids(%{data: %{items: items}}), do: Enum.map(items, & &1.id)
@@ -147,6 +148,40 @@ defmodule KanbanWeb.InboxChannelTest do
       assert %{data: %{summary: %{waiting: 1}}} = payload
       assert_receive {:telemetry_event, @built, %{count: 1}, %{source: :channel}}
     end
+
+    test "the list follows the Organization's limits, and a rebuild a check taken away", ctx do
+      organization = organization_fixture()
+      organization_member_fixture(organization, ctx.user)
+      security_policy_fixture(organization, %{phone_max_files: 40})
+      move_board_to_organization(ctx.board, organization)
+
+      task =
+        ctx.cols["Review"]
+        |> pending_task!()
+        |> Ecto.Changeset.change(
+          actual_files_changed: Enum.map_join(1..11, ", ", &"lib/f#{&1}.ex")
+        )
+        |> Repo.update!()
+
+      checked = check_device_fixture(ctx.device)
+      join!(checked)
+
+      assert_push "decisions", payload
+      assert payload == expected(ctx.scope, checked)
+      assert %{data: %{items: [%{task_id: task_id, actions: actions}]}} = payload
+      assert task_id == task.id
+      assert approve?(actions)
+
+      # Taking the check away pushes nothing by itself; the next rebuild reads it.
+      uncheck_device_fixture(checked)
+      pending_task!(ctx.cols["Review"])
+
+      payload = assert_decisions_until(&(length(&1.data.items) == 2))
+      item = Enum.find(payload.data.items, &(&1.task_id == task.id))
+      refute approve?(item.actions)
+    end
+
+    defp approve?(actions), do: "approve" in Enum.map(actions, &to_string/1)
 
     test "subscribes to the person's notifications and every board they can see", ctx do
       other = ai_optimized_board_fixture(ctx.user)

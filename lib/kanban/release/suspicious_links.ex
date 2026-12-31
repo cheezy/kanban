@@ -61,7 +61,7 @@ defmodule Kanban.Release.SuspiciousLinks do
   alias Kanban.Workspaces.Workspace
 
   # Audit events about a board that record a refusal, so they prove no access.
-  @refusals ~w(permission_denied approval_signature_rejected legal_hold_deletion_refused)
+  @refusals ~w(permission_denied approval_signature_rejected approval_limit_refused legal_hold_deletion_refused)
 
   # The report reads several whole tables inside the database.
   @timeout :timer.minutes(10)

@@ -1103,15 +1103,18 @@ declared in `Kanban.Telemetry.Catalog.ReviewEvents`
 
 | Event | Measurements | Metadata | Emitted by |
 |---|---|---|---|
-| `[:kanban, :review, :phone_approval_refused]` | `count`, `files`, `changed_lines` | `task_id`, `board_id` | the approval challenge or the approval, when the large-change guard refuses a phone |
+| `[:kanban, :review, :phone_approval_refused]` | `count`, `files`, `changed_lines` | `task_id`, `board_id`, `device_class` | the approval challenge or the approval, when the large-change guard refuses a phone or a tablet |
 | `[:kanban, :review, :approval_signature_rejected]` | `count` | `task_id`, `board_id`, `device_class`, `reason` | the approval, when its signature check refuses it |
 
 - **What they carry.** `files` and `changed_lines` are the change size as
-  `Kanban.Reviews.MobileGuard` counts it. `reason` is `:missing`,
+  `Kanban.Reviews.MobileGuard` counts it. The event keeps its name from when
+  only a phone had a limit; `device_class` says which kind of device was
+  refused. `reason` is `:missing`,
   `:invalid`, `:expired` or `:reused`, and is the only tag. Neither event
   carries the nonce, the signature or a key; the
-  `:approval_signature_rejected` audit row records the same refusal with the
-  user and the device.
+  `:approval_limit_refused` and `:approval_signature_rejected` audit rows
+  record the same refusals with the user and the device, and the first of them
+  with the limits, who set each one and whether the device was checked.
 - **Neither is persisted.** A signed-in device can cause either one at will,
   so both are charted live only.
 - **The approval itself** is the existing `[:kanban, :task, :review_approved]`,
@@ -1976,9 +1979,10 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :audit, :device_push_token_moved]` | event, legacy | `count` | `user_id`, `organization_id`, `device_id` | Another app install registered a push token one of this person's devices held, such as a phone handed to someone else without signing out, so the token moved to that install and this device gets no more pushes. user_id is the person who held it and device_id their device; who registered it is not recorded. |
 | `[:kanban, :audit, :feature_flag_enabled]` | event, legacy | `count` | `user_id`, `flag`, `target_user_id`, `scope` | A site admin turned a feature flag on at /admin/feature-flags. flag is its name; scope is user (target_user_id is whose gate was added) or everyone (target_user_id is not set). |
 | `[:kanban, :audit, :feature_flag_disabled]` | event, legacy | `count` | `user_id`, `flag`, `target_user_id`, `scope` | A site admin turned a feature flag off at /admin/feature-flags. flag is its name; scope is user (target_user_id is whose gate was removed) or everyone (the everyone gate was turned off and every user's own gate kept; target_user_id is not set). |
-| `[:kanban, :audit, :review_approved]` | event, legacy | `count` | `user_id`, `organization_id`, `task_id`, `identifier`, `board_id`, `via`, `device_id`, `device_class`, `app_version`, `approval_key`, `files`, `changed_lines` | A reviewer approved a task, on the web or in the app. via is web, ios or android; device_id, device_class and app_version are set only for the app; approval_key is true when the device's approval signature was verified; files and changed_lines are the change size. Review notes and titles are never recorded. |
+| `[:kanban, :audit, :review_approved]` | event, legacy | `count` | `user_id`, `organization_id`, `task_id`, `identifier`, `board_id`, `via`, `device_id`, `device_class`, `app_version`, `approval_key`, `files`, `changed_lines`, `max_files`, `max_files_set_by`, `max_changed_lines`, `max_changed_lines_set_by`, `device_checked` | A reviewer approved a task, on the web or in the app. via is web, ios or android; device_id, device_class and app_version are set only for the app; approval_key is true when the device's approval signature was verified; files and changed_lines are the change size. For the app, max_files and max_changed_lines are the limits that allowed it, left out where there was none, each with who set it (organization or stride), and device_checked is whether the device passed Apple's or Google's check. Review notes and titles are never recorded. |
 | `[:kanban, :audit, :review_changes_requested]` | event, legacy | `count` | `user_id`, `organization_id`, `task_id`, `identifier`, `board_id`, `via`, `device_id`, `device_class`, `app_version`, `files`, `changed_lines` | A reviewer requested changes to a task, on the web or in the app. The same fields as review_approved, without approval_key. The review notes are never recorded. |
 | `[:kanban, :audit, :approval_signature_rejected]` | event, legacy | `count` | `user_id`, `organization_id`, `task_id`, `board_id`, `device_id`, `device_class`, `reason` | An approval made in the app was refused at its signature check. reason is missing (no nonce or signature), invalid (the nonce was not issued to this device for this review, or the signature does not verify), expired or reused. The nonce and the signature are never recorded. |
+| `[:kanban, :audit, :approval_limit_refused]` | event, legacy | `count` | `user_id`, `organization_id`, `task_id`, `board_id`, `device_id`, `device_class`, `files`, `changed_lines`, `size_unknown`, `max_files`, `max_files_set_by`, `max_changed_lines`, `max_changed_lines_set_by`, `device_checked` | An approval made in the app, or its challenge, was refused because the change is above the device's limits. files and changed_lines are the change size, and size_unknown is true when part of it could not be counted. max_files and max_changed_lines are the limits, left out where there was none, each with who set it (organization or stride); device_checked is whether the device passed Apple's or Google's check. Titles are never recorded. |
 
 ### Domain `audit_stream`
 
@@ -2190,7 +2194,7 @@ the sections above explain which code emits each family and when.
 |---|---|---|---|---|
 | `[:kanban, :review, :structured_used]` | event, legacy | `count` | `task_id`, `identifier` | A task's review report, built from the structured review block, was shown. |
 | `[:kanban, :review, :fallback_used]` | event, legacy | `count` | `task_id`, `identifier` | A task's review report, parsed from the legacy review summary, was shown. |
-| `[:kanban, :review, :phone_approval_refused]` | event | `count`, `files`, `changed_lines` | `task_id`, `board_id` | The large-change guard refused an approval made on a phone: the change has more than 10 files, more than 500 changed lines, or a truncated diff. files and changed_lines are its size. |
+| `[:kanban, :review, :phone_approval_refused]` | event | `count`, `files`, `changed_lines` | `task_id`, `board_id`, `device_class` | The large-change guard refused an approval made in the app: the change is above the device's limit of files or of changed lines, or part of it could not be counted. files and changed_lines are its size; device_class is phone or tablet. |
 | `[:kanban, :review, :approval_signature_rejected]` | event | `count` | `task_id`, `board_id`, `device_class`, `reason` | An app approval was refused at its signature check. reason is :missing, :invalid, :expired or :reused; device_class is phone or tablet. Never the nonce or the signature. |
 
 ### Domain `review_diff_panel`

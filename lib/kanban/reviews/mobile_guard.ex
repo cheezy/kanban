@@ -1,7 +1,12 @@
 defmodule Kanban.Reviews.MobileGuard do
   @moduledoc """
-  The large-change guard for reviews made on a phone
+  The large-change guard for reviews made in the app
   (`docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md` §7.6).
+
+  `check/2` decides whether a device may approve a change under the limits
+  `Kanban.Reviews.MobileLimits` worked out for it. `max_files/0` and
+  `max_changed_lines/0` are Stride's own limits for a phone, which count where
+  the Organization set none.
 
   A task is a **large change** when any of these holds:
 
@@ -37,8 +42,8 @@ defmodule Kanban.Reviews.MobileGuard do
   dropped, and a trailing location such as `:40` or `#L3` is dropped from
   each word (`listed_files/1`, `normalize_file/1`).
 
-  The limits are constants in Phase 1. The module is pure: it reads only the
-  task it is given and never touches the database.
+  The module is pure: it reads only the task and the limits it is given and
+  never touches the database.
   """
 
   alias Kanban.Reviews.DiffLines
@@ -85,20 +90,26 @@ defmodule Kanban.Reviews.MobileGuard do
   @typedoc "A device's class; `nil` is the web."
   @type device_class :: :phone | :tablet | nil
 
-  @doc "The most files a phone may approve: #{@max_files}."
+  @typedoc """
+  What a device may approve, as `Kanban.Reviews.MobileLimits` works it out: a
+  `nil` number is no limit.
+  """
+  @type limits :: %{
+          :max_files => non_neg_integer() | nil,
+          :max_changed_lines => non_neg_integer() | nil,
+          optional(atom()) => term()
+        }
+
+  @doc "The most files a phone may approve where the Organization set no limit: #{@max_files}."
   @spec max_files() :: pos_integer()
   def max_files, do: @max_files
 
-  @doc "The most changed lines a phone may approve: #{@max_changed_lines}."
+  @doc """
+  The most changed lines a phone may approve where the Organization set no
+  limit: #{@max_changed_lines}.
+  """
   @spec max_changed_lines() :: pos_integer()
   def max_changed_lines, do: @max_changed_lines
-
-  @doc """
-  Both limits. `GET /api/me` shows the same two values, under its own keys,
-  through `Kanban.Devices.AppPolicy.phone_limits/0`.
-  """
-  @spec limits() :: %{max_files: pos_integer(), max_changed_lines: pos_integer()}
-  def limits, do: %{max_files: @max_files, max_changed_lines: @max_changed_lines}
 
   @doc """
   The size of `task`'s change: how many distinct files it touched, whether
@@ -145,6 +156,16 @@ defmodule Kanban.Reviews.MobileGuard do
     files > @max_files or lines > @max_changed_lines or truncated == true or
       Map.get(size, :files_unknown) == true or Map.get(size, :lines_unknown) == true
   end
+
+  @doc """
+  The label the app shows for a size from `size/1` on a device with `limits`:
+  whether it is a large change (`large_change?/1`), or one `check/2` refuses on
+  that device. Both, because the app labels a review only by this value: a
+  device under a lower limit says why it cannot approve, and a tablet without a
+  limit still says a change is large.
+  """
+  @spec large_change?(size(), limits()) :: boolean()
+  def large_change?(size, limits), do: large_change?(size) or check(size, limits) != :ok
 
   @doc """
   Whether `task`'s files come from its stored `changed_files`: it stores at
@@ -311,20 +332,47 @@ defmodule Kanban.Reviews.MobileGuard do
     do: diff |> DiffLines.scan() |> Map.take([:additions, :deletions, :truncated])
 
   @doc """
-  Whether a device of `device_class` may approve `task` (or a size from
-  `size/1`): `:ok`, or `{:error, :too_large_for_phone}` for a large change on
-  a phone. A tablet, and the web (`nil`), may approve any change. Request
-  changes is never limited.
+  Whether a device with `limits` may approve `task` (or a size from `size/1`):
+  `:ok`, or `{:error, :too_large_for_phone}`, the reason app 1.0 knows, on a
+  phone and on a tablet alike. Request changes is never limited.
 
-  This is the one rule: the review detail's `approvable_here` reads it, and
-  the app's approve route must refuse with the same reason.
+    * Exactly the limit is allowed; one file or line more is refused.
+    * Zero, for files or for lines, refuses every change, an empty one too: that
+      kind of device cannot approve.
+    * Unknown files are over any limit, of files or of lines: the change may
+      hold files, and lines in them, that were not counted. Lines that are
+      unknown or cut are over any limit of lines. A phone always has both
+      limits.
+    * A change that stored no diff has 0 lines, not unknown ones, so of the
+      limits of lines only zero refuses it. An Organization that refuses code
+      diffs stores none: its limits of files are the ones that count.
+    * With no limit at all, every change is allowed.
+
+  This is the one rule: the review detail's `approvable_here` and the Now list's
+  actions read it, and the app's approve route refuses with the same reason.
   """
-  @spec check(Task.t() | size(), device_class()) :: :ok | {:error, :too_large_for_phone}
-  def check(task_or_size, :phone) do
-    if large_change?(task_or_size), do: {:error, :too_large_for_phone}, else: :ok
+  @spec check(Task.t() | size(), limits()) :: :ok | {:error, :too_large_for_phone}
+  def check(%Task{} = task, limits), do: task |> size() |> check(limits)
+
+  def check(size, %{max_files: max_files, max_changed_lines: max_lines}) do
+    if over_files?(size, max_files) or over_lines?(size, max_lines),
+      do: {:error, :too_large_for_phone},
+      else: :ok
   end
 
-  def check(_task_or_size, _device_class), do: :ok
+  defp over_files?(_size, nil), do: false
+  defp over_files?(_size, 0), do: true
+  defp over_files?(size, max), do: files_unknown?(size) or size.files > max
+
+  defp over_lines?(_size, nil), do: false
+  defp over_lines?(_size, 0), do: true
+
+  defp over_lines?(size, max) do
+    files_unknown?(size) or Map.get(size, :lines_unknown) == true or size.truncated == true or
+      size.changed_lines > max
+  end
+
+  defp files_unknown?(size), do: Map.get(size, :files_unknown) == true
 
   defp stored_entries(%Task{changed_files: entries}) when is_list(entries), do: entries
   defp stored_entries(%Task{}), do: []

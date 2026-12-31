@@ -1,13 +1,15 @@
 defmodule Kanban.Telemetry.Catalog.ReviewEvents do
   @moduledoc """
   The app approval events in `Kanban.Telemetry.Catalog`
-  (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.5, §16), both emitted by
+  (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.5, §16), emitted for
   `Kanban.Reviews.Approval`.
 
   `phone_approval_refused` is emitted when the large-change guard refuses an
-  approval challenge or an approval made on a phone, with the change size and
-  the task and board ids, so a refused review can be followed to where it was
-  finished. `approval_signature_rejected` is emitted when an app approval is
+  approval challenge or an approval made in the app, on a phone or, since an
+  Organization can limit those too, a tablet, with the change size, the
+  device class and the task and board ids, so a refused review can be followed to
+  where it was finished; the `:approval_limit_refused` audit row records the
+  limits as well. `approval_signature_rejected` is emitted when an app approval is
   refused at its signature check, with the device class and the fixed reason
   (`missing`, `invalid`, `expired` or `reused`); the
   `:approval_signature_rejected` audit row records the same. Neither carries
@@ -24,9 +26,9 @@ defmodule Kanban.Telemetry.Catalog.ReviewEvents do
       kind: :event,
       domain: :review,
       measurements: [:count, :files, :changed_lines],
-      metadata: [:task_id, :board_id],
+      metadata: [:task_id, :board_id, :device_class],
       description:
-        "The large-change guard refused an approval made on a phone: the change has more than 10 files, more than 500 changed lines, or a truncated diff. files and changed_lines are its size.",
+        "The large-change guard refused an approval made in the app: the change is above the device's limit of files or of changed lines, or part of it could not be counted. files and changed_lines are its size; device_class is phone or tablet.",
       legacy: false,
       metrics: [counter: :count],
       persist: false

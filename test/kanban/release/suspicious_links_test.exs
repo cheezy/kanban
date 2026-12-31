@@ -192,7 +192,12 @@ defmodule Kanban.Release.SuspiciousLinksTest do
       assert user_id == user.id
     end
 
-    for action <- [:permission_denied, :approval_signature_rejected, :legal_hold_deletion_refused] do
+    for action <- [
+          :permission_denied,
+          :approval_signature_rejected,
+          :approval_limit_refused,
+          :legal_hold_deletion_refused
+        ] do
       test "finds a person whose only audit event about the board is #{action}", ctx do
         AuditLog.event(unquote(action), user_id: ctx.stranger.id, board_id: ctx.board.id)
         link(ctx.task, created_by_id: ctx.stranger.id)

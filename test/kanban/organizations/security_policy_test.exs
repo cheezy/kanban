@@ -1168,4 +1168,178 @@ defmodule Kanban.Organizations.SecurityPolicyTest do
       assert reloaded.archived_task_retention_requested_by_id == requester.id
     end
   end
+
+  describe "the sizes of change a device may approve (W3451)" do
+    @mobile_fields [:phone_max_files, :phone_max_lines, :tablet_max_files, :tablet_max_lines]
+
+    defp mobile_limits(policy), do: Map.take(policy, @mobile_fields)
+
+    test "changeset/3 casts all four, and editable_fields/0 lists them" do
+      cs =
+        changeset(%{
+          "phone_max_files" => "4",
+          "phone_max_lines" => "60",
+          "tablet_max_files" => "20",
+          "tablet_max_lines" => "900"
+        })
+
+      assert cs.valid?
+
+      assert cs.changes == %{
+               phone_max_files: 4,
+               phone_max_lines: 60,
+               tablet_max_files: 20,
+               tablet_max_lines: 900
+             }
+
+      assert @mobile_fields -- SecurityPolicy.editable_fields() == []
+    end
+
+    test "a new policy has none, and a blank value takes one away" do
+      assert mobile_limits(%SecurityPolicy{}) == Map.new(@mobile_fields, &{&1, nil})
+
+      set = struct!(SecurityPolicy, [organization_id: 1] ++ Enum.map(@mobile_fields, &{&1, 5}))
+      cs = @mobile_fields |> Map.new(&{to_string(&1), ""}) |> changeset(set)
+
+      assert cs.valid?
+      assert cs |> apply_changes() |> mobile_limits() == Map.new(@mobile_fields, &{&1, nil})
+    end
+
+    test "changeset/3 accepts zero and the highest value of each range" do
+      assert SecurityPolicy.mobile_max_files_range() == 0..10_000
+      assert SecurityPolicy.mobile_max_lines_range() == 0..1_000_000
+
+      assert changeset(Map.new(@mobile_fields, &{&1, 0})).valid?
+
+      assert changeset(%{
+               phone_max_files: 10_000,
+               phone_max_lines: 1_000_000,
+               tablet_max_files: 10_000,
+               tablet_max_lines: 1_000_000
+             }).valid?
+    end
+
+    test "changeset/3 refuses a negative value, one above the range, and a fraction" do
+      low = errors_on(changeset(Map.new(@mobile_fields, &{&1, -1})))
+      assert low == Map.new(@mobile_fields, &{&1, ["must be greater than or equal to 0"]})
+
+      high =
+        errors_on(
+          changeset(%{
+            phone_max_files: 10_001,
+            phone_max_lines: 1_000_001,
+            tablet_max_files: 10_001,
+            tablet_max_lines: 1_000_001
+          })
+        )
+
+      assert high == %{
+               phone_max_files: ["must be less than or equal to 10000"],
+               phone_max_lines: ["must be less than or equal to 1000000"],
+               tablet_max_files: ["must be less than or equal to 10000"],
+               tablet_max_lines: ["must be less than or equal to 1000000"]
+             }
+
+      fraction = errors_on(changeset(Map.new(@mobile_fields, &{to_string(&1), "1.5"})))
+      assert fraction == Map.new(@mobile_fields, &{&1, ["is invalid"]})
+    end
+
+    test "the database refuses a value outside phone_max_files_range" do
+      policy = stored_policy()
+
+      assert_check_violation("phone_max_files_range", fn ->
+        write_around_changeset(policy, phone_max_files: -1)
+      end)
+
+      assert_check_violation("phone_max_files_range", fn ->
+        write_around_changeset(policy, phone_max_files: 10_001)
+      end)
+    end
+
+    test "the database refuses a value outside phone_max_lines_range" do
+      policy = stored_policy()
+
+      assert_check_violation("phone_max_lines_range", fn ->
+        write_around_changeset(policy, phone_max_lines: -1)
+      end)
+
+      assert_check_violation("phone_max_lines_range", fn ->
+        write_around_changeset(policy, phone_max_lines: 1_000_001)
+      end)
+    end
+
+    test "the database refuses a value outside tablet_max_files_range" do
+      policy = stored_policy()
+
+      assert_check_violation("tablet_max_files_range", fn ->
+        write_around_changeset(policy, tablet_max_files: -1)
+      end)
+
+      assert_check_violation("tablet_max_files_range", fn ->
+        write_around_changeset(policy, tablet_max_files: 10_001)
+      end)
+    end
+
+    test "the database refuses a value outside tablet_max_lines_range" do
+      policy = stored_policy()
+
+      assert_check_violation("tablet_max_lines_range", fn ->
+        write_around_changeset(policy, tablet_max_lines: -1)
+      end)
+
+      assert_check_violation("tablet_max_lines_range", fn ->
+        write_around_changeset(policy, tablet_max_lines: 1_000_001)
+      end)
+    end
+
+    test "the check constraints map to changeset errors" do
+      # Values the validations accept, then changed past them.
+      cs =
+        stored_policy()
+        |> changeset_for(%{tablet_max_lines: 1})
+        |> Ecto.Changeset.put_change(:tablet_max_lines, -1)
+
+      assert {:error, refused} = Repo.update(cs)
+      assert %{tablet_max_lines: ["is invalid"]} = errors_on(refused)
+    end
+
+    test "a change is audited with the old and new limits, and a save without them keeps them" do
+      {_org, admin} = org_with_admin()
+
+      assert {:ok, saved} =
+               SecurityPolicies.update_policy(admin, %{
+                 "phone_max_files" => "0",
+                 "tablet_max_files" => "20"
+               })
+
+      assert %{phone_max_files: 0, phone_max_lines: nil, tablet_max_files: 20} = saved
+      assert [event] = policy_events()
+
+      assert event.metadata["old_values"] == %{
+               "phone_max_files" => nil,
+               "tablet_max_files" => nil
+             }
+
+      assert event.metadata["new_values"] == %{"phone_max_files" => 0, "tablet_max_files" => 20}
+
+      # The settings page of today sends none of the four.
+      assert {:ok, later} =
+               SecurityPolicies.update_policy(admin, %{"require_two_factor" => "true"})
+
+      assert mobile_limits(later) == mobile_limits(saved)
+    end
+
+    test "a member cannot change them" do
+      {org, _admin} = org_with_admin()
+      member = user_fixture()
+      organization_member_fixture(org, member)
+
+      assert {:error, _refused} =
+               SecurityPolicies.update_policy(member, %{"phone_max_files" => "10000"})
+
+      refute Repo.get_by(SecurityPolicy, organization_id: org.id)
+    end
+
+    defp changeset_for(policy, attrs), do: SecurityPolicy.changeset(policy, attrs, @now)
+  end
 end

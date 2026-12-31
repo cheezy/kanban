@@ -146,6 +146,12 @@
     },
     "approvable_here": true,
     "approvable_here_reason": null,
+    "device_limits": {
+      "max_files": 10,
+      "max_files_set_by": "stride",
+      "max_changed_lines": 500,
+      "max_changed_lines_set_by": "stride"
+    },
     "review_requested_at": "2026-11-18T09:30:00Z",
     "waiting_since": "2026-11-18T09:30:00Z",
     "holds_up": [

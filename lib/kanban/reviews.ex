@@ -71,7 +71,7 @@ defmodule Kanban.Reviews do
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Reviews.DiffHighlighter
-  alias Kanban.Reviews.MobileGuard
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Reviews.MobileReview
   alias Kanban.Reviews.MobileReviewFile
   alias Kanban.Reviews.ReviewCommit
@@ -237,13 +237,13 @@ defmodule Kanban.Reviews do
   end
 
   @doc """
-  The app's review screen for `task`, a task from `get_reviewable_task/2`,
-  as `Kanban.Reviews.MobileReview.build/3` returns it for a device of
-  `device_class`. Loads the tasks that depend on it for `holds_up`.
+  The app's review screen for `task`, a task from `get_reviewable_task/2`, for
+  `device` (`nil` for the web): `Kanban.Reviews.MobileReview.build/3`.
   """
-  @spec mobile_review(Task.t(), MobileGuard.device_class()) :: MobileReview.t()
-  def mobile_review(%Task{} = task, device_class) do
-    MobileReview.build(task, Kanban.Tasks.get_dependent_tasks(task), device_class)
+  @spec mobile_review(Task.t(), Kanban.Devices.Device.t() | nil) :: MobileReview.t()
+  def mobile_review(%Task{} = task, device) do
+    limits = MobileLimits.for_board(task.column.board_id, device)
+    MobileReview.build(task, Kanban.Tasks.get_dependent_tasks(task), limits)
   end
 
   @doc """
@@ -365,9 +365,9 @@ defmodule Kanban.Reviews do
   `:review_approved` audit event inside the same transaction.
 
   `opts` says where the approval was made: `:via` (`:web`, `:ios` or
-  `:android`), `:device` (the reviewer's `Kanban.Devices.Device`, for the app)
-  and `:approval_key` (`true` when the caller verified the device's approval
-  signature). See `Kanban.Reviews.Audit.context/2`.
+  `:android`), and for the app `:device`, `:approval_key` (`true` when the caller
+  verified the device's approval signature) and `:limits` (those that allowed
+  it). See `Kanban.Reviews.Audit.context/2`.
 
   Returns `{:ok, task}` on success or `{:error, reason}` where `reason` is
   one of: `:not_found` (task is missing, archived, no longer pending, or on

@@ -5,6 +5,8 @@ defmodule Kanban.DevicesFixtures do
   """
 
   alias Kanban.Devices
+  alias Kanban.Devices.Attestation
+  alias Kanban.Repo
 
   def valid_device_attributes(attrs \\ %{}) do
     Enum.into(attrs, %{
@@ -73,6 +75,21 @@ defmodule Kanban.DevicesFixtures do
     {:ok, device} = Devices.create_device(scope, device_attrs, now)
     device
   end
+
+  @doc """
+  Marks `device` as having passed Google's check in `environment`. The server
+  under test takes `:production` alone.
+  """
+  def check_device_fixture(device, environment \\ :production) do
+    {:ok, checked} =
+      Attestation.keep(device, :play_integrity, environment, [], DateTime.utc_now())
+
+    checked
+  end
+
+  @doc "Takes `device`'s check away, as a sign-out does, and leaves it signed in."
+  def uncheck_device_fixture(device),
+    do: device |> Ecto.Changeset.change(Attestation.cleared()) |> Repo.update!()
 
   @doc "A device signed in at `now` and the token pair issued to it then."
   def device_with_tokens_fixture(scope, attrs \\ %{}, now \\ DateTime.utc_now()) do

@@ -252,7 +252,7 @@ defmodule KanbanWeb.API.Me.ReviewApproveTest do
       assert_received {:telemetry_event, [:kanban, :review, :phone_approval_refused],
                        %{count: 1, files: 11, changed_lines: 11}, metadata}
 
-      assert metadata == %{task_id: large.id, board_id: ctx.board.id}
+      assert metadata == %{task_id: large.id, board_id: ctx.board.id, device_class: :phone}
 
       # A modified app that skips the challenge is refused at approve too.
       assert %{"error" => "too_large_for_phone"} =
@@ -267,6 +267,83 @@ defmodule KanbanWeb.API.Me.ReviewApproveTest do
       at_limit = pending_task!(ctx.review, change_of(10, 500))
       data = challenge!(ctx.phone, at_limit.id)
       assert ctx.phone |> approve(at_limit.id, signed(ctx.phone, data)) |> json_response(200)
+    end
+
+    # Sets `attrs` on the policy of the Organization ctx.board is in.
+    defp limited!(ctx, attrs) do
+      organization = organization_fixture()
+      security_policy_fixture(organization, attrs)
+      move_board_to_organization(ctx.board, organization)
+      organization
+    end
+
+    test "a refusal names the Organization's limit, in files and lines", ctx do
+      limited!(ctx, %{phone_max_files: 4})
+      task = pending_task!(ctx.review, change_of(5, 5))
+
+      assert ctx.phone |> challenge(task.id) |> json_response(422) |> Map.delete("size") == %{
+               "error" => "too_large_for_phone",
+               "message" =>
+                 "This change is too large to approve on a phone. Approve it on the web.",
+               "limits" => %{"max_files" => 4, "max_changed_lines" => 500},
+               "device_limits" => %{
+                 "max_files" => 4,
+                 "max_files_set_by" => "organization",
+                 "max_changed_lines" => 500,
+                 "max_changed_lines_set_by" => "stride"
+               }
+             }
+    end
+
+    test "a tablet's refusal keeps the code and two numbers an app at version 1.0 reads", ctx do
+      limited!(ctx, %{tablet_max_files: 4})
+      task = pending_task!(ctx.review, change_of(5, 5))
+
+      assert %{
+               "error" => "too_large_for_phone",
+               "message" =>
+                 "This change is too large to approve on this tablet. Approve it on the web.",
+               "limits" => %{"max_files" => 4, "max_changed_lines" => 2_147_483_647},
+               "device_limits" => %{
+                 "max_files" => 4,
+                 "max_files_set_by" => "organization",
+                 "max_changed_lines" => nil,
+                 "max_changed_lines_set_by" => nil
+               }
+             } = ctx.tablet |> challenge(task.id) |> json_response(422)
+
+      # A phone has Stride's limits there, and approves.
+      data = challenge!(ctx.phone, task.id)
+      assert ctx.phone |> approve(task.id, signed(ctx.phone, data)) |> json_response(200)
+    end
+
+    test "a limit of zero says the Organization does not allow that kind of device", ctx do
+      limited!(ctx, %{phone_max_files: 0, tablet_max_lines: 0})
+      task = pending_task!(ctx.review, change_of(1, 1))
+
+      assert %{"message" => on_phone, "error" => "too_large_for_phone"} =
+               ctx.phone |> challenge(task.id) |> json_response(422)
+
+      assert on_phone ==
+               "This board's Organization does not allow approving on a phone. Approve it on the web."
+
+      assert %{"message" => on_tablet} =
+               ctx.tablet |> challenge(task.id) |> json_response(422)
+
+      assert on_tablet ==
+               "This board's Organization does not allow approving on a tablet. Approve it on the web."
+    end
+
+    test "a limit lowered while the review is open refuses the signed approval", ctx do
+      organization = limited!(ctx, %{phone_max_files: 8})
+      task = pending_task!(ctx.review, change_of(5, 5))
+      data = challenge!(ctx.phone, task.id)
+      security_policy_fixture(organization, %{phone_max_files: 4})
+
+      assert %{"error" => "too_large_for_phone", "device_limits" => %{"max_files" => 4}} =
+               ctx.phone |> approve(task.id, signed(ctx.phone, data)) |> json_response(422)
+
+      assert Repo.get!(Task, task.id).review_status in [nil, :pending]
     end
 
     test "a missing, wrong, reused or expired signature is refused with an audit row each",

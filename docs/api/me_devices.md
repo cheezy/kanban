@@ -141,8 +141,11 @@ iPhone or iPad with Apple's
 and an Android device with Google's
 [Play Integrity](https://developer.android.com/google/play/integrity/classic).
 The check is optional. A device that never sends one, or whose check is refused
-or cannot be made, works as before: signing in and approving do not read the
-result.
+or cannot be made, works as before: it signs in, and it approves up to Stride's
+own limits. The result decides one thing. An Organization may
+[let phones approve larger changes](../organization-security-policies.md#approval-limits)
+than 10 files or 500 changed lines, and that counts only on a phone that passed
+its check.
 
 Both start with a challenge from
 `POST /api/me/devices/current/attestation_challenge` and end with

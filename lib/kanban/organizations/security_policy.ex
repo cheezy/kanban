@@ -20,6 +20,13 @@ defmodule Kanban.Organizations.SecurityPolicy do
   * `refuse_code_diffs` — Stride stores no code diff for any of the
     Organization's boards, not even for a task waiting for review, and turning
     it on deletes the diffs already stored (W2991). Off by default.
+  * `phone_max_files`, `phone_max_lines`, `tablet_max_files` and
+    `tablet_max_lines` — the largest change, in files (0 to 10,000) and in
+    changed lines (0 to 1,000,000), a phone and a tablet may approve on the
+    Organization's boards (W3451). `nil`, the default, keeps Stride's rule and 0
+    means that kind of device cannot approve. A phone limit above Stride's
+    counts only on a checked phone: `Kanban.Reviews.MobileLimits` works out what
+    counts for a device.
   * `archived_task_retention` — how long the Organization's archived tasks
     are kept: `:site` (follow the site setting, the default, so an unsaved
     policy follows it too), `:forever`, or `:days` with
@@ -33,7 +40,8 @@ defmodule Kanban.Organizations.SecurityPolicy do
     or skip the wait. The database enforces the same rules.
 
   An Organization with no row has the defaults: no two-factor requirement and
-  audit events kept forever, titles shown in notifications, code diffs stored (`Kanban.Organizations.SecurityPolicies`).
+  audit events kept forever, titles shown in notifications, code diffs stored,
+  Stride's own limits on approving in the app (`Kanban.Organizations.SecurityPolicies`).
 
   `organization_id` and `updated_by_id` are set by the context from the
   acting org-admin's own membership, never cast from params.
@@ -52,6 +60,8 @@ defmodule Kanban.Organizations.SecurityPolicy do
   @min_archived_retention_days 30
   @max_archived_retention_days 3650
   @archived_retention_choices [:site, :forever, :days]
+  @mobile_max_files 10_000
+  @mobile_max_lines 1_000_000
 
   @type t :: %__MODULE__{}
 
@@ -62,6 +72,10 @@ defmodule Kanban.Organizations.SecurityPolicy do
     field :audit_retention_days, :integer
     field :hide_titles_in_notifications, :boolean, default: false
     field :refuse_code_diffs, :boolean, default: false
+    field :phone_max_files, :integer
+    field :phone_max_lines, :integer
+    field :tablet_max_files, :integer
+    field :tablet_max_lines, :integer
     # Set by the server whenever the policy deletes stored diffs (W2991); never
     # cast from params.
     field :code_diffs_cleared_at, :utc_datetime
@@ -92,8 +106,20 @@ defmodule Kanban.Organizations.SecurityPolicy do
       :two_factor_grace_days,
       :audit_retention_days,
       :hide_titles_in_notifications,
-      :refuse_code_diffs
+      :refuse_code_diffs,
+      :phone_max_files,
+      :phone_max_lines,
+      :tablet_max_files,
+      :tablet_max_lines
     ]
+
+  @doc "The allowed range of `phone_max_files` and `tablet_max_files`."
+  @spec mobile_max_files_range() :: Range.t()
+  def mobile_max_files_range, do: 0..@mobile_max_files
+
+  @doc "The allowed range of `phone_max_lines` and `tablet_max_lines`."
+  @spec mobile_max_lines_range() :: Range.t()
+  def mobile_max_lines_range, do: 0..@mobile_max_lines
 
   @doc "The allowed range of grace days."
   @spec grace_days_range() :: Range.t()
@@ -239,7 +265,8 @@ defmodule Kanban.Organizations.SecurityPolicy do
   `now` (so turning it off and on again starts a new grace period), turning it
   off clears it. Shortening the grace days while it stays on also restamps
   `now`, so a shorter grace period never puts members past their deadline the
-  moment it is saved. A blank retention means keep forever.
+  moment it is saved. A blank retention means keep forever, and a blank
+  approval limit keeps Stride's rule.
   """
   @spec changeset(t(), map(), DateTime.t()) :: Ecto.Changeset.t()
   def changeset(%__MODULE__{} = policy, attrs, %DateTime{} = now) do
@@ -264,6 +291,16 @@ defmodule Kanban.Organizations.SecurityPolicy do
     |> check_constraint(:two_factor_grace_days, name: :two_factor_grace_days_range)
     |> check_constraint(:audit_retention_days, name: :audit_retention_days_range)
     |> check_constraint(:require_two_factor, name: :two_factor_enforced_at_when_required)
+    |> validate_mobile_limit(:phone_max_files, @mobile_max_files, :phone_max_files_range)
+    |> validate_mobile_limit(:phone_max_lines, @mobile_max_lines, :phone_max_lines_range)
+    |> validate_mobile_limit(:tablet_max_files, @mobile_max_files, :tablet_max_files_range)
+    |> validate_mobile_limit(:tablet_max_lines, @mobile_max_lines, :tablet_max_lines_range)
+  end
+
+  defp validate_mobile_limit(changeset, field, max, constraint) do
+    changeset
+    |> validate_number(field, greater_than_or_equal_to: 0, less_than_or_equal_to: max)
+    |> check_constraint(field, name: constraint)
   end
 
   defp put_enforced_at(changeset, policy, now) do

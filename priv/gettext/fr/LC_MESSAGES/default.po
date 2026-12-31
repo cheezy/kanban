@@ -23826,3 +23826,9 @@ msgstr "Cet appareil ne peut pas être vérifié pour le moment. Veuillez réess
 #, elixir-autogen, elixir-format
 msgid "This server cannot check this device."
 msgstr "Ce serveur ne peut pas vérifier cet appareil."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "App approval refused by the size limit"
+msgstr "Approbation dans l'app : refusée par la limite de taille"

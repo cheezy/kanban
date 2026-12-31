@@ -12,8 +12,11 @@ defmodule Kanban.Reviews.Audit do
   app review (`device_id`, `device_class`, `app_version`), the change size
   from `Kanban.Reviews.MobileGuard` (`files`, `changed_lines`) and, on an
   approval only, `approval_key`: `true` when the caller verified the device's
-  approval signature. Metadata holds ids, fixed labels and counts only —
-  never the review notes or the task title.
+  approval signature. An approval made in the app also carries the limits that
+  allowed it (`Kanban.Reviews.MobileLimits`): `max_files` and
+  `max_changed_lines`, each with who set it (`organization` or `stride`), and
+  `device_checked`; a number that is absent was no limit. Metadata holds ids,
+  fixed labels and counts only — never the review notes or the task title.
 
   The row's Organization is the one whose workspace holds the board, so the
   event shows on that Organization's `/org/audit`. A board in a personal
@@ -21,7 +24,9 @@ defmodule Kanban.Reviews.Audit do
 
   An app approval refused at its signature check writes
   `:approval_signature_rejected` through `record_signature_rejected/4`,
-  called by `Kanban.Reviews.Approval`.
+  called by `Kanban.Reviews.Approval`. One refused because the change is above
+  the device's limits writes `:approval_limit_refused` through
+  `record_limit_refused/5`, called by `Kanban.Reviews.ApprovalGuard`.
 
   `Kanban.Reviews` calls `record/4` inside the review transaction, so a
   rolled-back or refused review leaves no row. The task edit form never sets
@@ -37,6 +42,7 @@ defmodule Kanban.Reviews.Audit do
   alias Kanban.Devices.Device
   alias Kanban.Repo
   alias Kanban.Reviews.MobileGuard
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Tasks.Task
 
   @vias [:web, :ios, :android]
@@ -48,7 +54,8 @@ defmodule Kanban.Reviews.Audit do
           device_id: integer() | nil,
           device_class: :phone | :tablet | nil,
           app_version: String.t() | nil,
-          approval_key: boolean()
+          approval_key: boolean(),
+          limits: MobileLimits.t() | nil
         }
 
   @doc """
@@ -61,6 +68,8 @@ defmodule Kanban.Reviews.Audit do
       device's platform.
     * `:approval_key` — `true` only when the caller verified the device's
       approval signature; any other value records `false`.
+    * `:limits` — the `Kanban.Reviews.MobileLimits` that allowed an app
+      approval; `nil`, the default, records none.
 
   Raises `ArgumentError` when the options contradict each other or the
   device belongs to someone else: those are caller bugs, never user input.
@@ -77,7 +86,8 @@ defmodule Kanban.Reviews.Audit do
       device_id: device && device.id,
       device_class: device && device.device_class,
       app_version: device && device.app_version,
-      approval_key: Keyword.get(opts, :approval_key) == true
+      approval_key: Keyword.get(opts, :approval_key) == true,
+      limits: Keyword.get(opts, :limits)
     }
   end
 
@@ -94,7 +104,8 @@ defmodule Kanban.Reviews.Audit do
   def record(:approved, %Task{} = task, reviewer, context) do
     AuditLog.event(
       :review_approved,
-      metadata(task, reviewer, context) ++ [approval_key: context.approval_key]
+      metadata(task, reviewer, context) ++
+        [approval_key: context.approval_key] ++ limits_metadata(context.limits)
     )
   end
 
@@ -129,6 +140,59 @@ defmodule Kanban.Reviews.Audit do
       ]
       |> Enum.reject(fn {_key, value} -> is_nil(value) end)
     )
+  end
+
+  @doc """
+  Writes the `:approval_limit_refused` event for an app approval of `task`
+  (with its `:column` preloaded) by `reviewer` on `device` that was refused
+  because its `size` is above the device's `limits`. `size_unknown` is `true`
+  when a part of the change could not be counted, so the counts may look small.
+  Returns `:ok`.
+  """
+  @spec record_limit_refused(
+          Task.t(),
+          %{id: integer()},
+          Device.t(),
+          MobileGuard.size(),
+          MobileLimits.t()
+        ) :: :ok
+  def record_limit_refused(
+        %Task{column: %{board_id: board_id}} = task,
+        reviewer,
+        %Device{} = device,
+        size,
+        %MobileLimits{} = limits
+      ) do
+    AuditLog.event(
+      :approval_limit_refused,
+      [
+        user_id: reviewer.id,
+        organization_id: organization_id(board_id),
+        task_id: task.id,
+        board_id: board_id,
+        device_id: device.id,
+        device_class: device.device_class,
+        files: size.files,
+        changed_lines: size.changed_lines,
+        size_unknown: size.files_unknown or size.lines_unknown or size.truncated
+      ]
+      |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+      |> Enum.concat(limits_metadata(limits))
+    )
+  end
+
+  # A number that is nil is no limit and is left out, with who set it.
+  defp limits_metadata(nil), do: []
+
+  defp limits_metadata(%MobileLimits{} = limits) do
+    [
+      max_files: limits.max_files,
+      max_files_set_by: limits.max_files_set_by,
+      max_changed_lines: limits.max_changed_lines,
+      max_changed_lines_set_by: limits.max_changed_lines_set_by,
+      device_checked: limits.device_checked
+    ]
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
   end
 
   defp metadata(%Task{column: %{board_id: board_id}} = task, reviewer, context) do

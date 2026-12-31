@@ -15,9 +15,10 @@ defmodule Kanban.Devices.Attestation do
   Apple's key and counter are in columns of their own (`app_attest_key_id`,
   `app_attest_public_key`, `app_attest_counter`). Google's check has none.
 
-  A device that never sent a check, and one whose check failed, has nil in all of
-  them and works as before: nothing about signing in or approving reads this. Ask
-  `passed?/1` whether a device passed; nothing else needs to know the columns.
+  A device that never passed a check has nil in all of them and works as before:
+  signing in does not read this, and approving reads it only to raise a phone's
+  limit above Stride's own (`Kanban.Reviews.MobileLimits`). Ask `passed?/1`
+  whether a device passed; nothing else needs to know the columns.
   """
 
   import Ecto.Changeset

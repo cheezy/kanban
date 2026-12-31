@@ -23876,3 +23876,9 @@ msgstr "Dieses Gerät kann gerade nicht geprüft werden. Bitte versuche es spät
 #, elixir-autogen, elixir-format
 msgid "This server cannot check this device."
 msgstr "Dieser Server kann dieses Gerät nicht prüfen."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "App approval refused by the size limit"
+msgstr "App-Freigabe: wegen der Größenbegrenzung abgelehnt"

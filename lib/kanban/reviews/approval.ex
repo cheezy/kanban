@@ -42,9 +42,10 @@ defmodule Kanban.Reviews.Approval do
     4. **State.** The review is still pending, and its `review_requested_at`
        matches the one sent: else `{:conflict, :already_decided, task}` or
        `{:conflict, :resubmitted, task}` with the current task.
-    5. **Large-change guard.** `Kanban.Reviews.MobileGuard.check/2` for the
-       device's class: `{:too_large_for_phone, size}` for a phone above the
-       limit, emitting `[:kanban, :review, :phone_approval_refused]`.
+    5. **Large-change guard.** `Kanban.Reviews.ApprovalGuard.check/2`:
+       `{:too_large_for_phone, size, limits}` for a change above the device's
+       limits, writing `:approval_limit_refused` and emitting
+       `[:kanban, :review, :phone_approval_refused]`.
     6. **Signature.** A nonce and a signature are present
        (`:missing`); the nonce was issued to this device for this task, this
        `review_requested_at` and this submission, with the task fields the
@@ -66,8 +67,9 @@ defmodule Kanban.Reviews.Approval do
   The commit runs in one transaction: it locks the task row and the device
   row, runs the access check again (a task archived, or a person whose write
   access was removed, since the checks ran is `:not_found`), refuses a device
-  revoked since its request was admitted (`:revoked`), checks the state and
-  the submission fingerprint again, consumes the nonce with one conditional
+  revoked since its request was admitted (`:revoked`), checks the state, the
+  submission fingerprint and the large-change guard again (a limit lowered or a
+  device check removed meanwhile refuses), consumes the nonce with one conditional
   update, and calls
   `Kanban.Reviews.approve_review/3` unchanged with the fresh task, the
   device's platform as `via`, the device and `approval_key: true`. So a
@@ -110,10 +112,10 @@ defmodule Kanban.Reviews.Approval do
   alias Kanban.Repo
   alias Kanban.Reviews
   alias Kanban.Reviews.ApprovalChallenge
+  alias Kanban.Reviews.ApprovalGuard
   alias Kanban.Reviews.ApprovalSignature
   alias Kanban.Reviews.Audit
   alias Kanban.Reviews.DecisionChecks
-  alias Kanban.Reviews.MobileGuard
   alias Kanban.Tasks.Task
   alias Kanban.Telemetry.AfterCommit
 
@@ -132,7 +134,7 @@ defmodule Kanban.Reviews.Approval do
           | {:bad_request, String.t()}
           | {:conflict, conflict(), Task.t()}
           | {:plan_required, :mobile_app}
-          | {:too_large_for_phone, MobileGuard.size()}
+          | ApprovalGuard.refusal()
           | {:signature_rejected, rejection()}
           | :revoked
           | {:replay, Nonce.t()}
@@ -268,30 +270,15 @@ defmodule Kanban.Reviews.Approval do
   defp decidable_pending(scope, device, task_id, params, mode, opts \\ []) do
     with {:ok, pending, requested} <-
            DecisionChecks.decidable(scope, task_id, params, mode, opts),
-         :ok <- check_guard(pending, device) do
+         {:ok, _limits} <- check_guard(scope, device, pending) do
       {:ok, pending, requested}
     end
   end
 
   # --- 5. Large-change guard -----------------------------------------------------
 
-  defp check_guard(%Task{} = task, %Device{device_class: device_class}) do
-    size = MobileGuard.size(task)
-
-    case MobileGuard.check(size, device_class) do
-      :ok ->
-        :ok
-
-      {:error, :too_large_for_phone} ->
-        Kanban.Telemetry.emit(
-          [:kanban, :review, :phone_approval_refused],
-          %{count: 1, files: size.files, changed_lines: size.changed_lines},
-          %{task_id: task.id, board_id: task.column.board_id}
-        )
-
-        {:error, {:too_large_for_phone, size}}
-    end
-  end
+  defp check_guard(scope, device, task),
+    do: task |> ApprovalGuard.check(device) |> ApprovalGuard.record_refusal(task, scope, device)
 
   # --- 6. Signature --------------------------------------------------------------
 
@@ -398,11 +385,14 @@ defmodule Kanban.Reviews.Approval do
     |> Repo.insert()
   end
 
-  # A nonce found consumed or expired under the lock is a rejection too.
+  # A nonce found consumed or expired under the lock is a rejection too, and so
+  # is a change over a limit set since check 5. Both are recorded once the
+  # commit has rolled back.
   defp committed(scope, device, pending, challenge, requested, at) do
     scope
     |> commit(device, pending, challenge, requested, at)
     |> record_rejection(pending, scope, device)
+    |> ApprovalGuard.record_refusal(pending, scope, device)
   end
 
   defp commit(scope, device, task, challenge, requested, at) do
@@ -414,8 +404,8 @@ defmodule Kanban.Reviews.Approval do
   # The idempotency key is claimed before the row locks, so a parallel retry
   # with the same key waits here and then replays this commit's result.
   defp commit_locked(scope, device, task, challenge, requested, {_now, idempotency} = at) do
-    with {:ok, fresh} <- admit_locked(scope, device, task, challenge, requested, at),
-         {:ok, approved} <- approve_fresh(scope, fresh, device),
+    with {:ok, fresh, limits} <- admit_locked(scope, device, task, challenge, requested, at),
+         {:ok, approved} <- approve_fresh(scope, fresh, device, limits),
          :ok <- Nonces.record(idempotency, approved) do
       approved
     else
@@ -424,21 +414,23 @@ defmodule Kanban.Reviews.Approval do
   end
 
   # Under the locks, in this order: the idempotency key, the access, device,
-  # state and plan re-check, the submission, and the nonce.
+  # state and plan re-check, the submission, the large-change guard, and the nonce.
   defp admit_locked(scope, device, task, challenge, requested, {now, idempotency}) do
     with :ok <- Nonces.claim(idempotency, now),
          {:ok, fresh} <- DecisionChecks.recheck_locked(scope, device, task, requested),
          :ok <- same_locked_submission(challenge, fresh),
+         {:ok, limits} <- ApprovalGuard.recheck_locked(fresh, device),
          :ok <- consume(challenge, now),
-         do: {:ok, fresh}
+         do: {:ok, fresh, limits}
   end
 
-  defp approve_fresh(scope, fresh, %Device{} = device),
+  defp approve_fresh(scope, fresh, %Device{} = device, limits),
     do:
       Reviews.approve_review(scope, fresh,
         via: device.platform,
         device: device,
-        approval_key: true
+        approval_key: true,
+        limits: limits
       )
 
   defp same_locked_submission(challenge, fresh) do

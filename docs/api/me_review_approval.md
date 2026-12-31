@@ -29,7 +29,7 @@ A device access token, sent as `Authorization: Bearer <token>`, exactly as for
 Both routes, and [request changes](me_review_request_changes.md#the-checks-in-order),
 run these checks in this order and answer with the first that fails, so all
 three answer `404`, then `403`, then `400`, then `409`, then `422`. The
-challenge runs checks 1 to 5, so a phone learns that a change is too large
+challenge runs checks 1 to 5, so a device learns that a change is too large
 before it asks for a biometric, and then compares the
 [`review_fingerprint`](#post-apimereviewstask_idapproval_challenge) it was
 sent with the task's; the approval runs all six.
@@ -40,7 +40,7 @@ sent with the task's; the approval runs all six.
 | 2 | The plan: `mobile_app`, for the person and then the task's board | `403 plan_required` |
 | 3 | The body: a well-formed `review_requested_at` (on the approval), and a well-formed `review_fingerprint` (on the challenge) | `400 {"error": "Bad Request", "message": "..."}` |
 | 4 | The review is still pending, and its `review_requested_at` matches the one sent | `409 already_decided` or `409 resubmitted`, with the review's current state |
-| 5 | The large-change guard, for the device's class | `422 too_large_for_phone` on a phone |
+| 5 | The large-change guard, with [the limits](me_reviews.md#size-and-approvable_here) this device has on the task's board now | `422 too_large_for_phone`, on a phone or a tablet |
 | 6 | The signature: a nonce and a signature are sent, the nonce was issued to this device for this review and is unused and unexpired, and the signature verifies against the device's approval public key | `422 signature_rejected` with a `reason` |
 
 The access check runs first, so a `403`, a `400`, a `409` body or a `422` only
@@ -56,7 +56,11 @@ The approval itself runs in one transaction that locks the task and runs the
 access, state and submission checks again, so a task archived or a person's
 write access removed in the moment between the checks and the approval
 answers `404`, and a device revoked while its request was in flight answers
-`401`, rather than approving.
+`401`, rather than approving. It reads the device and the limits again too, so
+a limit lowered, a board moved to a stricter Organization or a device check
+taken away before that read refuses the approval, and the signed challenge
+stays unused. A limit an org-admin saves after that read applies to the next
+approval.
 
 Once every check passes, Stride approves through the same function the web
 Review Queue uses, so the task moves to Done and its dependents are unblocked
@@ -239,16 +243,29 @@ approve
   }
   ```
 
-- `422 too_large_for_phone` when a phone tries to approve a large change. Its
-  `size` is counted as `GET /api/me/reviews/:task_id` counts it, and `limits`
-  are the phone limits. A tablet, and the web, may approve it:
+- `422 too_large_for_phone` when the change is over the size this device may
+  approve on the task's board. The code is the same on a tablet, since app
+  version 1.0 knows no other. `size` is counted as
+  `GET /api/me/reviews/:task_id` counts it, and `device_limits` are
+  [the limits](me_reviews.md#size-and-approvable_here) the change was checked
+  against, with who set each. `limits` are the same two numbers for app version
+  1.0, with `2147483647` for a number that is no limit. `message` sends the
+  person to the web, which may always approve it, and for a limit of zero says
+  that the board's Organization does not allow approving on that kind of device.
+  Each refusal writes an `approval_limit_refused` audit event:
 
   ```json
   {
     "error": "too_large_for_phone",
-    "message": "This change is too large to approve on a phone. Approve it on a tablet or on the web.",
+    "message": "This change is too large to approve on a phone. Approve it on the web.",
     "size": { "files": 14, "files_unknown": false, "changed_lines": 652, "truncated": false },
-    "limits": { "max_files": 10, "max_changed_lines": 500 }
+    "limits": { "max_files": 10, "max_changed_lines": 500 },
+    "device_limits": {
+      "max_files": 10,
+      "max_files_set_by": "stride",
+      "max_changed_lines": 500,
+      "max_changed_lines_set_by": "stride"
+    }
   }
   ```
 
@@ -288,7 +305,7 @@ approve
 
 ## Telemetry and retention
 
-A phone refused by the guard emits `[:kanban, :review, :phone_approval_refused]`,
+A device refused by the guard emits `[:kanban, :review, :phone_approval_refused]`,
 and a refused signature emits `[:kanban, :review, :approval_signature_rejected]`
 ([telemetry](../telemetry.md#app-approval-events)). Challenges that expired more than a
 day ago, used or not, are deleted daily at 03:53 UTC. Stored `Idempotency-Key` results expire

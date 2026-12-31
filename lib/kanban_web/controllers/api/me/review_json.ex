@@ -22,6 +22,7 @@ defmodule KanbanWeb.API.Me.ReviewJSON do
   alias Kanban.Accounts.User
   alias Kanban.Reviews.Approval
   alias Kanban.Reviews.ApprovalChallenge
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Tasks.Task
   alias KanbanWeb.API.Me.AttachmentJSON
   alias KanbanWeb.API.Me.DecisionJSON
@@ -80,7 +81,22 @@ defmodule KanbanWeb.API.Me.ReviewJSON do
       size: size(review.size),
       approvable_here: review.approvable_here,
       approvable_here_reason: atom_string(review.approvable_here_reason),
+      device_limits: device_limits(review.device_limits),
       holds_up: Enum.map(review.holds_up, &held_task/1)
+    }
+  end
+
+  @doc """
+  The largest change the asking device may approve on the task's board, and who
+  set each number: `organization` or `stride`. A `null` number is no limit, and
+  nobody set it. The refusal of an approval carries the same map.
+  """
+  def device_limits(%MobileLimits{} = limits) do
+    %{
+      max_files: limits.max_files,
+      max_files_set_by: atom_string(limits.max_files_set_by),
+      max_changed_lines: limits.max_changed_lines,
+      max_changed_lines_set_by: atom_string(limits.max_changed_lines_set_by)
     }
   end
 

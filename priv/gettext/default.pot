@@ -23787,3 +23787,9 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "This server cannot check this device."
 msgstr ""
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "App approval refused by the size limit"
+msgstr ""

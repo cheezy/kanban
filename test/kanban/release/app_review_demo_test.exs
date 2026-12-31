@@ -10,6 +10,7 @@ defmodule Kanban.Release.AppReviewDemoTest do
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Decisions
+  alias Kanban.Devices.Device
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Release
   alias Kanban.Release.AppReviewDemo
@@ -96,7 +97,7 @@ defmodule Kanban.Release.AppReviewDemoTest do
 
       for task <- pending_reviews(user) do
         assert {:ok, reviewable} = Reviews.get_reviewable_task(scope, task.id)
-        review = Reviews.mobile_review(reviewable, :phone)
+        review = Reviews.mobile_review(reviewable, %Device{device_class: :phone})
 
         assert review.approvable_here
         assert [_ | _] = review.files

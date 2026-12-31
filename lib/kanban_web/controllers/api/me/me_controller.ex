@@ -5,7 +5,9 @@ defmodule KanbanWeb.API.Me.MeController do
 
   It runs behind the `:device_api` pipeline, so `:current_scope` and
   `:current_device` come from `KanbanWeb.Plugs.AuthenticateDeviceToken`.
-  `app_unlocked` comes from `Kanban.Plans` and nothing the app sends. The
+  `app_unlocked` comes from `Kanban.Plans` and nothing the app sends. `limits`
+  are those of the person's Organization, for this device
+  (`Kanban.Devices.AppPolicy.approval_limits/2`). The
   response only ever gains fields (design §7.2): never remove or rename one a
   supported app version reads.
   """
@@ -28,7 +30,7 @@ defmodule KanbanWeb.API.Me.MeController do
       workspaces: workspaces,
       app_unlocked: Plans.membership_unlocked?(membership, :mobile_app),
       min_versions: AppPolicy.min_versions(),
-      limits: AppPolicy.phone_limits(),
+      limits: AppPolicy.approval_limits(membership && membership.organization_id, device),
       device: device
     )
   end

@@ -33,6 +33,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias Kanban.Push.GoalProgressFollower
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.DiffHighlighter
+  alias Kanban.Reviews.MobileLimits
   alias Kanban.Reviews.MobileReview
   alias Kanban.Tasks.Task
   alias KanbanWeb.API.Agent.EndpointDocs
@@ -67,7 +68,11 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   # task an older app saved has neither, and app version 1.0 knows neither.
   # Which check a device passed, and when (W3449), are in every answer too, but
   # app version 1.0 knows neither.
+  # Nor does it know the tablet limits of GET /api/me and a review's device_limits
+  # (W3451), which every answer has too.
   @optional_keys %{
+    "MeLimits" => ["tablet_max_files", "tablet_max_lines"],
+    "ReviewDetail" => ["device_limits"],
     "UserDevice" => ["attestation_kind", "attestation_checked_at"],
     "MeTaskDetail" => ["attachments"],
     "ReviewTask" => ["attachments"],
@@ -1450,7 +1455,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
             workspaces: [workspace],
             app_unlocked: true,
             min_versions: Kanban.Devices.AppPolicy.min_versions(),
-            limits: Kanban.Devices.AppPolicy.phone_limits(),
+            limits: Kanban.Devices.AppPolicy.approval_limits(organization.id, device),
             device: Kanban.Devices.touch_last_seen(device)
           }).data
       }
@@ -1467,9 +1472,14 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       for name <- ~w(Me MeUser MeOrganization MeWorkspace MeLimits MeMinVersion MeDevice) do
         assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
-                 schema_keys(spec, name),
-               "#{name} must require every key it lists"
+                 required_keys(spec, name),
+               "#{name} must require every key it lists but the optional ones"
       end
+    end
+
+    test "MeLimits still requires the two phone keys version 1.0 decodes", %{spec: spec} do
+      assert spec["components"]["schemas"]["MeLimits"]["required"] ==
+               ["phone_max_files", "phone_max_lines"]
     end
 
     test "the AppUpdateRequired example matches what AppVersion renders", %{spec: spec} do
@@ -1725,7 +1735,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       dependent = %Task{id: 2, identifier: "W2", title: "Waits", status: :open}
 
-      review = MobileReview.build(task, [dependent], :phone)
+      review = MobileReview.build(task, [dependent], MobileLimits.resolve(nil, :phone, false))
 
       %{data: ReviewJSON.show(%{review: review, attachments: [task_attachment()]}).data}
     end
@@ -1747,6 +1757,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {hd(data.behaviour_matrix), "ReviewBehaviourRow"},
         {hd(data.files), "ReviewFile"},
         {data.size, "ReviewSize"},
+        {data.device_limits, "DeviceLimits"},
         {hd(data.holds_up), "ReviewHeldTask"}
       ]
 
@@ -1926,10 +1937,10 @@ defmodule KanbanWeb.API.OpenApiContractTest do
                  {409, example(spec, path, "409", "resubmitted")}
       end
 
-      assert fallback_body({:too_large_for_phone, size}) ==
-               {422, example(spec, @challenge_path, "422")}
+      too_large = {:too_large_for_phone, size, MobileLimits.resolve(nil, :phone, false)}
+      assert fallback_body(too_large) == {422, example(spec, @challenge_path, "422")}
 
-      assert fallback_body({:too_large_for_phone, size}) ==
+      assert fallback_body(too_large) ==
                {422, example(spec, @approve_path, "422", "too_large_for_phone")}
 
       assert fallback_body({:signature_rejected, :expired}) ==

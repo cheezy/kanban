@@ -19,6 +19,20 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>An Organization can set the size of change a phone and a tablet may approve.</strong>
+              For version 1.1 of the apps, an Organization has a limit of files and of
+              lines for phones and for tablets, and the server applies them to the
+              reviews on its boards. Where it sets none, nothing changes: a phone
+              approves up to 10 files and 500 lines and a tablet any change. A lower
+              limit applies to every device, and zero stops that kind of device from
+              approving. A phone limit above 10 files or 500 lines counts only on a
+              phone that passed Apple's or Google's check. The server decides when the
+              approval is made, so a limit lowered while a review is open on a phone
+              refuses it. The app is told the limits and who set each, and the audit
+              log records them with each approval made in the app and with each refused
+              one. The settings for them on the security page come next.
+            </li>
+            <li>
               <strong>An Android device can prove it runs the real Stride app.</strong>
               For version 1.1 of the apps,
               <code>POST /api/me/devices/current/attestation</code> now also takes an

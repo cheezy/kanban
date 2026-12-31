@@ -87,7 +87,7 @@ The task, agent and metric data in the designs are realistic examples, not real 
 | **Decision** | One thing waiting on the signed-in person: a review, a released task, an expired claim, a failed goal hook, or an empty Ready column. Each one is a card on Now. |
 | **Holds up** | How many unfinished tasks are waiting on a decision, through `dependencies` ([§7.4](#74-decisions-api)). Now is sorted by it. |
 | **Device** | One installation of the app, signed in as one person. A device has its own tokens and push token, and the person or an org-admin can revoke it. |
-| **Device class** | `phone` or `tablet`. The large-change guard applies to phones only. |
+| **Device class** | `phone` or `tablet`. The large-change guard applies to phones only, until an Organization sets a limit for tablets (1.1, [§7.6](#76-large-change-guard-and-highlighted-diffs)). |
 | **Large change** | A task whose changed files are more than 10 files or more than 500 changed lines, or whose diff was cut at the per-diff cap ([§7.6](#76-large-change-guard-and-highlighted-diffs)). |
 | **Verdicts** | The sections of `reviewer_result`: acceptance criteria, project checks, testing strategy, patterns, pitfalls and security considerations. The app shows a fixed four as pills and tiles: Acceptance, Testing, Patterns and Security ([§6.4](#64-review-verdicts-first)). |
 | **Flagged file** | A changed file that a reviewer issue or the security section points at. Flagged files are listed first. |
@@ -697,7 +697,7 @@ Returns:
 - their Organization and its workspaces, which the board picker groups by. There's no current workspace ([§5.1](#51-one-navigation-on-both-platforms));
 - the plan status (`app_unlocked`);
 - the minimum app versions;
-- the guard limits (`phone_max_files: 10`, `phone_max_lines: 500`);
+- the guard limits (`phone_max_files: 10`, `phone_max_lines: 500`; since 1.1 the Organization's own, with `tablet_max_files` and `tablet_max_lines`);
 - the device record.
 
 The app calls it at launch and after every sign-in.
@@ -772,7 +772,7 @@ The issue entries' file and line fields must be checked against `review_contract
   1. the person can review the task: the existing `authorize_review_write`;
   2. the review is still pending, and its `review_requested_at` matches. Otherwise it answers 409 with `already_decided` or `resubmitted`, and the current state;
   3. the plan: `app_unlocked`;
-  4. the large-change guard, for the device class ([§7.6](#76-large-change-guard-and-highlighted-diffs)). A phone above the limit gets `422 too_large_for_phone`;
+  4. the large-change guard, for the device class ([§7.6](#76-large-change-guard-and-highlighted-diffs)). A phone above the limit gets `422 too_large_for_phone`, and so does a tablet above a limit its Organization set (1.1);
   5. the signature, against the device's approval public key, with the nonce not yet used and the task's fingerprint unchanged since the challenge.
 
   Then it calls `Reviews.approve_review/3` unchanged and writes the audit event ([§9.5](#95-audit-log)).
@@ -795,9 +795,11 @@ A task is a **large change** when any of these holds:
 - A tablet or the web can.
 - Request changes is always allowed.
 
-The device class is reported by the app at sign-in and stored on the device. An iPhone can't register as a tablet without a modified app, and a modified app would also have to pass App Attest or Play Integrity to matter: those checks are planned with the per-device limits in 1.1 ([§22](#22-risks)).
+The device class is reported by the app at sign-in and stored on the device. An iPhone can't register as a tablet without a modified app. App Attest and Play Integrity came with the per-device limits in 1.1 ([§22](#22-risks)): a raised phone limit needs them, and a tablet's limit does not, so a modified app that claims to be a tablet gets the tablet's limit.
 
-The limits are constants in Phase 1, `Kanban.Reviews.MobileGuard`, and are returned in `GET /api/me`. Org-set limits per device class are 1.1.
+The limits are constants in Phase 1, `Kanban.Reviews.MobileGuard`, and are returned in `GET /api/me`.
+
+**Since 1.1 (W3451)** the Organization of the task's board can set files and lines for phones and for tablets, and the constants hold where it sets none. Zero means that kind of device can't approve. A phone limit above 10 files or 500 lines counts only on a phone that passed App Attest or Play Integrity. `Kanban.Reviews.MobileLimits` works the limits out for a board and a device, and the server does so again when the approval is made. The review answer and the refusal carry them as `device_limits`, with who set each. [Approval limits](../organization-security-policies.md#approval-limits) has the rules.
 
 #### Highlighted diffs
 
@@ -1008,12 +1010,13 @@ New `Kanban.AuditLog.event/2` actions:
 
 | Action | When | Metadata |
 |---|---|---|
-| `:review_approved` | any approval, **web or app** | `task_id`, `identifier`, `board_id`, `via` (`web`, `ios`, `android`), `device_id`, `device_class`, `app_version`, `approval_key` (boolean), `files`, `changed_lines` |
-| `:review_changes_requested` | any change request, web or app | the same, without `approval_key` |
+| `:review_approved` | any approval, **web or app** | `task_id`, `identifier`, `board_id`, `via` (`web`, `ios`, `android`), `device_id`, `device_class`, `app_version`, `approval_key` (boolean), `files`, `changed_lines`; since 1.1, for the app, also `device_checked`, `max_files`, `max_changed_lines` and who set each (`max_files_set_by`, `max_changed_lines_set_by`) |
+| `:review_changes_requested` | any change request, web or app | the same, without `approval_key` and the limits |
 | `:device_signed_in` | a device is created | `device_id`, `platform`, `device_class`, `app_version` |
 | `:device_revoked` | sign-out, revoke by the person, by an org-admin, or by reuse detection | `device_id`, `reason` |
 | `:device_refresh_reuse_detected` | an old refresh token is reused | `device_id` |
 | `:approval_signature_rejected` | an approval's signature is missing, doesn't verify, or its nonce is expired or already used ([§7.5](#75-review-api)) | `task_id`, `board_id`, `device_id`, `device_class`, `reason` (`missing`, `invalid`, `expired`, `reused`) |
+| `:approval_limit_refused` (1.1) | the large-change guard refuses an approval or its challenge ([§7.6](#76-large-change-guard-and-highlighted-diffs)) | `task_id`, `board_id`, `device_id`, `device_class`, `device_checked`, `files`, `changed_lines`, `size_unknown`, `max_files`, `max_changed_lines` and who set each |
 
 Reviews write no audit event today (§3.2), so **web reviews start writing one too.** Then "approved from a phone" can be compared with "approved on the web". These rows follow the existing Organization scoping and redaction (`lib/kanban/audit_log/organization_scope.ex:1`), and appear on `/org/audit`.
 
@@ -1235,7 +1238,7 @@ New events, named by the rule in [`docs/telemetry.md`](../telemetry.md) and decl
 | `[:kanban, :push, :held]` | `count` | `event_type`, `reason` (`quiet_hours`, `mode`, `resolved`) | how often pushes are held back |
 | `[:kanban, :review, :approved]` | `count`, `files`, `changed_lines` | `via`, `device_class`, `board_id` | phone versus web approvals ([§23](#23-how-to-judge-it)) |
 | `[:kanban, :review, :changes_requested]` | `count` | `via`, `device_class`, `board_id` | the same for change requests |
-| `[:kanban, :review, :phone_approval_refused]` | `count`, `files`, `changed_lines` | `task_id`, `board_id` | how often the guard stops a phone, and, through `task_id`, whether that review is finished elsewhere ([§23](#23-how-to-judge-it)) |
+| `[:kanban, :review, :phone_approval_refused]` | `count`, `files`, `changed_lines` | `task_id`, `board_id`, `device_class` | how often the guard stops a phone or, since 1.1, a tablet, and, through `task_id`, whether that review is finished elsewhere ([§23](#23-how-to-judge-it)) |
 | `[:kanban, :review, :approval_signature_rejected]` | `count` | `task_id`, `board_id`, `device_class`, `reason` (`missing`, `invalid`, `expired`, `reused`) | signatures the server refuses; the audit event in [§9.5](#95-audit-log) records the same |
 | `[:kanban, :decision, :acted_on]` | `count`, `wait_seconds` | `kind`, `action`, `via` (`web`, `ios`, `android`), `task_id`, `board_id` | a decision's first action only, with the time since the decision began; time to act on released tasks, expired claims, failed hooks and empty Ready ([§23](#23-how-to-judge-it)) |
 | `[:kanban, :push, :settings_changed]` | `count` | `mode` (`decisions`, `every`), `fields` (the names of the settings changed), `via` | push opt-in, and people turning push off ([§23](#23-how-to-judge-it)) |
@@ -1506,7 +1509,7 @@ What is left for 1.1 is to show these itself: the signal light and its colours, 
   - a biometric-protected approval key;
   - an audit entry naming the device;
   - the measure in §23 that compares later change requests on phone and web approvals.
-- **The guard trusts the app's device class.** A modified app could claim to be a tablet. In 1.0 the approval key still proves which device approved, and the audit log records it. 1.1 adds App Attest and Play Integrity before Organizations can set their own limits.
+- **The guard trusts the app's device class.** A modified app could claim to be a tablet. In 1.0 the approval key still proves which device approved, and the audit log records it. 1.1 adds App Attest and Play Integrity, which a phone must pass to get a limit an Organization raised. The claim itself is still trusted for everything else, so an Organization that wants a bound on every device sets a tablet limit too, which 1.1 makes possible.
 - **Too many notifications.** If every event pushes, people mute the app within a week. The mitigations:
   - "Decisions only" is the default;
   - pushes are collapsed per decision;

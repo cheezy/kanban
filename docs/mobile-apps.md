@@ -137,6 +137,13 @@ on the phone, whatever the size, and a tablet can approve any change. Stride
 decides this on the server, not in the app
 ([size and approvable_here](api/me_reviews.md#size-and-approvable_here)).
 
+These are the limits where an Organization has set none. An Organization can
+set its own for its boards, for phones and for tablets, down to not letting one
+of them approve at all. It can also let phones approve larger changes, which
+counts only on a phone whose app has proved that it is the real Stride app
+([Approval limits](organization-security-policies.md#approval-limits)). A board
+that belongs to no Organization keeps the limits above.
+
 Every approval and change request, on the web or in the app, is written to your
 Organization's audit log as **Review approved** or **Review changes
 requested**, with where it was made and the size of the change, never the notes

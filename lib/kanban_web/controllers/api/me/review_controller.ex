@@ -7,7 +7,7 @@ defmodule KanbanWeb.API.Me.ReviewController do
   `GET /api/me/reviews` (W2758, design §7.5) is the review queue: only the
   `review` items of `GET /api/me/decisions`, in the same order, from
   `Kanban.Decisions.review_queue/2`, with each item's actions for the
-  requesting device's class. It checks the person's plan only: a
+  requesting device. It checks the person's plan only: a
   board outside the plan never contributes a review item.
 
   It runs behind the `:device_api` pipeline, so `:current_scope` and
@@ -19,7 +19,8 @@ defmodule KanbanWeb.API.Me.ReviewController do
 
   A task that is not pending review, is on a board the person cannot write
   to, or an id that is not one, answers 404. `approvable_here` is computed
-  for the requesting device's class. The data comes from
+  for the requesting device, and `device_limits` are the limits it was computed
+  with (`Kanban.Reviews.MobileLimits`). The data comes from
   `Kanban.Reviews.get_reviewable_task/2` and `Kanban.Reviews.mobile_review/2`,
   and the task's files from `Kanban.Attachments.list_shown_attachments/3`
   (W3445): one more read, on this route only, never on the queue.
@@ -86,7 +87,7 @@ defmodule KanbanWeb.API.Me.ReviewController do
     %{current_scope: scope, current_device: device} = conn.assigns
 
     with :ok <- Plans.check_user(scope, :mobile_app, surface: :controller) do
-      items = Decisions.review_queue(scope, source: :api, device_class: device.device_class)
+      items = Decisions.review_queue(scope, source: :api, device: device)
       render(conn, :index, items: items)
     end
   end
@@ -97,7 +98,7 @@ defmodule KanbanWeb.API.Me.ReviewController do
     with {:ok, task} <- fetch_reviewable(scope, task_id),
          {:ok, attachments} <-
            Attachments.list_shown_attachments(scope, task, task.column.board) do
-      review = Reviews.mobile_review(task, device.device_class)
+      review = Reviews.mobile_review(task, device)
       render(conn, :show, review: review, attachments: attachments)
     end
   end
