@@ -385,7 +385,9 @@ the error message.
 
 - **Where files are.** A task's details have an **Attachments** section
   above **History** that lists the files attached to the task, and its edit
-  form has the same section. A file attached to a comment is listed under that comment.
+  form has the same section. A goal's page has it too, above **History**, for
+  the files attached to the goal itself. A file attached to a comment is listed
+  under that comment.
 - **Uploading.** Drag files onto **Drop files here or browse**, or click it to
   pick them, then click **Upload files** once they have finished. A file that
   is too large, of a type that is not allowed, or whose contents do not match

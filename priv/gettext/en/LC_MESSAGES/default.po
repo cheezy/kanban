@@ -13532,7 +13532,7 @@ msgstr ""
 
 #: lib/kanban_web/live/task_live/attachments_component.ex
 #, elixir-autogen, elixir-format
-msgid "Only board members can see this task's files."
+msgid "Only board members can see these files."
 msgstr ""
 
 #: lib/kanban_web/live/task_live/attachment_uploads.ex

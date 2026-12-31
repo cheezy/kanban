@@ -655,7 +655,7 @@ defmodule KanbanWeb.TaskLive.AttachmentsComponentTest do
       view = open_task_view(conn, board, task)
       html = view |> element(section(task)) |> render()
 
-      assert html =~ "Only board members can see this task&#39;s files."
+      assert html =~ "Only board members can see these files."
       refute html =~ "No attachments yet"
       refute html =~ "secret-plan.txt"
       refute has_element?(view, section(task) <> " [data-section-head] .ident")

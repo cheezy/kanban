@@ -336,7 +336,7 @@ defmodule KanbanWeb.TaskLive.AttachmentsComponent do
         id={"#{@id}-members-only"}
         style="margin: 0; font-size: 12px; color: var(--ink-3); font-style: italic;"
       >
-        {gettext("Only board members can see this task's files.")}
+        {gettext("Only board members can see these files.")}
       </p>
 
       <div :if={!@locked? and !@members_only?}>

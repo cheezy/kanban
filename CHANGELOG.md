@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A goal's page shows the goal's files.** Files attached to a goal showed only in its edit form, so a member with read-only access never saw them. The goal's page now has the same **Attachments** section as a task's details, above **History**: everyone on the board can see and download the goal's files, owners and members with modify access can upload more, and a file can be deleted by the same people as on a task. The section follows changes made elsewhere without a reload.
 - **A step that runs a second time shows as running.** When an agent started its review, its exploration or its plan again after the first one had ended, the Agents page (`/agents`) and the Stride apps went on showing the task without a step, or as implementing. They now show that step again, with the time since it started again, until the agent reports a later step.
 - **Up next follows a review that sends a task back.** When a review sent back a task that no agent had claimed, an open Agents page went on listing the tasks that share its files as ready. It now shows that they have to wait.
 - **A goal in Doing no longer holds up its own tasks.** Moving a goal to Doing or Review made its key files count as being worked on. A task that listed one of the same files was then never handed out, and Up next said that it shared files with the goal. Only tasks and defects hold files now.

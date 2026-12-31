@@ -14,7 +14,8 @@ defmodule KanbanWeb.GoalLive.Show do
 
   Once connected, the page follows its board's PubSub topics through
   `KanbanWeb.GoalLive.LiveUpdates` and reloads when the goal or one of its
-  children changes (D457).
+  children changes (D457). The goal's own files show in the same Attachments
+  section a task's details have, above the activity log (W3444).
   """
   use KanbanWeb, :live_view
 
@@ -27,6 +28,7 @@ defmodule KanbanWeb.GoalLive.Show do
   alias KanbanWeb.GoalProgressHeader
   alias KanbanWeb.GoalSidebar
   alias KanbanWeb.TaskActivityLog
+  alias KanbanWeb.TaskLive.AttachmentsComponent
 
   # Section render order — mirrors the column flow on the board. Children
   # are bucketed by `bucket_for/1`, which reads the preloaded
@@ -62,6 +64,10 @@ defmodule KanbanWeb.GoalLive.Show do
   @impl true
   def handle_info(:refresh_goal, socket),
     do: {:noreply, socket |> LiveUpdates.refreshed() |> reload_goal_view()}
+
+  # The Attachments section is a live component, which cannot keep its own flash.
+  def handle_info({AttachmentsComponent, {:flash, kind, message}}, socket),
+    do: {:noreply, put_flash(socket, kind, message)}
 
   def handle_info(message, socket), do: {:noreply, LiveUpdates.handle(message, socket)}
 
@@ -238,6 +244,19 @@ defmodule KanbanWeb.GoalLive.Show do
           </section>
 
           <GoalSidebar.goal_sidebar metrics={@metrics} />
+        </div>
+
+        <div
+          data-goal-attachments
+          style="padding: 0 24px 18px; border-top: 1px solid var(--line); background: var(--surface);"
+        >
+          <.live_component
+            module={AttachmentsComponent}
+            id={AttachmentsComponent.dom_id(:view, @goal.id)}
+            task_id={@goal.id}
+            board_id={@board.id}
+            current_scope={@current_scope}
+          />
         </div>
 
         <section

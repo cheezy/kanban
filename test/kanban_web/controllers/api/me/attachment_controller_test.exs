@@ -204,6 +204,24 @@ defmodule KanbanWeb.API.Me.AttachmentControllerTest do
       assert ctx |> open_task() |> has_element?(row, "from-the-app.jpg")
     end
 
+    test "a photo on a goal shows on the goal's page, to a read-only member too", ctx do
+      goal =
+        ctx.task.column_id
+        |> Kanban.Columns.get_column!()
+        |> task_fixture(%{type: :goal, title: "Goal"})
+
+      {viewer, _token} = member(ctx.board, ctx.owner, :read_only)
+
+      {:ok, page, _html} =
+        build_conn() |> log_in_user(viewer) |> live(~p"/boards/#{ctx.board}/goals/#{goal.id}")
+
+      ctx.token |> upload(goal.id, "whiteboard.jpg") |> json_response(201)
+
+      assert [%{id: id}] = files()
+      render(page)
+      assert has_element?(page, "#attachments-view-#{goal.id}-attachment-#{id}", "whiteboard.jpg")
+    end
+
     # The owner's board with the task's panel open.
     defp open_task(ctx) do
       {:ok, page, _html} =

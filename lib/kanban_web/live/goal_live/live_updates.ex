@@ -15,9 +15,15 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
   and so does a bulk archive on the board, which may take any of the children.
   A membership change re-reads the viewer's access straight away; a viewer it
   removed is unsubscribed and sent back to `/boards`. The goal being deleted
-  sends the viewer to the board with a flash. Every other message on the
-  topic (labels, comments, attachments, field visibility, changes to tasks
-  outside the goal) is ignored.
+  sends the viewer to the board with a flash.
+
+  A file added to or removed from the goal refreshes its Attachments section
+  and reloads nothing else. A change to the goal's comments does too, since a
+  comment's files count toward the same limit, and so does a membership change
+  that leaves the viewer on the board: it can change their rights or the
+  board's plan, and the page's own reload does not re-read the section. The
+  files and comments of other tasks, and every other message on the topic, are
+  ignored.
 
   A bulk action names only its last task on that topic, so the page also
   follows `"agents:<id>"`, for the `{:tasks_changed, tasks}` that names them all.
@@ -30,6 +36,7 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
   import Phoenix.LiveView, only: [connected?: 1, push_navigate: 2, put_flash: 3]
 
   alias Kanban.Boards
+  alias KanbanWeb.TaskLive.AttachmentsComponent
 
   @refresh_delay_ms 100
 
@@ -86,6 +93,10 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
 
   def handle({Kanban.Boards, :members_changed, _board_id}, socket),
     do: recheck_access(socket)
+
+  def handle({source, _event, %{task_id: id}}, %{assigns: %{goal: %{id: id}}} = socket)
+      when source in [Kanban.Attachments, Kanban.Tasks.Comments],
+      do: refresh_attachments(socket)
 
   def handle(_message, socket), do: socket
 
@@ -145,9 +156,14 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
     %{board: board, current_scope: %{user: user}} = socket.assigns
 
     case Boards.get_board(board.id, user) do
-      {:ok, _board} -> schedule_refresh(socket)
+      {:ok, _board} -> socket |> refresh_attachments() |> schedule_refresh()
       {:error, _reason} -> access_lost(socket)
     end
+  end
+
+  defp refresh_attachments(socket) do
+    AttachmentsComponent.refresh(socket.assigns.goal.id)
+    socket
   end
 
   defp leave(socket) do

@@ -171,7 +171,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.TaskDetails do
           %{
             title: "Where Attachments Are",
             content:
-              "**Attachments** is a section of a task's details, just above **History**, and the task's edit form has one too. It lists the files attached to the task itself; a file attached to a comment shows under that comment instead. When there are none, it says **No attachments yet**.\n\nEach file shows its name, its size, who uploaded it and when. Click **Download** to save a copy. The list updates for everyone who has the task open.",
+              "**Attachments** is a section of a task's details, just above **History**, and the task's edit form has one too. A goal's page has one for the goal's own files. It lists the files attached to the task itself; a file attached to a comment shows under that comment instead. When there are none, it says **No attachments yet**.\n\nEach file shows its name, its size, who uploaded it and when. Click **Download** to save a copy. The list updates for everyone who has the task open.",
             image: nil
           },
           %{

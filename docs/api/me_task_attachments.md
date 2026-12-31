@@ -3,8 +3,7 @@
 Attaches one photo to a task from the Stride app: a screenshot of a bug, or a
 photo of a whiteboard, on a task the person just captured. The photo is stored
 as an upload on the web is, and shows on the task's web page at once. A goal
-takes a photo too; on the web its files are in the goal's edit form, not on the
-goal's page.
+takes a photo too, and it shows on the goal's page.
 
 This is not an agent endpoint. Agents download a task's files with
 [GET /api/tasks/:id/attachments/:attachment_id](get_tasks_id_attachments_attachment_id.md),

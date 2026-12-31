@@ -13621,8 +13621,8 @@ msgstr "%{number} MB"
 
 #: lib/kanban_web/live/task_live/attachments_component.ex
 #, elixir-autogen, elixir-format
-msgid "Only board members can see this task's files."
-msgstr "Nur Board-Mitglieder können die Dateien dieser Aufgabe sehen."
+msgid "Only board members can see these files."
+msgstr "Nur Board-Mitglieder können diese Dateien sehen."
 
 #: lib/kanban_web/live/task_live/attachment_uploads.ex
 #, elixir-autogen, elixir-format
