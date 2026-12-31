@@ -23663,3 +23663,8 @@ msgstr "エージェントが各エピックの未着手の課題を Stride の�
 #, elixir-autogen, elixir-format
 msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
 msgstr "Jira で未着手の作業は、Stride インポートプラグインを使ったチーム自身のエージェントによる書き直しでのみ取り込まれます。対応エージェント: %{agents}。"
+
+#: lib/kanban_web/controllers/api/me/attachment_refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Send one file at a time."
+msgstr "ファイルは 1 つずつ送信してください。"

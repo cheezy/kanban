@@ -353,4 +353,53 @@ defmodule KanbanWeb.API.Me.IdempotentTest do
       assert Idempotent.capture(other, replay, &never/1) == {:error, :idempotency_key_reused}
     end
   end
+
+  describe "a photo attached to a task (W3444)" do
+    @describetag :tmp_dir
+
+    setup ctx do
+      path = Path.join(ctx.tmp_dir, "photo")
+      File.write!(path, "photo bytes")
+      %{device: ctx.user |> Scope.for_user() |> device_fixture(), path: path}
+    end
+
+    test "sent_key/1 is the header, nil without one, and refuses a bad or repeated one" do
+      assert Idempotent.sent_key(build_conn()) == {:ok, nil}
+
+      sent = put_req_header(build_conn(), "idempotency-key", @key)
+      assert Idempotent.sent_key(sent) == {:ok, @key}
+
+      repeated = %{sent | req_headers: [{"idempotency-key", "other"} | sent.req_headers]}
+      empty = put_req_header(build_conn(), "idempotency-key", "")
+      refused = {:error, {:bad_request, Idempotent.bad_key_message()}}
+      assert Idempotent.sent_key(repeated) == refused
+      assert Idempotent.sent_key(empty) == refused
+    end
+
+    test "attachment_key/4 is nil without a key, and never opens the file", ctx do
+      assert Idempotent.attachment_key(nil, ctx.device, 42, "/no/such/file") == {:ok, nil}
+    end
+
+    test "attachment_key/4 binds the task and the file's contents, not its place", ctx do
+      {:ok, key} = Idempotent.attachment_key(@key, ctx.device, 42, ctx.path)
+      copy = Path.join(ctx.tmp_dir, "copy")
+      File.cp!(ctx.path, copy)
+      {:ok, same} = Idempotent.attachment_key(@key, ctx.device, 42, copy)
+      assert same.request_hash == key.request_hash
+
+      {:ok, other_task} = Idempotent.attachment_key(@key, ctx.device, 43, ctx.path)
+      File.write!(copy, "other bytes")
+      {:ok, other_file} = Idempotent.attachment_key(@key, ctx.device, 42, copy)
+
+      for other <- [other_task, other_file] do
+        assert other.key_hash == key.key_hash
+        refute other.request_hash == key.request_hash
+      end
+    end
+
+    test "attachment_key/4 is unreadable for a file that is gone", ctx do
+      gone = Path.join(ctx.tmp_dir, "gone")
+      assert Idempotent.attachment_key(@key, ctx.device, 42, gone) == {:error, :unreadable}
+    end
+  end
 end

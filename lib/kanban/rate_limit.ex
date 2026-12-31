@@ -41,6 +41,7 @@ defmodule Kanban.RateLimit do
     * `:oauth_revoke` — 1 min / — / 30      (IP-only, per request)
     * `:oauth_device` — 1 min / 10 / —      (identity-only, per request)
     * `:review_approval` — 1 min / 20 / —   (identity-only, per request)
+    * `:attachment_upload` — 1 min / 20 / — (identity-only, per request)
     * `:release_signup` — 1 h / — / 10      (IP-only, per signup)
     * `:agent_activity` — 1 min / 120 / —   (identity-only, per report)
     * `:agent_session` — 1 min / 60 / —     (identity-only, per signal)
@@ -163,6 +164,12 @@ defmodule Kanban.RateLimit do
   an audit row, so a signed-in device cannot write either without bound. An
   approval takes two requests, so the limit allows ten a minute.
 
+  `:attachment_upload` counts the app's photo uploads,
+  `POST /api/me/tasks/:id/attachments`, refused ones and replays included,
+  per device (`identity: "device:<id>"`, no IP), with `check/2` before any
+  lookup and before the body is read. A task holds at most 20 files, so the
+  limit lets a person fill one in a minute.
+
   `:release_signup` counts signups to the release announcement list
   (`POST /releases/subscribe`, `Kanban.Subscribers.subscribe/2`) per IP, with
   `check/2` before the address is validated or looked up, so the form cannot
@@ -191,8 +198,8 @@ defmodule Kanban.RateLimit do
       (`:reset`, `:resend`, `:issue`, `:two_factor`, `:org_audit_export`,
       `:audit_stream_test`, `:invite`, `:account_delete`, `:api_denied_audit`, `:sso`,
       `:attachment_download`, `:import_rewrite`, `:oauth_token`, `:oauth_revoke`,
-      `:oauth_device`, `:review_approval`, `:release_signup`, `:agent_activity`,
-      `:agent_session`).
+      `:oauth_device`, `:review_approval`, `:attachment_upload`,
+      `:release_signup`, `:agent_activity`, `:agent_session`).
     * `peek/2`   — evaluate WITHOUT incrementing; use to block before doing work
       (`:login`, `:api_token`, `:two_factor_challenge`, `:two_factor_daily`,
       `:scim`)
@@ -229,6 +236,7 @@ defmodule Kanban.RateLimit do
     oauth_revoke: %{scale_ms: 60_000, ip_limit: 30},
     oauth_device: %{scale_ms: 60_000, id_limit: 10},
     review_approval: %{scale_ms: 60_000, id_limit: 20},
+    attachment_upload: %{scale_ms: 60_000, id_limit: 20},
     release_signup: %{scale_ms: 3_600_000, ip_limit: 10},
     agent_activity: %{scale_ms: 60_000, id_limit: 120},
     agent_session: %{scale_ms: 60_000, id_limit: 60}
@@ -256,6 +264,7 @@ defmodule Kanban.RateLimit do
           | :oauth_revoke
           | :oauth_device
           | :review_approval
+          | :attachment_upload
           | :release_signup
           | :agent_activity
           | :agent_session

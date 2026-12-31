@@ -86,6 +86,7 @@ defmodule Kanban.Attachments.ContentType do
     "application/json"
   ]
 
+  @image_types ["image/png", "image/jpeg", "image/gif", "image/webp"]
   @text_types ["text/plain", "text/markdown", "text/csv", "application/json"]
 
   # Other names browsers and operating systems report for an allowed type.
@@ -194,6 +195,14 @@ defmodule Kanban.Attachments.ContentType do
 
   def matches?("application/pdf", head) when is_binary(head), do: pdf?(head)
   def matches?(_type, head) when is_binary(head), do: false
+
+  @doc """
+  The image type the file's first bytes, `head`, show, or `nil` when they are
+  no image an attachment may be. It reads the contents alone, so it answers
+  for a file whose name and declared type are not to be trusted.
+  """
+  @spec image_type(binary()) :: String.t() | nil
+  def image_type(head) when is_binary(head), do: Enum.find(@image_types, &matches?(&1, head))
 
   @doc """
   Whether `type` is a text type: `text/plain`, `text/markdown`, `text/csv` or

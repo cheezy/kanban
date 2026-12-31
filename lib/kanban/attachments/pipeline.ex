@@ -25,7 +25,8 @@ defmodule Kanban.Attachments.Pipeline do
   #      private snapshot capped one byte past the limit. byte_size is the
   #      snapshot's size, and every later step reads the snapshot, which is
   #      removed when the call ends.
-  #   3. Hash the snapshot for its sha256.
+  #   3. Hash the snapshot for its sha256. For an :images_only upload, read
+  #      the image type from the snapshot too, in place of the client's.
   #   4. Build the changeset, which sniffs the contents against the type, and
   #      pre-check the quota, all before anything is stored. Bytes the caller's
   #      :frees says the insert will release from the scope do not count.
@@ -54,6 +55,7 @@ defmodule Kanban.Attachments.Pipeline do
   # who did not act here.
 
   alias Ecto.Changeset
+  alias Kanban.Attachments.FileChecks
   alias Kanban.Attachments.Limits
   alias Kanban.Attachments.PendingBlob
   alias Kanban.Attachments.Pipeline.Destination
@@ -61,7 +63,6 @@ defmodule Kanban.Attachments.Pipeline do
   alias Kanban.Attachments.Usage
   alias Kanban.Repo
 
-  @chunk_bytes 65_536
   @not_allowed "is not an allowed type"
   @fk_fields [:task_id, :comment_id, :rewrite_id, :uploaded_by_id]
 
@@ -96,14 +97,18 @@ defmodule Kanban.Attachments.Pipeline do
   # the file was refused or failed, after the insert transaction if it got that
   # far. It returns `:ok` to let that stand, or `{:error, reason}` to return
   # instead when another job stored this very file meanwhile. Return a reason
-  # that is no refusal, and no event is emitted.
+  # that is no refusal, and no event is emitted; and `:images_only`, `true` for
+  # an upload that may only be a PNG, JPEG, GIF or WebP. Its type is then read
+  # from the contents and the caller's `content_type` is ignored, and any other
+  # contents are refused with `:type_not_allowed`.
   @spec create(row, integer(), term(), [
           {:source, source()}
           | {:before_lock, (-> :ok | {:error, atom()})}
-          | {:after_insert, (row -> :ok | {:error, atom()})}
+          | {:after_insert, (row -> :ok | {:error, term()})}
           | {:frees, (Usage.quota_scope() -> non_neg_integer())}
           | {:if_not_stored, (-> :ok | {:error, atom()})}
-        ]) :: {:ok, row} | {:error, atom() | Changeset.t()}
+          | {:images_only, boolean()}
+        ]) :: {:ok, row} | {:error, term()}
         when row: Destination.t()
   def create(base, board_id, upload, opts) when is_integer(board_id) do
     source = Keyword.fetch!(opts, :source)
@@ -120,7 +125,8 @@ defmodule Kanban.Attachments.Pipeline do
       before_lock: Keyword.get(opts, :before_lock, fn -> :ok end),
       after_insert: Keyword.get(opts, :after_insert, fn _row -> :ok end),
       frees: Keyword.get(opts, :frees, fn _scope -> 0 end),
-      if_not_stored: Keyword.get(opts, :if_not_stored, fn -> :ok end)
+      if_not_stored: Keyword.get(opts, :if_not_stored, fn -> :ok end),
+      images_only: Keyword.get(opts, :images_only, false)
     }
   end
 
@@ -144,9 +150,20 @@ defmodule Kanban.Attachments.Pipeline do
   end
 
   defp prepare_and_store(base, board_id, attrs, file, hooks) do
-    with {:ok, changeset, key} <- prepare(base, board_id, attrs, file, hooks) do
+    with {:ok, attrs} <- put_image_type(attrs, file, hooks.images_only),
+         {:ok, changeset, key} <- prepare(base, board_id, attrs, file, hooks) do
       store(changeset, key, file, board_id, hooks)
     end
+  end
+
+  # An upload that may only be an image gets its type from the snapshot, so
+  # the client's own type is never looked at. The changeset still holds the
+  # name's extension to it.
+  defp put_image_type(attrs, _file, false), do: {:ok, attrs}
+
+  defp put_image_type(attrs, file, true) do
+    with {:ok, type} <- FileChecks.image_type(file.path),
+         do: {:ok, %{attrs | content_type: type}}
   end
 
   # The caller's file is read exactly once, into a private snapshot capped one
@@ -162,7 +179,7 @@ defmodule Kanban.Attachments.Pipeline do
   end
 
   defp hash_snapshot(snapshot, size) do
-    case sha256(snapshot) do
+    case FileChecks.sha256(snapshot) do
       {:ok, sha256} -> {:ok, %{path: snapshot, size: size, sha256: sha256}}
       {:error, reason} -> discard_snapshot(snapshot, reason)
     end
@@ -265,18 +282,6 @@ defmodule Kanban.Attachments.Pipeline do
 
   defp check_size(size) do
     if size > Limits.max_file_bytes(), do: {:error, :too_large}, else: {:ok, size}
-  end
-
-  defp sha256(path) do
-    digest =
-      path
-      |> File.stream!(@chunk_bytes)
-      |> Enum.reduce(:crypto.hash_init(:sha256), &:crypto.hash_update(&2, &1))
-      |> :crypto.hash_final()
-
-    {:ok, Base.encode16(digest, case: :lower)}
-  rescue
-    File.Error -> {:error, :unreadable}
   end
 
   @doc """

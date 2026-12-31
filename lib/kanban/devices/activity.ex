@@ -33,6 +33,27 @@ defmodule Kanban.Devices.Activity do
   end
 
   @doc """
+  Inside a transaction: `:ok` while `device` may still use the person API, as
+  `signed_in?/1` says, else `{:error, :revoked}`. The row is locked
+  `FOR SHARE`, so a revoke waits for the transaction to end and one made
+  before it is seen. A write takes this lock after any lock on the user's row,
+  the order in which an account is disabled.
+  """
+  @spec lock_signed_in(Device.t()) :: :ok | {:error, :revoked}
+  def lock_signed_in(%Device{id: id}) do
+    query =
+      from(d in Device,
+        join: u in User,
+        on: u.id == d.user_id,
+        where: d.id == ^id and is_nil(d.revoked_at) and is_nil(u.disabled_at),
+        lock: fragment("FOR SHARE OF ?", d),
+        select: d.id
+      )
+
+    if Repo.one(query), do: :ok, else: {:error, :revoked}
+  end
+
+  @doc """
   Sets the device's `last_seen_at` to `now`, truncated to the second, unless
   it is already at or after it. Returns the device with that value.
   """

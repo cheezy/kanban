@@ -66,9 +66,13 @@ defmodule KanbanWeb.API.Me.FallbackController do
     * `:idempotency_key_reused`, a task captured with an `Idempotency-Key`
       already used for another one (W3443), is `409 {"error":
       "idempotency_key_reused", "message"}` (`Error`), and never says which.
-    * `{:rate_limited, retry_after_ms}`, the app approval's per-device limit,
-      is `429 {"error": "rate_limited", "message": message}` (`Error`) with a
-      `retry-after` header in seconds.
+    * `{:attachment, reason}`, a photo the app could not attach to a task
+      (W3444), is the status and body
+      `KanbanWeb.API.Me.AttachmentRefusal.answer/1` gives it
+      (`MeAttachmentRefusal`), in the device's language.
+    * `{:rate_limited, retry_after_ms}`, the per-device limit of the app's
+      approvals and photo uploads, is `429 {"error": "rate_limited",
+      "message": message}` (`Error`) with a `retry-after` header in seconds.
 
   The agent API's `KanbanWeb.API.FallbackController` attaches task
   documentation links and a different 404 body, which is why the person API
@@ -81,6 +85,7 @@ defmodule KanbanWeb.API.Me.FallbackController do
   alias Kanban.Reviews.MobileGuard
   alias Kanban.Tasks.Promote
   alias Kanban.Tasks.Task
+  alias KanbanWeb.API.Me.AttachmentRefusal
   alias KanbanWeb.API.Me.ReviewJSON
   alias KanbanWeb.CoreComponents
   alias KanbanWeb.Plugs.BearerChallenge
@@ -108,16 +113,22 @@ defmodule KanbanWeb.API.Me.FallbackController do
   end
 
   def call(conn, {:error, {:in_device_locale, %Ecto.Changeset{} = changeset}}) do
-    locale = conn.assigns |> Map.get(:current_device) |> device_locale() |> Locales.resolve()
-
     errors =
-      Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+      in_device_locale(conn, fn ->
         Ecto.Changeset.traverse_errors(changeset, &CoreComponents.translate_error/1)
       end)
 
     conn
     |> put_status(:unprocessable_entity)
     |> json(%{errors: errors})
+  end
+
+  def call(conn, {:error, {:attachment, reason}}) do
+    {status, body} = in_device_locale(conn, fn -> AttachmentRefusal.answer(reason) end)
+
+    conn
+    |> put_status(status)
+    |> json(body)
   end
 
   def call(conn, {:error, :not_found}) do
@@ -339,6 +350,12 @@ defmodule KanbanWeb.API.Me.FallbackController do
 
   defp task_message(:no_backlog_column), do: "This board has no Backlog column."
   defp task_message(:move_failed), do: "The task could not be moved. Try again."
+
+  # Runs `fun` in the device's language, or in English without a device.
+  defp in_device_locale(conn, fun) do
+    locale = conn.assigns |> Map.get(:current_device) |> device_locale() |> Locales.resolve()
+    Gettext.with_locale(KanbanWeb.Gettext, locale, fun)
+  end
 
   defp device_locale(%{locale: locale}), do: locale
   defp device_locale(_device), do: nil

@@ -49,6 +49,18 @@ defmodule Kanban.AttachmentHookStorage do
   @impl true
   def exists(key), do: Local.exists(key)
 
+  @doc """
+  The keys put so far whose bytes are still stored. It takes the
+  `{:storage_put, key}` messages out of the caller's mailbox.
+  """
+  def stored_blobs(keys \\ []) do
+    receive do
+      {:storage_put, key} -> stored_blobs([key | keys])
+    after
+      0 -> Enum.filter(keys, &(Storage.exists(&1) == {:ok, true}))
+    end
+  end
+
   @doc "Makes this the storage adapter until the calling test exits."
   def use_hook_storage do
     previous = Application.get_env(:kanban, Storage)

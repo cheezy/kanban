@@ -23841,3 +23841,8 @@ msgstr "Ein Agent schreibt die nicht begonnenen Vorgänge jedes Epics in Stride-
 #, elixir-autogen, elixir-format
 msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
 msgstr "Arbeit, die in Jira noch nicht begonnen wurde, wird nur durch eine Neufassung im eigenen Agenten Ihres Teams mit dem Stride-Import-Plugin übernommen. Unterstützte Agenten: %{agents}."
+
+#: lib/kanban_web/controllers/api/me/attachment_refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Send one file at a time."
+msgstr "Senden Sie jeweils nur eine Datei."

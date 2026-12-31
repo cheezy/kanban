@@ -412,6 +412,11 @@ the error message.
   deletes happen at once.
 - **Deleting.** **Delete** asks you to confirm, and a deleted file cannot be
   brought back. Deleting a task deletes its files.
+- **From the Stride app.** The app can attach a photo to a task: a PNG, JPEG,
+  GIF or WebP, with the same rights, limits and storage as an upload here, and
+  the photo shows on the task at once. The API is
+  [POST /api/me/tasks/:id/attachments](api/me_task_attachments.md). A phone can
+  send 20 photos a minute.
 - **Archived tasks.** The board's **Archive** page shows how many files an
   archived task has under its row, comment files included; open it to
   download them. No file can be uploaded or deleted there. A task's files

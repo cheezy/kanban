@@ -8,6 +8,7 @@ defmodule Kanban.AttachmentsTest do
   import Kanban.BoardsFixtures
   import Kanban.LegalHoldsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
@@ -24,6 +25,7 @@ defmodule Kanban.AttachmentsTest do
   alias Kanban.AuditLog
   alias Kanban.Boards
   alias Kanban.Boards.Board
+  alias Kanban.Devices
   alias Kanban.Tasks.Comments
   alias Kanban.Tasks.Task
 
@@ -597,6 +599,131 @@ defmodule Kanban.AttachmentsTest do
       check.() -> true
       attempts == 0 -> false
       true -> Process.sleep(20) && eventually(check, attempts - 1)
+    end
+  end
+
+  describe "create_attachment/4 with images_only: true (W3444)" do
+    test "takes the type from the contents, whatever the caller says", ctx do
+      for declared <- ["text/plain", "image/jpeg", "text/html", nil] do
+        file = upload(ctx.tmp_dir, "shot.png", tiny_png(), declared)
+
+        assert {:ok, %{content_type: "image/png"}} =
+                 ctx.modifier
+                 |> scope()
+                 |> Attachments.create_attachment(ctx.task, file, images_only: true)
+      end
+    end
+
+    test "refuses every other type the web accepts, and stores nothing", ctx do
+      for {name, bytes} <- [{"a.txt", "text"}, {"a.pdf", "%PDF-1.7"}, {"a.png", "text"}] do
+        file = upload(ctx.tmp_dir, name, bytes)
+
+        assert ctx.modifier
+               |> scope()
+               |> Attachments.create_attachment(ctx.task, file, images_only: true) ==
+                 {:error, :type_not_allowed}
+      end
+
+      refute_received {:storage_put, _key}
+      assert row_count(ctx.task) == 0
+    end
+
+    test "an empty file is empty before it is no image", ctx do
+      file = upload(ctx.tmp_dir, "a.png", "")
+
+      assert ctx.modifier
+             |> scope()
+             |> Attachments.create_attachment(ctx.task, file, images_only: true) ==
+               {:error, :empty}
+    end
+  end
+
+  describe "create_attachment/4 with a device (W3444)" do
+    setup ctx do
+      scope = scope(ctx.modifier)
+      photo = upload(ctx.tmp_dir, "shot.png", tiny_png(), "image/png")
+      %{scope: scope, photo: photo, device: device_fixture(scope)}
+    end
+
+    test "stores the file of a signed-in device", ctx do
+      assert {:ok, %TaskAttachment{}} =
+               Attachments.create_attachment(ctx.scope, ctx.task, ctx.photo, device: ctx.device)
+    end
+
+    test "refuses a revoked device, and leaves no row and no blob", ctx do
+      {:ok, _revoked} = Devices.revoke_device(ctx.scope, ctx.device)
+
+      assert Attachments.create_attachment(ctx.scope, ctx.task, ctx.photo, device: ctx.device) ==
+               {:error, :revoked}
+
+      assert_received {:storage_put, key}
+      assert Storage.exists(key) == {:ok, false}
+      assert row_count(ctx.task) == 0
+    end
+
+    test "a revoked device stops no upload made without it, such as the web's", ctx do
+      {:ok, _revoked} = Devices.revoke_device(ctx.scope, ctx.device)
+
+      assert {:ok, %TaskAttachment{}} =
+               Attachments.create_attachment(ctx.scope, ctx.task, ctx.photo)
+    end
+  end
+
+  describe "check_upload/2 (W3444)" do
+    test "is what create_attachment/4 would refuse before it looks at the file", ctx do
+      assert ctx.modifier |> scope() |> Attachments.check_upload(ctx.task) == :ok
+      assert ctx.owner |> scope() |> Attachments.check_upload(ctx.task) == :ok
+      unread = %{path: Path.join(ctx.tmp_dir, "absent"), filename: "a.txt", content_type: nil}
+
+      for {user, reason} <- [{ctx.reader, :unauthorized}, {ctx.stranger, :not_found}] do
+        assert user |> scope() |> Attachments.check_upload(ctx.task) == {:error, reason}
+
+        assert user |> scope() |> Attachments.create_attachment(ctx.task, unread) ==
+                 {:error, reason}
+      end
+    end
+
+    test "a task that is gone is not_found", ctx do
+      gone = %{ctx.task | id: ctx.task.id + 1_000_000}
+      assert ctx.owner |> scope() |> Attachments.check_upload(gone) == {:error, :not_found}
+    end
+
+    test "a free board under enforcement is plan_required", ctx do
+      task = ctx.personal_board |> column_fixture() |> task_fixture()
+      enforce_plans()
+
+      assert ctx.owner |> scope() |> Attachments.check_upload(task) ==
+               {:error, {:plan_required, :attachments}}
+
+      assert ctx.owner |> scope() |> Attachments.check_upload(ctx.task) == :ok
+    end
+  end
+
+  describe "get_task_attachment/3 (W3444)" do
+    test "returns the task's attachment to any member, and counts no download", ctx do
+      attach_telemetry([:kanban, :attachment, :downloaded])
+      %{id: id} = attachment_fixture(ctx.task)
+
+      for user <- [ctx.owner, ctx.modifier, ctx.reader] do
+        assert {:ok, %{id: ^id}} =
+                 user |> scope() |> Attachments.get_task_attachment(ctx.task, id)
+      end
+
+      refute_received {:telemetry_event, _event, _measurements, _metadata}
+    end
+
+    test "is not_found for a stranger, a missing id and another task's file", ctx do
+      attachment = attachment_fixture(ctx.task)
+      other = ctx.board |> column_fixture() |> task_fixture()
+
+      for {user, task, id} <- [
+            {ctx.stranger, ctx.task, attachment.id},
+            {ctx.owner, ctx.task, attachment.id + 1_000_000},
+            {ctx.owner, other, attachment.id}
+          ] do
+        assert user |> scope() |> Attachments.get_task_attachment(task, id) ==
+                 {:error, :not_found}
+      end
     end
   end
 

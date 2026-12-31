@@ -267,7 +267,7 @@ defmodule Kanban.Tasks.AppTasksTest do
 
       assert {:ok, task} = Tasks.capture_task(ctx.scope, ctx.board, attrs, opts)
       assert {:ok, stored} = Nonces.find_replay(ctx.key)
-      assert Nonces.captured_task_id(ctx.key, stored) == {:ok, task.id}
+      assert Nonces.captured_id(ctx.key, stored) == {:ok, task.id}
 
       assert {:error, {:replay, %Nonce{} = nonce}} =
                Tasks.capture_task(ctx.scope, ctx.board, attrs, opts)

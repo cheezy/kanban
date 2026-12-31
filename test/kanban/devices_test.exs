@@ -166,6 +166,42 @@ defmodule Kanban.DevicesTest do
     end
   end
 
+  describe "Activity.lock_signed_in/1" do
+    setup %{scope: scope} do
+      %{device: device_fixture(scope, %{}, @t0)}
+    end
+
+    test "is :ok for a live device of an active user, and locks its row", %{device: device} do
+      attach_telemetry([[:kanban, :repo, :query]])
+
+      assert Repo.transact(fn -> {:ok, Devices.Activity.lock_signed_in(device)} end) ==
+               {:ok, :ok}
+
+      assert_received {:telemetry_event, _event, _measurements,
+                       %{source: "user_devices", query: query}}
+
+      assert query =~ "FOR SHARE OF"
+    end
+
+    test "refuses a revoked device", %{scope: scope, device: device} do
+      {:ok, _revoked} = Devices.revoke_device(scope, device, at(5))
+
+      assert Devices.Activity.lock_signed_in(device) == {:error, :revoked}
+    end
+
+    test "refuses a device whose user is disabled", %{scope: scope, device: device} do
+      scope.user |> User.disabled_changeset(at(5)) |> Repo.update!()
+
+      assert Devices.Activity.lock_signed_in(device) == {:error, :revoked}
+    end
+
+    test "refuses a device that no longer exists", %{device: device} do
+      Repo.delete!(device)
+
+      assert Devices.Activity.lock_signed_in(device) == {:error, :revoked}
+    end
+  end
+
   describe "fetch_signed_in_device/1 and device_topic/1" do
     test "returns a live device of an active user, with its user", %{scope: scope} do
       device = device_fixture(scope, %{}, @t0)

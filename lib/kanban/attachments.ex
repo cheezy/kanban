@@ -61,6 +61,10 @@ defmodule Kanban.Attachments do
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Attachments.Usage
   alias Kanban.AuditLog
+  alias Kanban.Devices.Activity
+  alias Kanban.Devices.Device
+  alias Kanban.Devices.Nonce
+  alias Kanban.Devices.Nonces
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.RewriteFile
   alias Kanban.Imports.TaskLink
@@ -86,6 +90,7 @@ defmodule Kanban.Attachments do
 
   @type error ::
           :not_found
+          | :revoked
           | :unauthorized
           | :unreadable
           | {:plan_required, :attachments}
@@ -105,28 +110,84 @@ defmodule Kanban.Attachments do
     * `:comment` — a `Kanban.Tasks.TaskComment` on the same task, written by
       the caller, to attach the file to. A comment that is gone or on another
       task is `:not_found`; someone else's comment is `:unauthorized`.
+    * `:images_only` — `true` for the app's photo upload (W3444). The type is
+      then read from the file's contents, never from `content_type`, and
+      contents that are not a PNG, JPEG, GIF or WebP are `:type_not_allowed`.
+    * `:idempotency` — a `Kanban.Devices.Nonces.attachment_key/4`, claimed
+      and recorded in the transaction that inserts the row. When an upload
+      with the same key was stored first, this one stores nothing and returns
+      `{:error, {:replay, nonce}}`.
+    * `:device` — the `Kanban.Devices.Device` the app sent the file from. In
+      the transaction that inserts the row the device is locked and the
+      caller's rights are checked once more, so a device revoked or an account
+      disabled meanwhile is `{:error, :revoked}`, and access lost meanwhile is
+      refused as before the file was read.
 
   Errors are `{:error, reason}` with `reason` one of `:not_found`,
-  `:unauthorized`, `{:plan_required, :attachments}`, `:unreadable` (the temp
-  file is missing or unreadable), a refusal (`:too_large`,
-  `:type_not_allowed`, `:type_mismatch`, `:empty`, `:too_many_files`,
-  `:quota_exceeded`, `:storage_unavailable`), or a changeset for any other
-  invalid field, such as an unusable file name. A refused or failed upload
-  leaves no row.
+  `:unauthorized`, `:revoked` (with `:device` only),
+  `{:plan_required, :attachments}`, `:unreadable` (the temp file is missing or
+  unreadable), a refusal (`:too_large`, `:type_not_allowed`,
+  `:type_mismatch`, `:empty`, `:too_many_files`, `:quota_exceeded`,
+  `:storage_unavailable`), or a changeset for any other invalid field, such as
+  an unusable file name. A refused or failed upload leaves no row.
   """
   @spec create_attachment(term(), Task.t(), upload(), keyword()) ::
-          {:ok, TaskAttachment.t()} | {:error, error()}
+          {:ok, TaskAttachment.t()} | {:error, error() | {:replay, Nonce.t()}}
   def create_attachment(scope, task, upload, opts \\ [])
 
   def create_attachment(scope, %Task{id: task_id}, upload, opts) when is_integer(task_id) do
-    with {:ok, base, board_id} <- authorize_upload(scope, task_id, Keyword.get(opts, :comment)),
-         {:ok, attachment} <- Pipeline.create(base, board_id, upload, source: :upload) do
-      broadcast(task_id, board_id)
-      {:ok, attachment}
+    with {:ok, base, board_id} <- authorize_upload(scope, task_id, Keyword.get(opts, :comment)) do
+      base
+      |> Pipeline.create(board_id, upload, pipeline_opts(scope, opts))
+      |> broadcast_created(board_id)
     end
   end
 
   def create_attachment(_scope, _task, _upload, _opts), do: {:error, :not_found}
+
+  defp pipeline_opts(scope, opts) do
+    [
+      source: :upload,
+      images_only: Keyword.get(opts, :images_only, false),
+      after_insert: fn row ->
+        with :ok <- recheck_sender(opts[:device], scope, row),
+             do: Nonces.claim_and_record(opts[:idempotency], row)
+      end
+    ]
+  end
+
+  # Runs after the insert's own locks, which start with the user's row.
+  defp recheck_sender(nil, _scope, _row), do: :ok
+
+  defp recheck_sender(%Device{} = device, scope, %TaskAttachment{task_id: task_id}) do
+    with :ok <- Activity.lock_signed_in(device),
+         {:ok, _base, _board_id} <- authorize_upload(scope, task_id, nil),
+         do: :ok
+  end
+
+  @doc """
+  Whether the caller may attach a file to `task` now: `:ok`, or the refusal
+  `create_attachment/4` would give before it looks at the file. The app's
+  upload route asks it before it reads the request's body.
+  """
+  @spec check_upload(term(), Task.t()) :: :ok | {:error, error()}
+  def check_upload(scope, %Task{id: task_id}) when is_integer(task_id) do
+    with {:ok, _base, _board_id} <- authorize_upload(scope, task_id, nil), do: :ok
+  end
+
+  @doc """
+  The attachment of `task` with `attachment_id`, for any member of the board,
+  without counting a download. An attachment of another task is `:not_found`,
+  the same as one that is gone.
+  """
+  @spec get_task_attachment(term(), Task.t(), integer()) ::
+          {:ok, TaskAttachment.t()} | {:error, error()}
+  def get_task_attachment(scope, %Task{id: task_id}, attachment_id)
+      when is_integer(task_id) and is_integer(attachment_id) do
+    with {:ok, board_id} <- board_id_for_task(task_id),
+         {:ok, _viewer} <- gate(scope, board_id, :read),
+         do: fetch_on_task(attachment_id, task_id)
+  end
 
   @doc """
   Stores a source file for `rewrite`, for an import job only: see
@@ -462,6 +523,13 @@ defmodule Kanban.Attachments do
       {:board, _board_id} -> nil
     end
   end
+
+  defp broadcast_created({:ok, attachment} = created, board_id) do
+    broadcast(attachment.task_id, board_id)
+    created
+  end
+
+  defp broadcast_created({:error, _reason} = refused, _board_id), do: refused
 
   defp broadcast(task_id, board_id) do
     payload = %{task_id: task_id, board_id: board_id}

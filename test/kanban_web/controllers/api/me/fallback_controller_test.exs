@@ -160,4 +160,87 @@ defmodule KanbanWeb.API.Me.FallbackControllerTest do
       assert unknown["errors"]["title"] == ["can't be blank"]
     end
   end
+
+  describe "the photo upload refusals (W3444)" do
+    alias KanbanWeb.TaskLive.AttachmentUploads
+
+    @one_file "Send one file at a time."
+    @failed "The upload failed. Please try again."
+
+    # Each reason, its status and code, and its own words or the web's (:web).
+    @refusals [
+      {:incomplete, 400, "upload_incomplete", :web},
+      {:unauthorized, 403, "Forbidden", :web},
+      {:idempotency_key_reused, 409, "idempotency_key_reused",
+       "This Idempotency-Key was already used for another file. Send a new key."},
+      {:too_large, 413, "too_large", :web},
+      {:not_multipart, 415, "unsupported_media_type", @failed},
+      {:file_missing, 422, "file_missing", @one_file},
+      {:one_file_only, 422, "one_file_only", @one_file},
+      {:empty, 422, "empty", :web},
+      {:type_not_allowed, 422, "type_not_allowed", :web},
+      {:type_mismatch, 422, "type_mismatch", :web},
+      {:too_many_files, 422, "too_many_files", :web},
+      {{:quota_exceeded, 0}, 422, "quota_exceeded", :web},
+      {:unreadable, 503, "unreadable", :web},
+      {:storage_unavailable, 503, "storage_unavailable", :web}
+    ]
+
+    test "each has its own status, code and sentence", %{conn: conn} do
+      for {reason, status, code, words} <- @refusals do
+        body =
+          conn
+          |> FallbackController.call({:error, {:attachment, reason}})
+          |> json_response(status)
+
+        message = if words == :web, do: AttachmentUploads.error_message(reason), else: words
+        assert body == %{"error" => code, "message" => message}
+      end
+    end
+
+    test "the common refusals have different sentences" do
+      own = [:too_large, :type_not_allowed, :too_many_files, :quota_exceeded, :empty]
+      assert own |> Enum.map(&AttachmentUploads.error_message/1) |> Enum.uniq() |> length() == 5
+    end
+
+    test "a board outside the attachments plan is a PlanRequired body", %{conn: conn} do
+      error = {:error, {:attachment, {:plan_required, :attachments}}}
+
+      assert conn |> FallbackController.call(error) |> json_response(403) == %{
+               "error" => "plan_required",
+               "feature" => "attachments",
+               "message" => AttachmentUploads.error_message({:plan_required, :attachments})
+             }
+    end
+
+    test "a full quota names the storage that legal holds keep, as the web does", %{conn: conn} do
+      error = {:error, {:attachment, {:quota_exceeded, 5_000_000}}}
+      %{"message" => message} = conn |> FallbackController.call(error) |> json_response(422)
+
+      assert message == AttachmentUploads.error_message({:quota_exceeded, 5_000_000})
+      refute message == AttachmentUploads.error_message(:quota_exceeded)
+    end
+
+    test "a changeset is refused without quoting it", %{conn: conn} do
+      changeset =
+        {%{}, %{filename: :string}}
+        |> Ecto.Changeset.cast(%{filename: "secret.jpg"}, [:filename])
+        |> Ecto.Changeset.add_error(:filename, "secret.jpg is invalid")
+
+      conn = FallbackController.call(conn, {:error, {:attachment, changeset}})
+      assert %{"error" => "invalid_file", "message" => _} = json_response(conn, 422)
+      refute conn.resp_body =~ "secret"
+    end
+
+    test "is in the device's language", %{conn: conn} do
+      german =
+        conn
+        |> Plug.Conn.assign(:current_device, %Kanban.Devices.Device{locale: "de"})
+        |> FallbackController.call({:error, {:attachment, :file_missing}})
+        |> json_response(422)
+
+      assert german["message"] == "Senden Sie jeweils nur eine Datei."
+      assert Gettext.get_locale(KanbanWeb.Gettext) == "en"
+    end
+  end
 end

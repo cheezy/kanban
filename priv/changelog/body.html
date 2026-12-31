@@ -19,6 +19,19 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Attach a photo to a task from the Stride app.</strong> The new
+              <code>POST /api/me/tasks/:id/attachments</code> lets version 1.1 of the
+              apps add a photo to a task: a PNG, JPEG, GIF or WebP of up to 25 MB, one
+              per call. It goes through the same upload as the web, so the same people
+              may do it, the same limits and storage apply, and the photo shows on the
+              task's page at once. A photo that is too large, of another type, empty,
+              or over the files or storage a task has room for is refused with its own
+              sentence in the person's language, and nothing is stored. An optional
+              <code>Idempotency-Key</code> header stores a photo sent twice only once,
+              and a device can send 20 a minute. Every other route keeps its 8 MB
+              limit. <code>docs/api/me_task_attachments.md</code> describes it.
+            </li>
+            <li>
               <strong>A task sent twice from an app is saved once.</strong>
               <code>POST /api/me/tasks</code> accepts an optional
               <code>Idempotency-Key</code> header, for version 1.1 of the apps.

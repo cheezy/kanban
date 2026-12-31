@@ -2286,6 +2286,129 @@ defmodule KanbanWeb.API.OpenApiContractTest do
     end
   end
 
+  describe "the photo upload (W3444)" do
+    @photo_path "/api/me/tasks/{id}/attachments"
+
+    test "the attachment schemas require exactly the keys Me.AttachmentJSON renders",
+         %{spec: spec} do
+      attachment = %Kanban.Attachments.TaskAttachment{
+        id: 731,
+        task_id: 9,
+        filename: "photo.jpg",
+        content_type: "image/jpeg",
+        byte_size: 3,
+        sha256: String.duplicate("a", 64),
+        inserted_at: ~N[2026-12-30 14:05:09]
+      }
+
+      created = Me.AttachmentJSON.create(%{attachment: attachment})
+      schemas = spec["components"]["schemas"]
+
+      for {rendered, name} <- [
+            {created, "MeTaskAttachmentResponse"},
+            {created.data, "MeTaskAttachment"}
+          ] do
+        assert rendered_keys(rendered) == schema_keys(spec, name)
+        assert MapSet.new(schemas[name]["required"]) == schema_keys(spec, name)
+      end
+    end
+
+    test "it takes one required binary file as multipart, and nothing as JSON", %{spec: spec} do
+      body = get_in(spec, ["paths", @photo_path, "post", "requestBody"])
+
+      assert body["required"]
+      assert %{"multipart/form-data" => %{"schema" => schema}} = body["content"]
+      assert map_size(body["content"]) == 1
+      assert schema["required"] == ["file"]
+      assert %{"file" => %{"type" => "string", "format" => "binary"}} = schema["properties"]
+    end
+
+    test "every refusal's example is what the fallback answers, with its status", %{spec: spec} do
+      for {status, name, error} <- photo_refusals() do
+        conn = FallbackController.call(Phoenix.ConnTest.build_conn(), {:error, error})
+
+        assert Integer.to_string(conn.status) == status
+        assert Jason.decode!(conn.resp_body) == photo_example(spec, status, name)
+      end
+    end
+
+    test "every code a refusal about the file has is in the schema, and no other", %{spec: spec} do
+      codes =
+        for {status, _name, {:attachment, reason}} <- photo_refusals(),
+            status not in ["403", "409"] do
+          {_status, %{error: code}} = Me.AttachmentRefusal.answer(reason)
+          code
+        end
+
+      invalid_name = Ecto.Changeset.change({%{}, %{}})
+      {_status, %{error: invalid_file}} = Me.AttachmentRefusal.answer(invalid_name)
+      {_status, %{error: unreadable}} = Me.AttachmentRefusal.answer(:unreadable)
+
+      assert Enum.sort([invalid_file, unreadable | codes]) ==
+               Enum.sort(
+                 spec["components"]["schemas"]["MeAttachmentRefusal"]["properties"]["error"][
+                   "enum"
+                 ]
+               )
+    end
+
+    test "it documents an optional Idempotency-Key and its limits", %{spec: spec} do
+      parameters = spec["components"]["parameters"]
+      header = parameters["AttachmentIdempotencyKey"]
+      operation = get_in(spec, ["paths", @photo_path, "post"])
+
+      assert Map.take(header, ["name", "in", "required", "schema"]) ==
+               Map.take(parameters["IdempotencyKey"], ["name", "in", "required", "schema"])
+
+      assert Nonces.valid_key?(header["example"])
+      assert header["description"] =~ Idempotent.bad_key_message()
+      assert header["description"] =~ "24 hours"
+
+      assert %{"$ref" => "#/components/parameters/AttachmentIdempotencyKey"} in operation[
+               "parameters"
+             ]
+
+      {_status, %{error: cut_off}} = Me.AttachmentRefusal.answer(:incomplete)
+      assert operation["description"] =~ "400 #{cut_off}"
+      assert operation["description"] =~ "26,214,400 bytes"
+      assert Kanban.Attachments.Limits.max_file_bytes() == 26_214_400
+
+      %{id_limit: uploads} = Kanban.RateLimit.__limits__(:attachment_upload)
+      assert operation["responses"]["429"]["description"] =~ "more than #{uploads} photo uploads"
+    end
+
+    # The status, the example's name when the status has several, and the error.
+    defp photo_refusals do
+      [
+        {"403", "forbidden", {:attachment, :unauthorized}},
+        {"403", "attachmentsPlanRequired", {:attachment, {:plan_required, :attachments}}},
+        {"403", "planRequired", {:plan_required, :mobile_app}},
+        {"404", nil, :not_found},
+        {"409", nil, {:attachment, :idempotency_key_reused}},
+        {"413", nil, {:attachment, :too_large}},
+        {"415", nil, {:attachment, :not_multipart}},
+        {"422", "fileMissing", {:attachment, :file_missing}},
+        {"422", "oneFileOnly", {:attachment, :one_file_only}},
+        {"422", "empty", {:attachment, :empty}},
+        {"422", "typeNotAllowed", {:attachment, :type_not_allowed}},
+        {"422", "typeMismatch", {:attachment, :type_mismatch}},
+        {"422", "tooManyFiles", {:attachment, :too_many_files}},
+        {"422", "quotaExceeded", {:attachment, {:quota_exceeded, 0}}},
+        {"503", nil, {:attachment, :storage_unavailable}}
+      ]
+    end
+
+    defp photo_example(spec, status, name) do
+      content =
+        get_in(
+          spec,
+          ["paths", @photo_path, "post", "responses", status, "content", "application/json"]
+        )
+
+      if name, do: content["examples"][name]["value"], else: content["example"]
+    end
+  end
+
   describe "schema parity with AgentJSON (W2761)" do
     setup do
       agent = %Kanban.Agents.Agent{

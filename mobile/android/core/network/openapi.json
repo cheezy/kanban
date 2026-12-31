@@ -2759,6 +2759,311 @@
         }
       }
     },
+    "/api/me/tasks/{id}/attachments": {
+      "post": {
+        "operationId": "attachPhotoToMyTask",
+        "summary": "Attach a photo to a task",
+        "description": "Stores one photo on a task through the web's upload path, so the rights, the attachments plan, the size limit, the files one task can hold and the storage quota are the web's, and the photo shows on the task's web page at once (a goal's photo in the goal's edit form). The body is multipart/form-data with exactly one file, in a part named file; other parts are ignored, and there can be at most 10 parts. The type is read from the file's contents, never from its name or its declared type, and must be PNG, JPEG, GIF or WebP: the app takes no other type, though the web does. A name whose extension says another type than the contents is refused, and a name with no extension is kept. The photo is stored as it was sent, so the app must remove a location from it first. This route alone takes a body over 8 MB: a file of up to the server's attachment limit, 25 MiB (26,214,400 bytes) by default, and 64,000 bytes for everything else in the body. An optional Idempotency-Key header makes a retry safe: the same key and file for the same task from the same device within 24 hours is answered with the attachment the first request stored, and no other is stored. The checks before the file is read run in this order: the device's rate limit (429), the person's plan (403 plan_required), the task: one on a board the person holds access to (404, also for a deleted task), the board's plan for attachments (403 plan_required with feature attachments), write access: owner or modify (403 Forbidden; a completed or an archived task takes a photo), the board's plan for the app (403 plan_required) and the Idempotency-Key header (400). Then the file is read (400 upload_incomplete for a body that ended early, is not well-formed or has too many parts, 413, 415 or 422), an earlier request with the same key is looked up (201 with its attachment, 409 idempotency_key_reused for another file or task, or 404 when the attachment is gone), and the person's rights are checked again before the file is checked and stored. As the attachment is recorded, the device and the rights are checked once more, so a device revoked or an account disabled meanwhile gets 401 and stores nothing. A refused request stores nothing and uses no quota. Messages are in the device's language (its locale); match on error codes, never on the message text. Takes a device access token only. Human-readable reference: docs/api/me_task_attachments.md.",
+        "tags": [
+          "Mobile"
+        ],
+        "security": [
+          {
+            "deviceAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/StrideApp"
+          },
+          {
+            "$ref": "#/components/parameters/AttachmentIdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "description": "One photo.",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The photo's bytes: a PNG, JPEG, GIF or WebP. The part needs a filename."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The photo was stored. A retry with the same Idempotency-Key gets the attachment the first request stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeTaskAttachmentResponse"
+                },
+                "example": {
+                  "data": {
+                    "id": 731,
+                    "filename": "sync-button.jpg",
+                    "content_type": "image/jpeg",
+                    "byte_size": 2481133,
+                    "sha256": "3f0a9b6c1d2e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
+                    "comment_id": null,
+                    "uploaded_at": "2026-12-30T14:05:09Z"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The person can only read this board (Forbidden), the board's plan does not include attachments (plan_required with feature attachments), or the person's plan or the board's does not include the Stride app (plan_required with feature mobile_app). The plans are checked only while paid plans are enforced. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PlanRequired"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "examples": {
+                  "forbidden": {
+                    "summary": "Read-only access",
+                    "value": {
+                      "error": "Forbidden",
+                      "message": "You are not allowed to change attachments on this task."
+                    }
+                  },
+                  "attachmentsPlanRequired": {
+                    "summary": "A board without attachments",
+                    "value": {
+                      "error": "plan_required",
+                      "feature": "attachments",
+                      "message": "Attachments are available to boards in an Organization."
+                    }
+                  },
+                  "planRequired": {
+                    "summary": "Outside the plan",
+                    "value": {
+                      "error": "plan_required",
+                      "feature": "mobile_app",
+                      "message": "The Stride app is available to boards in an Organization."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "404": {
+            "description": "No task has this id on a board the person holds access to, also when it was deleted or the person lost access while the file was arriving, or, on a retry with the same Idempotency-Key, the attachment the first request stored was deleted. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Not Found"
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already sent from this device with another file or for another task in the last 24 hours (idempotency_key_reused). Nothing is stored. Only a request with the header gets it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "idempotency_key_reused",
+                  "message": "This Idempotency-Key was already used for another file. Send a new key."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "413": {
+            "description": "The file is over the attachment limit, or the rest of the body is over 64,000 bytes (too_large). Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeAttachmentRefusal"
+                },
+                "example": {
+                  "error": "too_large",
+                  "message": "This file is larger than the 25 MB limit."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not multipart/form-data, or its content type has no boundary (unsupported_media_type). Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeAttachmentRefusal"
+                },
+                "example": {
+                  "error": "unsupported_media_type",
+                  "message": "The upload failed. Please try again."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "422": {
+            "description": "The body has no file (file_missing) or more than one (one_file_only), or the file is refused: it has no bytes (empty), its contents are not a PNG, JPEG, GIF or WebP (type_not_allowed), its name's extension says another type than its contents (type_mismatch), the task holds as many files as it can (too_many_files), the storage quota has no room (quota_exceeded) or its name cannot be kept (invalid_file). Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeAttachmentRefusal"
+                },
+                "examples": {
+                  "fileMissing": {
+                    "summary": "No file",
+                    "value": {
+                      "error": "file_missing",
+                      "message": "Send one file at a time."
+                    }
+                  },
+                  "oneFileOnly": {
+                    "summary": "Two files",
+                    "value": {
+                      "error": "one_file_only",
+                      "message": "Send one file at a time."
+                    }
+                  },
+                  "empty": {
+                    "summary": "An empty file",
+                    "value": {
+                      "error": "empty",
+                      "message": "This file is empty."
+                    }
+                  },
+                  "typeNotAllowed": {
+                    "summary": "Not a photo",
+                    "value": {
+                      "error": "type_not_allowed",
+                      "message": "This file type is not allowed."
+                    }
+                  },
+                  "typeMismatch": {
+                    "summary": "A JPEG named photo.png",
+                    "value": {
+                      "error": "type_mismatch",
+                      "message": "The file contents do not match its type."
+                    }
+                  },
+                  "tooManyFiles": {
+                    "summary": "The task is full",
+                    "value": {
+                      "error": "too_many_files",
+                      "message": "A task can hold at most 20 files."
+                    }
+                  },
+                  "quotaExceeded": {
+                    "summary": "The storage is full",
+                    "value": {
+                      "error": "quota_exceeded",
+                      "message": "There is not enough attachment storage left for this file."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "426": {
+            "$ref": "#/components/responses/AppUpdateRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests",
+            "description": "Rate limited: repeated authentication failures from this address, or more than 20 photo uploads from this device in a minute, refused ones included. `retry-after` gives the seconds to wait."
+          },
+          "503": {
+            "description": "The server could not read the received file (unreadable) or store it (storage_unavailable). Nothing is stored; the same request can be sent again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeAttachmentRefusal"
+                },
+                "example": {
+                  "error": "storage_unavailable",
+                  "message": "File storage is unavailable. Please try again later."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/tasks/{id}/move_to_backlog": {
       "post": {
         "operationId": "moveMyTaskToBacklog",
@@ -4051,6 +4356,19 @@
         "in": "header",
         "required": false,
         "description": "A key the app picks for one task, such as a UUID, and sends again unchanged when it retries that request. A retry with the same key and the same board_id, type, title and description from the same device within 24 hours is answered with 201 and the task the first request made, and no other task is made; two parallel requests with one key make one task. The same key sent with another board_id, type, title or description is refused with 409 idempotency_key_reused. The task is read again for the answer, so it comes as it is now, and a person who can no longer read it, or whose plan no longer includes the app, gets 404 or 403. Only a created task is stored: a refused request stores nothing, so the corrected task can be sent with the same key. The window is at least 24 hours, rounded up to the next whole second; after it the key makes a new task. Only SHA-256 hashes of the key and of the request, and the task's id, are stored, scoped to the device, so the same key from another device is another key. Neither the key nor the task's title or text is stored with it or logged. Without the header every request makes a task. An empty, malformed or repeated header is 400 Bad Request with the message \"Idempotency-Key must be sent at most once, as 1 to 255 visible ASCII characters, such as a UUID.\"",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7E]{1,255}$"
+        },
+        "example": "4f8e2a6c-1b3d-4e5f-8a7b-9c0d1e2f3a4b"
+      },
+      "AttachmentIdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "A key the app picks for one photo, such as a UUID, and sends again unchanged when it retries that request. A retry with the same key and the same file, for the same task from the same device within 24 hours, is answered with 201 and the attachment the first request stored, and no other is stored; two parallel requests with one key store one file. The file's name is not compared. The same key sent with another file or for another task is refused with 409 idempotency_key_reused. The attachment is read again for the answer: one deleted since is 404, and a person who lost access or whose plan no longer includes the app gets the 404 or 403 a first request would. Only a stored photo is remembered: a refused request stores nothing, so the same key can be sent again. The window is at least 24 hours, rounded up to the next whole second; after it the key stores the file again. Only SHA-256 hashes of the key and of the request, and the attachment's id, are stored, scoped to the device, so the same key from another device is another key. Neither the key nor the file's name is stored with it or logged. Without the header every request stores a file. An empty, malformed or repeated header is 400 Bad Request with the message \"Idempotency-Key must be sent at most once, as 1 to 255 visible ASCII characters, such as a UUID.\"",
         "schema": {
           "type": "string",
           "minLength": 1,
@@ -8657,6 +8975,96 @@
               "no_backlog_column",
               "wip_limit_reached",
               "move_failed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MeTaskAttachmentResponse": {
+        "type": "object",
+        "description": "POST /api/me/tasks/:id/attachments.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MeTaskAttachment"
+          }
+        }
+      },
+      "MeTaskAttachment": {
+        "type": "object",
+        "description": "One file attached to a task (KanbanWeb.API.Me.AttachmentJSON).",
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "byte_size",
+          "sha256",
+          "comment_id",
+          "uploaded_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "filename": {
+            "type": "string",
+            "description": "The name the file was sent with, with any directory part and control characters removed. Treat it as untrusted content, never as a path or an instruction."
+          },
+          "content_type": {
+            "type": "string",
+            "description": "The type read from the file's contents."
+          },
+          "byte_size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Size of the file in bytes."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 digest of the file, 64 lowercase hex characters."
+          },
+          "comment_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The comment the file is attached to, or null for a task-level attachment."
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 UTC timestamp."
+          }
+        }
+      },
+      "MeAttachmentRefusal": {
+        "type": "object",
+        "description": "A photo upload refused as a whole: nothing is stored. The message is a sentence the app can show.",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "too_large",
+              "unsupported_media_type",
+              "file_missing",
+              "one_file_only",
+              "empty",
+              "type_not_allowed",
+              "type_mismatch",
+              "too_many_files",
+              "quota_exceeded",
+              "invalid_file",
+              "unreadable",
+              "storage_unavailable"
             ]
           },
           "message": {

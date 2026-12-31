@@ -389,4 +389,73 @@ defmodule KanbanWeb.Plugs.ParsersTest do
       refute :post |> conn("/api/import_rewrites/draft") |> ImportDraftBody.draft_request?()
     end
   end
+
+  describe "POST /api/me/tasks/:id/attachments (W3444)" do
+    alias KanbanWeb.Plugs.AttachmentUploadBody
+
+    @part ~s(--b\r\ncontent-disposition: form-data; name="file"; filename="a.jpg"\r\n\r\n)
+
+    defp upload_conn(method \\ :post, path \\ "/api/me/tasks/9/attachments") do
+      method
+      |> conn(path, @part <> "photo bytes\r\n--b--\r\n")
+      |> Plug.Conn.put_req_header("content-type", "multipart/form-data; boundary=b")
+    end
+
+    test "the body is left unread for the controller, and the query is parsed" do
+      conn = :post |> upload_conn("/api/me/tasks/9/attachments?a=1") |> Parsers.call(@opts)
+
+      assert %Plug.Conn.Unfetched{} = conn.body_params
+      assert conn.params == %{"a" => "1"}
+      assert Phoenix.Controller.get_format(conn) == "json"
+      assert Plug.Conn.get_resp_header(conn, "cache-control") == ["private, no-store"]
+
+      assert {:ok, %Plug.Upload{filename: "a.jpg", path: path}, _conn} =
+               AttachmentUploadBody.read(conn)
+
+      assert File.read!(path) == "photo bytes"
+    end
+
+    test "no other content type is parsed either" do
+      conn =
+        upload_conn()
+        |> Plug.Conn.put_req_header("content-type", "application/json")
+        |> Parsers.call(@opts)
+
+      assert %Plug.Conn.Unfetched{} = conn.body_params
+    end
+
+    test "a percent-encoded path is left unread too" do
+      conn = :post |> upload_conn("/api/me/tasks/9/%61ttachments") |> Parsers.call(@opts)
+      assert %Plug.Conn.Unfetched{} = conn.body_params
+    end
+
+    test "another method or path is parsed as before" do
+      for {method, path} <- [
+            {:put, "/api/me/tasks/9/attachments"},
+            {:post, "/api/me/tasks/9/attachments/1"},
+            {:post, "/api/me/tasks/9/comments"},
+            {:post, "/api/tasks/9/attachments"}
+          ] do
+        conn = method |> upload_conn(path) |> Parsers.call(@opts)
+        assert %{"file" => %Plug.Upload{filename: "a.jpg"}} = conn.body_params
+      end
+    end
+
+    test "a malformed query string still raises the json-pinned 400" do
+      error =
+        assert_raise Plug.Conn.WrapperError, fn ->
+          :post |> upload_conn("/api/me/tasks/9/attachments?a=%FF") |> Parsers.call(@opts)
+        end
+
+      assert %Plug.Conn.InvalidQueryError{} = error.reason
+      assert Phoenix.Controller.get_format(error.conn) == "json"
+    end
+
+    test "parser_opts/1 keeps the endpoint's other options" do
+      opts = [parsers: [:urlencoded], pass: ["text/*"], json_decoder: Jason]
+
+      assert opts |> AttachmentUploadBody.parser_opts() |> Enum.sort() ==
+               [json_decoder: Jason, parsers: [], pass: ["*/*"]]
+    end
+  end
 end

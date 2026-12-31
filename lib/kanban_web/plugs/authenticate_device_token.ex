@@ -27,7 +27,8 @@ defmodule KanbanWeb.Plugs.AuthenticateDeviceToken do
   Writes are not re-checked here, so a write that committed keeps its answer.
   Each write that changes anything re-checks the device under its own row
   lock first (`Kanban.Devices.CurrentDevice`, `Kanban.Devices.Revocation`,
-  `Kanban.Reviews.DecisionChecks`), so a revoked device changes nothing. An
+  `Kanban.Reviews.DecisionChecks`, `Kanban.Devices.Activity.lock_signed_in/1`),
+  so a revoked device changes nothing. An
   approval challenge issued to a device revoked meanwhile can never be used,
   because the approval re-checks the device.
 

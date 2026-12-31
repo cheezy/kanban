@@ -4,6 +4,7 @@ The Stride mobile app's task actions
 ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §6.1, §6.11, §7.10):
 reading one task, replying on a released card, moving a released or expired
 card back to Backlog, and capturing a new task into a board's Backlog.
+[Attaching a photo to a task](me_task_attachments.md) has a page of its own.
 
 This is not an agent endpoint. Agents keep using the routes in the
 [API reference](README.md) with their API token.
@@ -226,7 +227,8 @@ flag: it is an ordinary Backlog task, and whoever moves it to Ready decides
 when it is ready.
 
 `201 Created` with the task in the shape `GET /api/me/tasks/:id` gives it,
-with no comments.
+with no comments. A photo is sent afterwards, to the new task's
+[attachments](me_task_attachments.md).
 
 ### Retrying a capture safely: Idempotency-Key
 

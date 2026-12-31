@@ -71,6 +71,39 @@ defmodule Kanban.Attachments.FileChecks do
     |> validate_format(:sha256, @sha256_format, message: "must be 64 lowercase hex characters")
   end
 
+  @doc """
+  The image type the contents of the file at `path` show
+  (`ContentType.image_type/1`), or `{:error, :type_not_allowed}` when they are
+  no image an attachment may be.
+  """
+  @spec image_type(Path.t()) :: {:ok, String.t()} | {:error, :type_not_allowed | :unreadable}
+  def image_type(path) do
+    case read_head({:file, path}) do
+      {:ok, head} -> image_verdict(ContentType.image_type(head))
+      :error -> {:error, :unreadable}
+    end
+  end
+
+  defp image_verdict(nil), do: {:error, :type_not_allowed}
+  defp image_verdict(type), do: {:ok, type}
+
+  @doc """
+  The SHA-256 of the file at `path`, as 64 lowercase hexadecimal characters.
+  The file is read in chunks, never whole.
+  """
+  @spec sha256(Path.t()) :: {:ok, String.t()} | {:error, :unreadable}
+  def sha256(path) do
+    digest =
+      path
+      |> File.stream!(@chunk_bytes)
+      |> Enum.reduce(:crypto.hash_init(:sha256), &:crypto.hash_update(&2, &1))
+      |> :crypto.hash_final()
+
+    {:ok, Base.encode16(digest, case: :lower)}
+  rescue
+    File.Error -> {:error, :unreadable}
+  end
+
   defp put_filename(changeset) do
     case fetch_change(changeset, :filename) do
       {:ok, name} -> put_sanitized_filename(changeset, Filename.sanitize(name))

@@ -1,10 +1,10 @@
 defmodule Kanban.Devices.Nonces do
   @moduledoc """
   The device nonce store (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md
-  §7.5, §8): the first result of an app review decision, or of a task captured
-  in the app, sent with an `Idempotency-Key` header, kept for 24 hours so a
-  retried request replays it instead of answering 409 or making a second
-  task.
+  §7.5, §8): the first result of an app review decision, of a task captured
+  in the app or of a photo attached to one, sent with an `Idempotency-Key`
+  header, kept for 24 hours so a retried request replays it instead of
+  answering 409, making a second task or storing a second file.
 
   ## How a key is stored
 
@@ -30,8 +30,15 @@ defmodule Kanban.Devices.Nonces do
   while nothing refuses a second task. So `capture_key/3` leaves the request
   out of the row's hash and keeps its digest beside the created task's id:
   the same key sent with another request finds the first row, and
-  `captured_task_id/2` refuses it. Neither the task's title nor its text is
+  `captured_id/2` refuses it. Neither the task's title nor its text is
   stored, so a replay reads the task again, as the person may see it now.
+
+  ## A photo attached to a task
+
+  An upload is kept the same way (`attachment_key/4`, W3444): nothing refuses
+  a second copy of a file, so the row is found by the key alone and holds the
+  attachment's id and a digest that binds the task and the file's contents,
+  never the file's name.
 
   ## Running the action once
 
@@ -44,6 +51,10 @@ defmodule Kanban.Devices.Nonces do
   it (`{:error, {:replay, nonce}}`), or, if the first rolled back, claims the
   key itself. A row whose 24 hours ran out is taken over by the next claim, so
   the same key after expiry acts anew.
+
+  An upload claims and records in one step, `claim_and_record/2`, after its
+  row is inserted: the locks it takes for the task and the storage quota come
+  first, so no upload ever waits for one of them while it holds a key.
 
   ## Socket tokens
 
@@ -58,6 +69,7 @@ defmodule Kanban.Devices.Nonces do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Attachments.TaskAttachment
   alias Kanban.Devices.Device
   alias Kanban.Devices.DeviceToken
   alias Kanban.Devices.IdempotencyKey
@@ -118,7 +130,7 @@ defmodule Kanban.Devices.Nonces do
   The idempotency key `key` sent by `device` with a task to capture, where
   `request` is the task's fields, encoded. The row is found by the device and
   the key alone, so the same key sent with another request is found too, and
-  refused by `captured_task_id/2`.
+  refused by `captured_id/2`.
 
   What is stored is the created task's id and a digest of `request`. The
   digest covers the key as well, which is never stored, so a task's text
@@ -139,19 +151,49 @@ defmodule Kanban.Devices.Nonces do
   end
 
   @doc """
-  The id of the task the first request with `key`, a `capture_key/3`, made:
-  `{:ok, id}`, or `{:error, :idempotency_key_reused}` when the key was first
-  sent with another request. `nonce` is the stored result `find_replay/2` or
-  `claim/2` returned for the key.
+  The idempotency key `key` sent by `device` with a file to attach to task
+  `task_id` (W3444), where `sha256` is the digest of the file's contents. Like
+  `capture_key/3`, the row is found by the device and the key alone, so the
+  same key sent with another file, or for another task, is found and refused
+  by `captured_id/2`.
+
+  What is stored is the attachment's id and a digest of the task, the file's
+  own digest and the key. The file's name is never part of either.
   """
-  @spec captured_task_id(IdempotencyKey.t(), Nonce.t()) ::
+  @spec attachment_key(Device.t(), String.t(), integer(), String.t()) :: IdempotencyKey.t()
+  def attachment_key(%Device{id: device_id}, key, task_id, sha256)
+      when is_binary(key) and is_integer(task_id) and is_binary(sha256) do
+    request_hash = DeviceToken.hash_token("attachment_request:v1:#{key}:#{task_id}:#{sha256}")
+
+    %IdempotencyKey{
+      device_id: device_id,
+      key_hash: DeviceToken.hash_token("idempotency:v1:attachment:#{key}"),
+      request_hash: request_hash,
+      status: 201,
+      render: &%{attachment_id: &1.id, request_sha256: request_hash}
+    }
+  end
+
+  @doc """
+  The id of what the first request with `key` made: the task of a
+  `capture_key/3`, or the attachment of an `attachment_key/4`. `{:ok, id}`, or
+  `{:error, :idempotency_key_reused}` when the key was first sent with another
+  request. `nonce` is the stored result `find_replay/2` or `claim/2` returned
+  for the key.
+  """
+  @spec captured_id(IdempotencyKey.t(), Nonce.t()) ::
           {:ok, integer()} | {:error, :idempotency_key_reused}
-  def captured_task_id(%IdempotencyKey{request_hash: hash}, %Nonce{
+  def captured_id(%IdempotencyKey{request_hash: hash}, %Nonce{
         response_body: %{"task_id" => id, "request_sha256" => hash}
       }),
       do: {:ok, id}
 
-  def captured_task_id(%IdempotencyKey{}, %Nonce{}), do: {:error, :idempotency_key_reused}
+  def captured_id(%IdempotencyKey{request_hash: hash}, %Nonce{
+        response_body: %{"attachment_id" => id, "request_sha256" => hash}
+      }),
+      do: {:ok, id}
+
+  def captured_id(%IdempotencyKey{}, %Nonce{}), do: {:error, :idempotency_key_reused}
 
   @doc """
   The stored result for `key`, unexpired at `now`: `{:ok, nonce}` with its
@@ -221,16 +263,17 @@ defmodule Kanban.Devices.Nonces do
   end
 
   @doc """
-  Stores `task`, the decided or captured task, as the result of the claimed
-  `key`: `key.status` and the body `key.render` makes of it, as JSON would
-  send it. `nil` (no key sent) stores nothing. Call it in the transaction that
-  claimed the key.
+  Stores `result`, the decided or captured task or the attachment stored, as
+  the result of the claimed `key`: `key.status` and the body `key.render`
+  makes of it, as JSON would send it. `nil` (no key sent) stores nothing. Call
+  it in the transaction that claimed the key.
   """
-  @spec record(IdempotencyKey.t() | nil, Task.t()) :: :ok
-  def record(nil, _task), do: :ok
+  @spec record(IdempotencyKey.t() | nil, IdempotencyKey.result()) :: :ok
+  def record(nil, _result), do: :ok
 
-  def record(%IdempotencyKey{render: render, status: status} = key, %Task{} = task) do
-    body = task |> render.() |> Jason.encode!() |> Jason.decode!()
+  def record(%IdempotencyKey{render: render, status: status} = key, %module{} = result)
+      when module in [Task, TaskAttachment] do
+    body = result |> render.() |> Jason.encode!() |> Jason.decode!()
 
     {1, _rows} =
       key
@@ -238,6 +281,18 @@ defmodule Kanban.Devices.Nonces do
       |> Repo.update_all(set: [response_status: status, response_body: body])
 
     :ok
+  end
+
+  @doc """
+  Claims `key` now and stores `result` for it, in one step: for an action
+  whose result is only known once its own locks are held. Returns `claim/2`'s
+  `{:error, {:replay, nonce}}`, storing nothing, when the key already has a
+  result; the caller then rolls its transaction back.
+  """
+  @spec claim_and_record(IdempotencyKey.t() | nil, IdempotencyKey.result()) ::
+          :ok | {:error, {:replay, Nonce.t()}}
+  def claim_and_record(key, result) do
+    with :ok <- claim(key, DateTime.utc_now()), do: record(key, result)
   end
 
   @doc """

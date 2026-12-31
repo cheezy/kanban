@@ -220,6 +220,10 @@ defmodule Kanban.RateLimitTest do
       assert RateLimit.__limits__(:review_approval) == %{scale_ms: 60_000, id_limit: 20}
     end
 
+    test ":attachment_upload is identity-only, 20 photos a minute per device" do
+      assert RateLimit.__limits__(:attachment_upload) == %{scale_ms: 60_000, id_limit: 20}
+    end
+
     test ":oauth_device counts one device across addresses; another device is unaffected" do
       device = "device:#{System.unique_integer([:positive])}"
       other = "device:#{System.unique_integer([:positive])}"

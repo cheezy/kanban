@@ -74,16 +74,23 @@ defmodule KanbanWeb.Plugs.Parsers do
   after the token's checks, and every other token still gets the uniform
   `404`. Every other request, a `PUT` to that path included, is parsed with
   the endpoint's options as before.
+
+  A third (W3444): the body of `POST /api/me/tasks/:id/attachments` is not
+  read here at all (`KanbanWeb.Plugs.AttachmentUploadBody`). Its controller
+  reads it, under the route's own larger limit, once the device is
+  authenticated and the person's right to change the task is checked.
   """
   @behaviour Plug
 
+  alias KanbanWeb.Plugs.AttachmentUploadBody
   alias KanbanWeb.Plugs.ImportDraftBody
 
   @impl Plug
   def init(opts) do
     %{
       default: Plug.Parsers.init(opts),
-      import_draft: opts |> ImportDraftBody.parser_opts() |> Plug.Parsers.init()
+      import_draft: opts |> ImportDraftBody.parser_opts() |> Plug.Parsers.init(),
+      attachment_upload: opts |> AttachmentUploadBody.parser_opts() |> Plug.Parsers.init()
     }
   end
 
@@ -93,8 +100,17 @@ defmodule KanbanWeb.Plugs.Parsers do
   @impl Plug
   def call(conn, opts) do
     scope = KanbanWeb.PathScope.of(conn)
-    parse(scope, conn, parser_opts(scope, conn, opts))
+    parse_scope(scope, conn, opts)
   end
+
+  # W3444: the upload route's body is left for its controller to read.
+  defp parse_scope(:device_api, conn, opts) do
+    if AttachmentUploadBody.upload_request?(conn),
+      do: parse(:device_api, AttachmentUploadBody.defer(conn), opts.attachment_upload),
+      else: parse(:device_api, conn, opts.default)
+  end
+
+  defp parse_scope(scope, conn, opts), do: parse(scope, conn, parser_opts(scope, conn, opts))
 
   # W3087: the draft route is read with its own cap (ImportDraftBody).
   defp parser_opts(:api, conn, %{import_draft: draft_opts} = opts) do

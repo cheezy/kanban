@@ -443,6 +443,10 @@ defmodule KanbanWeb.Router do
     post "/tasks/:id/move_to_backlog", TaskController, :move_to_backlog
     post "/tasks", TaskController, :create
 
+    # Plan-gated (design §10): check_user, then the attachments plan and
+    # check_board for the task's board, all before the body is read (W3444).
+    post "/tasks/:id/attachments", AttachmentController, :create
+
     # Plan-gated (design §10): check_user; the roster leaves out boards
     # outside the plan, and the after_goal read checks the goal's board
     # (W2761).

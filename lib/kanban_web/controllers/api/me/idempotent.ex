@@ -2,8 +2,9 @@ defmodule KanbanWeb.API.Me.Idempotent do
   @moduledoc """
   The `Idempotency-Key` header of the app's review decisions (W2755,
   docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.5):
-  `POST /api/me/reviews/:task_id/approve` and `.../request_changes`, and of
-  a captured task, `POST /api/me/tasks` (W3443, "A captured task" below).
+  `POST /api/me/reviews/:task_id/approve` and `.../request_changes`, of a
+  captured task, `POST /api/me/tasks` (W3443, "A captured task" below), and
+  of a photo attached to a task (W3444, the last section).
 
   A request may send one `Idempotency-Key` of 1 to 255 visible ASCII
   characters, such as a UUID. A retry with the same key from the same device,
@@ -42,11 +43,21 @@ defmodule KanbanWeb.API.Me.Idempotent do
   task's id and a digest of the request are stored; the task is read again for
   the answer, so a person who can no longer see it gets the `404` or `403`
   that `GET /api/me/tasks/:id` gives them.
+
+  ## A photo attached to a task
+
+  An upload (`POST /api/me/tasks/:id/attachments`, W3444) is kept as a
+  capture is: a retry with the same key and file stores no second file and is
+  answered with the attachment the first request stored, read again. The key
+  is bound to the task and the file's contents, so the same key sent with
+  another file or for another task is `409 idempotency_key_reused`. The
+  file's name is neither bound nor stored.
   """
 
   import Plug.Conn
   import Phoenix.Controller, only: [json: 2]
 
+  alias Kanban.Attachments.FileChecks
   alias Kanban.Devices.Device
   alias Kanban.Devices.DeviceToken
   alias Kanban.Devices.IdempotencyKey
@@ -102,8 +113,30 @@ defmodule KanbanWeb.API.Me.Idempotent do
     end
   end
 
-  # The header's value, or nil when it was not sent.
-  defp sent_key(conn) do
+  @doc """
+  The idempotency key of a photo attached to task `task_id` (W3444), from the
+  header value `sent_key/1` returned and the file at `path`, bound to the task
+  and the file's contents: `{:ok, nil}` when no key was sent, `{:ok, key}`, or
+  `{:error, :unreadable}` when the file cannot be read. The file's name is not
+  part of it.
+  """
+  @spec attachment_key(String.t() | nil, Device.t(), integer(), Path.t()) ::
+          {:ok, IdempotencyKey.t() | nil} | {:error, :unreadable}
+  def attachment_key(nil, %Device{}, _task_id, _path), do: {:ok, nil}
+
+  def attachment_key(value, %Device{} = device, task_id, path) when is_binary(value) do
+    with {:ok, sha256} <- FileChecks.sha256(path),
+         do: {:ok, Nonces.attachment_key(device, value, task_id, sha256)}
+  end
+
+  @doc """
+  The value of the request's `Idempotency-Key` header, `{:ok, nil}` when it
+  was not sent, or `{:error, {:bad_request, message}}`. An upload checks it
+  before it reads the file the key is bound to.
+  """
+  @spec sent_key(Plug.Conn.t()) ::
+          {:ok, String.t() | nil} | {:error, {:bad_request, String.t()}}
+  def sent_key(%Plug.Conn{} = conn) do
     case get_req_header(conn, @header) do
       [] -> {:ok, nil}
       [value] -> if Nonces.valid_key?(value), do: {:ok, value}, else: bad_key()
@@ -153,12 +186,13 @@ defmodule KanbanWeb.API.Me.Idempotent do
   def replay_stored(%Plug.Conn{}, nil, _replayable), do: :none
 
   @doc """
-  Captures one task for `key`: `create`, given the key, makes it, and `read`
-  returns the task with an id as the person may see it now. The first request
-  is answered with `create`'s result. A repeat is answered with the task the
-  first one made, read again, so `read`'s refusal is returned when the person
-  can no longer see it, or with `{:error, :idempotency_key_reused}` when it
-  sends another task. Without a key `create` just runs.
+  Captures one task, or attaches one photo, for `key`: `create`, given the
+  key, makes it, and `read` returns the task or attachment with an id as the
+  person may see it now. The first request is answered with `create`'s
+  result. A repeat is answered with what the first one made, read again, so
+  `read`'s refusal is returned when the person can no longer see it, or with
+  `{:error, :idempotency_key_reused}` when it sends something else. Without a
+  key `create` just runs.
 
   The stored result is looked up before `create` runs and again when it
   fails, as `run/5` does.
@@ -175,19 +209,19 @@ defmodule KanbanWeb.API.Me.Idempotent do
   # one ran, and may have taken Backlog's last place with it.
   defp capture_once(key, create, read) do
     case create.(key) do
-      {:ok, _task} = created -> created
+      {:ok, _made} = created -> created
       {:error, {:replay, %Nonce{} = nonce}} -> read_captured(key, nonce, read)
       {:error, _reason} = refused -> with(:none <- captured(key, read), do: refused)
     end
   end
 
-  # The task an earlier request with this key made, or :none.
+  # What an earlier request with this key made, or :none.
   defp captured(key, read) do
     with {:ok, nonce} <- Nonces.find_replay(key), do: read_captured(key, nonce, read)
   end
 
   defp read_captured(key, nonce, read) do
-    with {:ok, task_id} <- Nonces.captured_task_id(key, nonce), do: read.(task_id)
+    with {:ok, id} <- Nonces.captured_id(key, nonce), do: read.(id)
   end
 
   defp decide_once(conn, key, decide, replayable) do

@@ -8,9 +8,12 @@ defmodule Kanban.Devices.Nonce do
   JSON body the device was sent, kept until `expires_at` (24 hours) so a
   retried request with the same key gets the same answer. For a task captured
   in the app the body is only the task's id and a digest of the request, never
-  its title or text. A `:socket_token` row is the id of a socket token the app
-  connected `/api/socket` with, kept until just after the token expires so it
-  can never connect twice; it has no response.
+  its title or text, and for a photo attached to a task only the attachment's
+  id and such a digest, never the file's name.
+
+  A `:socket_token` row is the id of a socket token the app connected
+  `/api/socket` with, kept until just after the token expires so it can never
+  connect twice; it has no response.
 
   Only `key_hash` is stored: a SHA-256 hash of the key together with the
   action and, for a decision, the task it was sent for, or of the socket token

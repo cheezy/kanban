@@ -52,7 +52,8 @@ defmodule KanbanWeb.ErrorTrackerFilter do
       claims and completions as tool arguments. On these routes the params
       are redacted as a whole, not by key, so a field added later is covered
       too, and so is the query string. The path and method stay.
-    * An app review decision (W2755) or a captured task (W3443) may send an
+    * An app review decision (W2755), a captured task (W3443) or a photo
+      attached to one (W3444, whose file is never among the params) may send an
       `Idempotency-Key` header, which is only ever stored as a hash, so that
       header is redacted from a failing request's headers on any route.
 

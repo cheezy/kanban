@@ -28,6 +28,30 @@ defmodule Kanban.Attachments.ContentTypeTest do
     end
   end
 
+  describe "image_type/1" do
+    test "names the type of each image an attachment may be" do
+      assert ContentType.image_type(@png) == "image/png"
+      assert ContentType.image_type(@jpeg) == "image/jpeg"
+      assert ContentType.image_type(@gif87) == "image/gif"
+      assert ContentType.image_type(@gif89) == "image/gif"
+      assert ContentType.image_type(@webp) == "image/webp"
+    end
+
+    test "is nil for every other file, an allowed type included" do
+      for head <- [@pdf, @zip, "", "plain words", "{}", "<svg/>", <<0xFF, 0xD8>>, "GIF"] do
+        assert ContentType.image_type(head) == nil
+      end
+    end
+
+    test "is nil for an image's signature with something else behind it" do
+      png_signature = binary_part(@png, 0, 8)
+
+      for head <- [png_signature <> "<html></html>", <<0xFF, 0xD8, 0xFF>> <> "<html>"] do
+        assert ContentType.image_type(head) == nil
+      end
+    end
+  end
+
   describe "extensions/0" do
     test "lists every allowed extension, lower case with its dot, sorted" do
       assert ContentType.extensions() ==
