@@ -6,7 +6,8 @@ defmodule KanbanWeb.AttachmentResponse do
   served attachment carries. `KanbanWeb.AttachmentStream` builds every
   served response from it, for the browser routes
   (`KanbanWeb.AttachmentController`), the API download route
-  (`KanbanWeb.API.TaskAttachmentController`) and the API route for a source
+  (`KanbanWeb.API.TaskAttachmentController`), the app's download route
+  (`KanbanWeb.API.Me.AttachmentController`) and the API route for a source
   file of a Jira import's rewrite (`KanbanWeb.API.ImportRewriteController`);
   the preview route, the rewrite file route and the task attachment list also
   call `inline_image?/1`.

@@ -24,6 +24,10 @@ defmodule KanbanWeb.Plugs.AuthenticateDeviceToken do
   `GET` or `HEAD` the plug checks the device again just before a successful
   response is sent, and a device that is no longer signed in gets the same
   `401 {"error": "Invalid access token"}` as its token would, never the data.
+  A file download (`KanbanWeb.API.Me.AttachmentController`) sends its body in
+  chunks, which this last check cannot turn into another answer, so it makes
+  the same check itself before the first header; a device revoked in the
+  instant between the two gets a `500` and still no bytes.
   Writes are not re-checked here, so a write that committed keeps its answer.
   Each write that changes anything re-checks the device under its own row
   lock first (`Kanban.Devices.CurrentDevice`, `Kanban.Devices.Revocation`,

@@ -14,7 +14,9 @@ these is broken:
   success response has a JSON body needs a fixture named after its
   `operationId`, for example `getMe.json` or `oauthToken.json`. The test reads
   the list from the contract, so a new operation fails it until its fixture
-  exists. A `204` response has no body and needs no fixture.
+  exists. A `204` response has no body, and a file download
+  (`getMyTaskAttachment`) answers the file's own bytes: neither needs a
+  fixture.
 - **The whole body.** A fixture holds exactly what the API sends, including
   the `{"data": ...}` envelope the `/api/me` routes use.
 - **Nothing the contract does not promise.** A fixture must validate against

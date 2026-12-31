@@ -507,6 +507,15 @@ defmodule KanbanWeb.Router do
     get "/tasks/:id/attachments/:attachment_id", TaskAttachmentController, :download
   end
 
+  # The app's download of the same bytes (W3445), with a device's token and any
+  # Accept header. Plan-gated (design §10): check_user, then check_board for the
+  # task's board and the attachments plan.
+  scope "/api/me", KanbanWeb.API.Me, as: :api_me do
+    pipe_through [:api_json, :attachment_download_accept, :device_api]
+
+    get "/tasks/:id/attachments/:attachment_id", AttachmentController, :download
+  end
+
   # Lets a workspace token's MCP discovery request (initialize, ping,
   # tools/list, notifications) through without naming a board. It reads the
   # parsed body, so the :api pipeline must come after it.

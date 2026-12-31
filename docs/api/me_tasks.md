@@ -50,7 +50,8 @@ on `error` codes, never on the message text.
 
 ## GET /api/me/tasks/:id
 
-`200 OK` with the task, read-only, and its last 20 comments, oldest first:
+`200 OK` with the task, read-only, its last 20 comments and its attachments,
+both oldest first:
 
 ```json
 {
@@ -85,7 +86,19 @@ on `error` codes, never on the message text.
         "updated_at": "2026-11-20T09:14:02Z"
       }
     ],
-    "has_more_comments": false
+    "has_more_comments": false,
+    "attachments": [
+      {
+        "id": 731,
+        "filename": "sync-button.jpg",
+        "content_type": "image/jpeg",
+        "byte_size": 2481133,
+        "sha256": "3f0a9b6c1d2e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
+        "comment_id": null,
+        "uploaded_at": "2026-12-30T14:05:09Z",
+        "uploaded_by_name": "Sam Rivera"
+      }
+    ]
   }
 }
 ```
@@ -98,6 +111,13 @@ on `error` codes, never on the message text.
 - `created_via` is `"mobile"` for a task captured in the app, `"import"` for
   a task a Jira import wrote, else `null`.
 - An archived task is returned with `archived_at` set.
+- `attachments` lists every file on the task and on its comments, `[]` when
+  there are none. `comment_id` names the comment a file is on.
+  `uploaded_by_name` is who added it, `null` once their account is deleted
+  ([the keys](me_task_attachments.md#response)). The list never holds a file's
+  bytes: [download them](me_task_attachments.md#downloading-a-file) by `id`.
+- `attachments` is also `[]` while paid plans are enforced and the board's plan
+  has no attachments, as in the agents' task answer.
 
 ## POST /api/me/tasks/:id/comments
 

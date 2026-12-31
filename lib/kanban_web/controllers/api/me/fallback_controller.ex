@@ -67,12 +67,13 @@ defmodule KanbanWeb.API.Me.FallbackController do
       already used for another one (W3443), is `409 {"error":
       "idempotency_key_reused", "message"}` (`Error`), and never says which.
     * `{:attachment, reason}`, a photo the app could not attach to a task
-      (W3444), is the status and body
-      `KanbanWeb.API.Me.AttachmentRefusal.answer/1` gives it
-      (`MeAttachmentRefusal`), in the device's language.
+      (W3444) or a file its board's plan or storage could not give it (W3445),
+      is the status and body `KanbanWeb.API.Me.AttachmentRefusal.answer/1`
+      gives it (`MeAttachmentRefusal`), in the device's language.
     * `{:rate_limited, retry_after_ms}`, the per-device limit of the app's
-      approvals and photo uploads, is `429 {"error": "rate_limited",
-      "message": message}` (`Error`) with a `retry-after` header in seconds.
+      approvals, photo uploads and file downloads, is `429 {"error":
+      "rate_limited", "message": message}` (`Error`) with a `retry-after`
+      header in seconds.
 
   The agent API's `KanbanWeb.API.FallbackController` attaches task
   documentation links and a different 404 body, which is why the person API

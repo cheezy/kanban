@@ -10,18 +10,22 @@ defmodule KanbanWeb.API.Me.TaskJSON do
   the same keys, and
   `test/kanban_web/controllers/api/open_api_contract_test.exs` checks they
   agree. A comment has the shape the agent API gives it
-  (`KanbanWeb.API.TaskCommentJSON`), and a moved task the Boards tab's card
-  (`KanbanWeb.API.Me.BoardJSON.card/1`).
+  (`KanbanWeb.API.TaskCommentJSON`), an attachment the one an upload is
+  answered with (`KanbanWeb.API.Me.AttachmentJSON`), and a moved task the
+  Boards tab's card (`KanbanWeb.API.Me.BoardJSON.card/1`).
   """
 
   alias Kanban.Tasks.Task
+  alias KanbanWeb.API.Me.AttachmentJSON
   alias KanbanWeb.API.Me.BoardJSON
   alias KanbanWeb.API.TaskCommentJSON
   alias KanbanWeb.API.TaskNestedJSON
 
-  @doc "One task, read-only, with its last comments, oldest first."
-  def show(%{task: task, comments: comments, has_more: has_more}),
-    do: %{data: detail(task, comments, has_more)}
+  @doc "One task, read-only, with its last comments and its attachments, oldest first."
+  def show(%{task: task, comments: comments, has_more: has_more, attachments: attachments}) do
+    attachments = Enum.map(attachments, &AttachmentJSON.attachment/1)
+    %{data: task |> detail(comments, has_more) |> Map.put(:attachments, attachments)}
+  end
 
   @doc "A comment just added."
   def comment(%{comment: comment}), do: %{data: TaskCommentJSON.comment(comment)}

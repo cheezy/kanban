@@ -30,6 +30,10 @@ defmodule Kanban.Attachments do
   board from the rewrite, or from the task, check the plan and apply the
   limits, and leave the rights to the import.
 
+  `list_shown_attachments/3` is one too: it checks the plan first, and answers
+  `{:ok, []}` on a locked board whoever asks. Its caller must already have
+  found the task through the person's access.
+
   ## Rights
 
   Uploading needs owner or modify access; a comment-level upload also needs
@@ -52,6 +56,7 @@ defmodule Kanban.Attachments do
   """
 
   import Ecto.Query, warn: false
+  import Kanban.Attachments.Lookup
 
   alias Kanban.Attachments.ImportFile
   alias Kanban.Attachments.Pipeline
@@ -61,6 +66,7 @@ defmodule Kanban.Attachments do
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Attachments.Usage
   alias Kanban.AuditLog
+  alias Kanban.Boards.Board
   alias Kanban.Devices.Activity
   alias Kanban.Devices.Device
   alias Kanban.Devices.Nonce
@@ -185,8 +191,8 @@ defmodule Kanban.Attachments do
   def get_task_attachment(scope, %Task{id: task_id}, attachment_id)
       when is_integer(task_id) and is_integer(attachment_id) do
     with {:ok, board_id} <- board_id_for_task(task_id),
-         {:ok, _viewer} <- gate(scope, board_id, :read),
-         do: fetch_on_task(attachment_id, task_id)
+         {:ok, viewer} <- gate(scope, board_id, :read),
+         do: fetch_on_task(attachment_id, task_id, board_id, viewer.user_id)
   end
 
   @doc """
@@ -240,6 +246,20 @@ defmodule Kanban.Attachments do
   end
 
   def list_task_attachments(_scope, _task), do: {:error, :not_found}
+
+  @doc """
+  The files to show with `task`, which is on `board` (or the board with that
+  id), when the task itself is what the caller reads (W3445):
+  `list_task_attachments/2`, or `{:ok, []}` when the board's plan has no
+  attachments. Reading a task is not a request for the paid feature, so a
+  locked board is no refusal and is not counted as one, as in the agents'
+  `GET /api/tasks/:id`.
+  """
+  @spec list_shown_attachments(term(), Task.t(), Board.t() | integer()) ::
+          {:ok, [TaskAttachment.t()]} | {:error, error()}
+  def list_shown_attachments(scope, task, board) do
+    if Plans.board_unlocked?(board), do: list_task_attachments(scope, task), else: {:ok, []}
+  end
 
   @doc """
   Lists the attachments on `comment` only, oldest first, with `:uploaded_by`
@@ -322,7 +342,7 @@ defmodule Kanban.Attachments do
   task, and an attachment of another task, on this board or any other, is
   `:not_found`, the same as a missing id. The downloaded event is emitted
   only for an attachment of `task`, so a refused id never counts as a
-  download. The REST download route uses it.
+  download. The agents' and the app's download routes use it.
   """
   @spec fetch_for_download_on_task(term(), Task.t(), term(), :download | :preview | :head) ::
           {:ok, TaskAttachment.t()} | {:error, error()}
@@ -338,7 +358,7 @@ defmodule Kanban.Attachments do
   defp download_on_task(scope, task_id, attachment_id, via) do
     with {:ok, board_id} <- board_id_for_task(task_id),
          {:ok, viewer} <- gate(scope, board_id, :read),
-         {:ok, attachment} <- fetch_on_task(attachment_id, task_id) do
+         {:ok, attachment} <- fetch_on_task(attachment_id, task_id, board_id, viewer.user_id) do
       emit_downloaded(attachment, board_id, viewer, via)
       {:ok, attachment}
     end
@@ -436,46 +456,7 @@ defmodule Kanban.Attachments do
 
   defp comment_for_upload(_viewer, _task_id, _comment), do: {:error, :not_found}
 
-  # ── Lookups ────────────────────────────────────────────────────────
-
-  defp board_id_for_task(task_id) do
-    Task
-    |> join(:inner, [t], c in assoc(t, :column))
-    |> where([t], t.id == ^task_id)
-    |> select([_t, c], c.board_id)
-    |> Repo.one()
-    |> found()
-  end
-
-  defp board_id_for_comment(comment_id) do
-    TaskComment
-    |> join(:inner, [c], t in assoc(c, :task))
-    |> join(:inner, [_c, t], col in assoc(t, :column))
-    |> where([c], c.id == ^comment_id)
-    |> select([_c, _t, col], col.board_id)
-    |> Repo.one()
-    |> found()
-  end
-
-  # The board comes from the attachment's task's column, not from the row's
-  # own board_id, so it is always the board the task lives on now.
-  defp board_id_for_attachment(attachment_id) do
-    TaskAttachment
-    |> join(:inner, [a], t in assoc(a, :task))
-    |> join(:inner, [_a, t], col in assoc(t, :column))
-    |> where([a], a.id == ^attachment_id)
-    |> select([_a, _t, col], col.board_id)
-    |> Repo.one()
-    |> found()
-  end
-
-  defp fetch(attachment_id), do: TaskAttachment |> Repo.get(attachment_id) |> found()
-
-  defp fetch_on_task(attachment_id, task_id),
-    do: TaskAttachment |> Repo.get_by(id: attachment_id, task_id: task_id) |> found()
-
-  defp found(nil), do: {:error, :not_found}
-  defp found(value), do: {:ok, value}
+  # ── Lookups (the others are in Kanban.Attachments.Lookup) ──────────
 
   defp oldest_first(query), do: order_by(query, [a], asc: a.inserted_at, asc: a.id)
 

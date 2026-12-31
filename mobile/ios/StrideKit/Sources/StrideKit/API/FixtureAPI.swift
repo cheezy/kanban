@@ -4,7 +4,8 @@ import HTTPTypes
 import OpenAPIRuntime
 
 /// Answers the client from `mobile/shared/fixtures`, for previews and tests. An
-/// operation whose success has no body gets its status alone.
+/// operation whose success has no body gets its status alone, and the
+/// attachment download, whose answer is a file and not JSON, a one-pixel PNG.
 ///
 /// The generated client still builds each request and decodes each response, so
 /// a preview shows exactly what the app would read. It reads the fixtures from
@@ -596,6 +597,10 @@ public struct FixtureAPI: ClientTransport {
 
         let status = Self.status(of: operationID)
         guard status != .noContent else { return (HTTPResponse(status: status), nil) }
+        if operationID == Operations.GetMyTaskAttachment.id {
+            let file = answer(operationID) ?? replacements[operationID] ?? Self.tinyPNG
+            return (HTTPResponse(status: status, headerFields: [.contentType: "image/png"]), HTTPBody(file))
+        }
 
         let data = try answer(operationID) ?? replacements[operationID] ?? Self.fixture(named: operationID)
         let headers: HTTPFields = [.contentType: "application/json"]
@@ -610,9 +615,16 @@ public struct FixtureAPI: ClientTransport {
         try Data(contentsOf: directory.appending(path: "\(operationID).json"))
     }
 
+    /// One transparent pixel, for the download, which has no shared fixture.
+    static let tinyPNG = Data(
+        base64Encoded: """
+            iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=
+            """
+    ) ?? Data()
+
     /// The contract's success status, which the client needs to pick the type it
     /// decodes. `FixtureDecodingTests` calls every operation with a fixture, and
-    /// `FixtureAPITests` the two with no body, so a wrong one fails.
+    /// `FixtureAPITests` the others, so a wrong one fails.
     private static func status(of operationID: String) -> HTTPResponse.Status {
         switch operationID {
         case Operations.CreateMySocketToken.id,

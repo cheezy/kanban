@@ -21,6 +21,41 @@ struct FixtureAPITests {
         _ = try await api.revokeMyDevice(path: .init(id: 1)).noContent
     }
 
+    @Test("answers the attachment download with a PNG's bytes")
+    func attachmentDownload() async throws {
+        let path = Operations.GetMyTaskAttachment.Input.Path(id: 4812, attachmentId: 731)
+        let body = try await FixtureAPI().client.getMyTaskAttachment(path: path).ok.body.any
+        let bytes = try await Data(collecting: body, upTo: 1024)
+
+        #expect(bytes.prefix(8) == Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+    }
+
+    @Test("a download of any type gives the bytes that were sent, JSON included")
+    func attachmentBytesUnchanged() async throws {
+        let sent = Data(#"{"data": 1}"#.utf8) + Data([0x0D, 0x0A, 0x00, 0xFF])
+        let api = FixtureAPI(answeringPath: { id, _ in
+            id == Operations.GetMyTaskAttachment.id ? (status: 200, body: sent) : nil
+        }).client
+        let path = Operations.GetMyTaskAttachment.Input.Path(id: 4812, attachmentId: 731)
+        let body = try await api.getMyTaskAttachment(path: path).ok.body.any
+
+        #expect(try await Data(collecting: body, upTo: 1024) == sent)
+    }
+
+    @Test("the attachment download gives a replaced file, and one picked when it is sent first")
+    func replacedAttachment() async throws {
+        let id = Operations.GetMyTaskAttachment.id
+        let path = Operations.GetMyTaskAttachment.Input.Path(id: 4812, attachmentId: 731)
+        let replaced = FixtureAPI(replacing: [id: Data("replaced".utf8)]).client
+        let picked = FixtureAPI(replacing: [id: Data("replaced".utf8)], answering: { $0 == id ? Data("picked".utf8) : nil }).client
+
+        let first = try await replaced.getMyTaskAttachment(path: path).ok.body.any
+        let second = try await picked.getMyTaskAttachment(path: path).ok.body.any
+
+        #expect(try await Data(collecting: first, upTo: 1024) == Data("replaced".utf8))
+        #expect(try await Data(collecting: second, upTo: 1024) == Data("picked".utf8))
+    }
+
     @Test("a replaced body is served for its own operation only")
     func replacedBody() async throws {
         let data = Data(#"{"data": []}"#.utf8)

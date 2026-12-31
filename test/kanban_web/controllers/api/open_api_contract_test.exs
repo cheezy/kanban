@@ -59,7 +59,12 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   # likewise depends_on and hidden_dependency_count (W3165). Every agent has idle_until
   # and the body idle_hours (W3365), but a roster an older app saved has neither. The
   # same goes for the live fields of an agent and of its current tasks (W3440).
+  # A task's attachments and who added one (W3445) are in every answer, but a
+  # task an older app saved has neither, and app version 1.0 knows neither.
   @optional_keys %{
+    "MeTaskDetail" => ["attachments"],
+    "ReviewTask" => ["attachments"],
+    "MeTaskAttachment" => ["uploaded_by_name"],
     "MeTarget" => ["can_open", "depends_on", "hidden_dependency_count"],
     "MeAgent" => ["idle_until", "live_reporting", "signal"],
     "MeAgents" => ["idle_hours", "signal_minutes"],
@@ -1608,14 +1613,17 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       dependent = %Task{id: 2, identifier: "W2", title: "Waits", status: :open}
 
-      %{data: ReviewJSON.show(%{review: MobileReview.build(task, [dependent], :phone)}).data}
+      review = MobileReview.build(task, [dependent], :phone)
+
+      %{data: ReviewJSON.show(%{review: review, attachments: [task_attachment()]}).data}
     end
 
-    test "ReviewDetail and its parts list exactly the keys ReviewJSON renders, and require them all",
+    test "ReviewDetail and its parts list exactly the keys ReviewJSON renders, and require all but the optional ones",
          %{spec: spec, data: data} do
       pairs = [
         {data, "ReviewDetail"},
         {data.task, "ReviewTask"},
+        {hd(data.task.attachments), "MeTaskAttachment"},
         {data.task.board, "ReviewBoard"},
         {data.task.goal, "ReviewGoal"},
         {hd(data.verdicts), "ReviewVerdict"},
@@ -1634,8 +1642,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         assert rendered_keys(rendered) == schema_keys(spec, name), "#{name} keys differ"
 
         assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
-                 schema_keys(spec, name),
-               "#{name} must require every key it lists"
+                 required_keys(spec, name),
+               "#{name} must require every key it lists but the optional ones"
       end
 
       assert spec["components"]["schemas"]["PlanRequired"]["required"] |> MapSet.new() ==
@@ -2180,13 +2188,19 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       }
 
       %{
-        show: Me.TaskJSON.show(%{task: task, comments: [comment], has_more: true}),
+        show:
+          Me.TaskJSON.show(%{
+            task: task,
+            comments: [comment],
+            has_more: true,
+            attachments: [task_attachment()]
+          }),
         comment: Me.TaskJSON.comment(%{comment: comment}),
         moved: Me.TaskJSON.moved(%{result: %{task: task, moved: true}})
       }
     end
 
-    test "the task schemas list exactly the keys Me.TaskJSON renders, and require them all",
+    test "the task schemas list exactly the keys Me.TaskJSON renders, and require all but the optional ones",
          %{spec: spec, show: show, comment: comment, moved: moved} do
       pairs = [
         {show, "MeTaskDetailResponse"},
@@ -2194,6 +2208,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {show.data.column, "MeColumnRef"},
         {hd(show.data.key_files), "MeKeyFile"},
         {hd(show.data.comments), "TaskComment"},
+        {hd(show.data.attachments), "MeTaskAttachment"},
         {comment, "TaskCommentEnvelope"},
         {moved, "MeMoveToBacklogResponse"},
         {moved.data, "MeMoveToBacklogResult"},
@@ -2204,8 +2219,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         assert rendered_keys(rendered) == schema_keys(spec, name), "#{name} keys differ"
 
         assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
-                 schema_keys(spec, name),
-               "#{name} must require every key it lists"
+                 required_keys(spec, name),
+               "#{name} must require every key it lists but the optional ones"
       end
 
       assert schema_keys(spec, "MeCommentRequest") == MapSet.new(["content"])
@@ -2289,19 +2304,9 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   describe "the photo upload (W3444)" do
     @photo_path "/api/me/tasks/{id}/attachments"
 
-    test "the attachment schemas require exactly the keys Me.AttachmentJSON renders",
+    test "the attachment schemas list exactly the keys Me.AttachmentJSON renders, and require all but the optional one",
          %{spec: spec} do
-      attachment = %Kanban.Attachments.TaskAttachment{
-        id: 731,
-        task_id: 9,
-        filename: "photo.jpg",
-        content_type: "image/jpeg",
-        byte_size: 3,
-        sha256: String.duplicate("a", 64),
-        inserted_at: ~N[2026-12-30 14:05:09]
-      }
-
-      created = Me.AttachmentJSON.create(%{attachment: attachment})
+      created = Me.AttachmentJSON.create(%{attachment: task_attachment()})
       schemas = spec["components"]["schemas"]
 
       for {rendered, name} <- [
@@ -2309,7 +2314,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
             {created.data, "MeTaskAttachment"}
           ] do
         assert rendered_keys(rendered) == schema_keys(spec, name)
-        assert MapSet.new(schemas[name]["required"]) == schema_keys(spec, name)
+        assert MapSet.new(schemas[name]["required"]) == required_keys(spec, name)
       end
     end
 
@@ -2407,6 +2412,80 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       if name, do: content["examples"][name]["value"], else: content["example"]
     end
+  end
+
+  describe "the app's attachments (W3445)" do
+    @download_path "/api/me/tasks/{id}/attachments/{attachment_id}"
+
+    test "every new field is optional, so version 1.0 of the apps keeps decoding", %{spec: spec} do
+      schemas = spec["components"]["schemas"]
+
+      for {name, key} <- [
+            {"MeTaskDetail", "attachments"},
+            {"ReviewTask", "attachments"},
+            {"MeTaskAttachment", "uploaded_by_name"}
+          ] do
+        assert is_map_key(schemas[name]["properties"], key)
+        refute key in schemas[name]["required"]
+      end
+
+      # Both lists hold the object an upload is answered with.
+      item = %{"$ref" => "#/components/schemas/MeTaskAttachment"}
+      assert schemas["MeTaskDetail"]["properties"]["attachments"]["items"] == item
+      assert schemas["ReviewTask"]["properties"]["attachments"]["items"] == item
+    end
+
+    test "the download has the agents' headers and body", %{spec: spec} do
+      download = get_in(spec, ["paths", @download_path, "get"])
+      agents = get_in(spec, ["paths", "/api/tasks/{id}/attachments/{attachment_id}", "get"])
+
+      assert download["security"] == [%{"deviceAuth" => []}]
+      assert download["responses"]["200"] == agents["responses"]["200"]
+      assert map_size(download["responses"]["200"]["content"]) == 1
+    end
+
+    test "every refusal's example is what the fallback answers, with its status", %{spec: spec} do
+      for {status, name, error} <- [
+            {"403", "attachmentsPlanRequired", {:attachment, {:plan_required, :attachments}}},
+            {"403", "planRequired", {:plan_required, :mobile_app}},
+            {"404", nil, :not_found},
+            {"503", nil, {:attachment, :storage_unavailable}}
+          ] do
+        conn = FallbackController.call(Phoenix.ConnTest.build_conn(), {:error, error})
+
+        content =
+          get_in(
+            spec,
+            ["paths", @download_path, "get", "responses", status, "content", "application/json"]
+          )
+
+        example = if name, do: content["examples"][name]["value"], else: content["example"]
+
+        assert Integer.to_string(conn.status) == status
+        assert Jason.decode!(conn.resp_body) == example
+      end
+    end
+
+    test "the documented limit is the one the route has", %{spec: spec} do
+      %{id_limit: downloads} = Kanban.RateLimit.__limits__(:attachment_download)
+
+      assert get_in(spec, ["paths", @download_path, "get", "responses", "429", "description"]) =~
+               "more than #{downloads} attachment downloads"
+    end
+  end
+
+  # A task's file, with who added it loaded, as the app's answers render it.
+  defp task_attachment do
+    %Kanban.Attachments.TaskAttachment{
+      id: 731,
+      task_id: 9,
+      filename: "photo.jpg",
+      content_type: "image/jpeg",
+      byte_size: 3,
+      sha256: String.duplicate("a", 64),
+      uploaded_by: nil,
+      inserted_at: ~N[2026-12-30 14:05:09]
+    }
   end
 
   describe "schema parity with AgentJSON (W2761)" do

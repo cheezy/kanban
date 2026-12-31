@@ -9,6 +9,7 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
 
   import Ecto.Query, only: [order_by: 2, where: 2, where: 3]
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
@@ -180,6 +181,156 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
       task = task_fixture(ctx.cols["Ready"])
       conn = api_get(ctx.phone, "/api/me/tasks/#{task.id}")
       assert get_resp_header(conn, "cache-control") == ["private, no-store"]
+    end
+  end
+
+  describe "GET /api/me/tasks/:id and the task's attachments (W3445)" do
+    defp attachments(token, task_id) do
+      %{"data" => data} = token |> api_get("/api/me/tasks/#{task_id}") |> json_response(200)
+      data["attachments"]
+    end
+
+    test "the detail lists attachments", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+
+      photo =
+        attachment_fixture(task, %{
+          filename: "sync button.png",
+          content_type: "image/png",
+          byte_size: 2_048,
+          uploaded_by: ctx.user,
+          inserted_at: ~N[2026-12-30 14:05:09]
+        })
+
+      assert attachments(ctx.phone, task.id) == [
+               %{
+                 "id" => photo.id,
+                 "filename" => "sync button.png",
+                 "content_type" => "image/png",
+                 "byte_size" => 2_048,
+                 "sha256" => photo.sha256,
+                 "comment_id" => nil,
+                 "uploaded_at" => "2026-12-30T14:05:09Z",
+                 "uploaded_by_name" => "Sam Rivera"
+               }
+             ]
+    end
+
+    test "a task with none answers an empty list", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      # Another task's file is not this one's.
+      attachment_fixture(task_fixture(ctx.cols["Ready"]))
+
+      assert attachments(ctx.phone, task.id) == []
+    end
+
+    test "they are listed oldest first, and by id within one second", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      at = fn second -> NaiveDateTime.new!(~D[2026-12-30], Time.new!(9, 0, second)) end
+
+      newest = attachment_fixture(task, %{inserted_at: at.(30)})
+      oldest = attachment_fixture(task, %{inserted_at: at.(10)})
+      second = attachment_fixture(task, %{inserted_at: at.(20)})
+      third = attachment_fixture(task, %{inserted_at: at.(20)})
+
+      assert ctx.phone |> attachments(task.id) |> Enum.map(& &1["id"]) ==
+               [oldest.id, second.id, third.id, newest.id]
+    end
+
+    test "a file on a comment is listed with that comment's id", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      [comment] = add_comments!(ctx.scope, task, 1)
+      attachment_fixture(task, %{comment: comment})
+
+      assert [%{"comment_id" => comment_id}] = attachments(ctx.phone, task.id)
+      assert comment_id == comment.id
+    end
+
+    test "who added it is their name, else their email address", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      unnamed = user_fixture()
+      attachment_fixture(task, %{uploaded_by: ctx.user})
+      attachment_fixture(task, %{uploaded_by: unnamed})
+
+      assert ctx.phone |> attachments(task.id) |> Enum.map(& &1["uploaded_by_name"]) ==
+               ["Sam Rivera", unnamed.email]
+    end
+
+    test "nobody is named once the account that added it is deleted", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      leaver = user_fixture(%{name: "Lee Verne"})
+      attachment_fixture(task, %{uploaded_by: leaver})
+      assert [%{"uploaded_by_name" => "Lee Verne"}] = attachments(ctx.phone, task.id)
+
+      Repo.delete!(leaver)
+
+      assert [%{"uploaded_by_name" => nil}] = attachments(ctx.phone, task.id)
+    end
+
+    test "no storage path and no byte of the file is in the answer", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      file = stored_attachment_fixture(task, "the bytes themselves", %{uploaded_by: ctx.user})
+
+      conn = api_get(ctx.phone, "/api/me/tasks/#{task.id}")
+
+      assert conn |> response(200) =~ file.filename
+      refute conn.resp_body =~ file.storage_key
+      refute conn.resp_body =~ "storage"
+      refute conn.resp_body =~ "the bytes themselves"
+      refute conn.resp_body =~ Base.encode64("the bytes themselves")
+    end
+
+    test "a member who cannot read the board gets 404, with or without files", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      attachment_fixture(task)
+      {_device, stranger} = device_with_tokens_fixture(user_scope_fixture(user_fixture()), %{})
+
+      assert stranger.access_token
+             |> api_get("/api/me/tasks/#{task.id}")
+             |> json_response(404) == @not_found
+    end
+
+    test "one read lists them, however many there are", ctx do
+      few = task_fixture(ctx.cols["Ready"])
+      many = task_fixture(ctx.cols["Ready"])
+      attachment_fixture(few, %{uploaded_by: ctx.user})
+      for _ <- 1..5, do: attachment_fixture(many, %{uploaded_by: user_fixture()})
+
+      count = fn task ->
+        {listed, sql} = sql_of(fn -> attachments(ctx.phone, task.id) end)
+        {length(listed), length(sql), Enum.count(sql, &(&1 =~ ~s(FROM "task_attachments")))}
+      end
+
+      assert {1, queries, 1} = count.(few)
+      assert {5, ^queries, 1} = count.(many)
+    end
+
+    test "a board outside the plan lists none and counts no refusal", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+      attachment_fixture(task)
+      enforce_plans()
+      attach_telemetry([:kanban, :plan, :feature_refused])
+
+      assert attachments(ctx.phone, task.id) == []
+      refute_received {:telemetry_event, _event, _measurements, _metadata}
+
+      into_org_workspace!(ctx.user, ctx.board)
+      assert [_kept] = attachments(ctx.phone, task.id)
+    end
+
+    test "a new task has none, and a repeated capture lists what it has by now", ctx do
+      body = capture_body(ctx.board)
+      key = Ecto.UUID.generate()
+
+      assert %{"data" => %{"id" => id, "attachments" => []}} =
+               ctx.phone |> capture(body, key) |> json_response(201)
+
+      file = Task |> Repo.get!(id) |> attachment_fixture()
+
+      assert %{"data" => %{"id" => ^id, "attachments" => [%{"id" => file_id}]}} =
+               ctx.phone |> capture(body, key) |> json_response(201)
+
+      assert file_id == file.id
     end
   end
 
@@ -1210,6 +1361,7 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
         })
 
       add_comments!(ctx.scope, task, 1)
+      attachment_fixture(task, %{uploaded_by: ctx.user})
       spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
 
       detail = ctx.phone |> api_get("/api/me/tasks/#{task.id}") |> json_response(200)
@@ -1218,6 +1370,7 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
       assert_schema(spec, detail["data"]["column"], "MeColumnRef")
       assert_schema(spec, hd(detail["data"]["key_files"]), "MeKeyFile")
       assert_schema(spec, hd(detail["data"]["comments"]), "TaskComment")
+      assert_schema(spec, hd(detail["data"]["attachments"]), "MeTaskAttachment")
 
       commented = ctx.phone |> comment(task.id, %{content: "hi"}) |> json_response(201)
       assert_schema(spec, commented, "TaskCommentEnvelope")

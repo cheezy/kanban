@@ -160,6 +160,10 @@ internal class OkHttpStrideApi(baseUrl: String, client: Call.Factory, private va
             mobile.attachPhotoToMyTask(id, photo, idempotencyKey = idempotencyKey)
         }
 
+    override suspend fun getMyTaskAttachment(id: Int, attachmentId: Int): File = call {
+        mobile.getMyTaskAttachment(id, attachmentId)
+    }
+
     override suspend fun commentOnMyTask(id: Int, request: MeCommentRequest): TaskCommentEnvelope = call {
         mobile.commentOnMyTask(id, request)
     }

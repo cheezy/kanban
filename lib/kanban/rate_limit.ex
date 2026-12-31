@@ -128,7 +128,10 @@ defmodule Kanban.RateLimit do
   `KanbanWeb.API.AttachmentActions`) per API token (`identity: "token:<id>"`,
   no IP), with `check/2` after the plan gate and before any lookup, so a
   leaked token cannot pull a board's files in bulk. A task holds at most 20
-  files, so the limit leaves room to fetch several whole tasks a minute.
+  files, so the limit leaves room to fetch several whole tasks a minute. The
+  app's downloads (`GET /api/me/tasks/:id/attachments/:attachment_id`) count
+  in the same bucket per device (`identity: "device:<id>"`), before anything
+  is looked up.
 
   `:import_rewrite` counts requests to the Jira import rewrite API
   (`GET /api/import_rewrites/:id`, its `/bundle` and `/files/:file_id`, and

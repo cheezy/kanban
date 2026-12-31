@@ -58,6 +58,7 @@ token has expired ([the version header](get_me.md#the-version-header)).
 | `POST /api/me/tasks/:id/move_to_backlog` | [Task actions](me_tasks.md) | Yes |
 | `POST /api/me/tasks` | [Task actions](me_tasks.md) | Yes |
 | `POST /api/me/tasks/:id/attachments` | [Attach a photo](me_task_attachments.md) | Yes |
+| `GET /api/me/tasks/:id/attachments/:attachment_id` | [Download a file](me_task_attachments.md#downloading-a-file) | Yes |
 | `GET /api/me/agents` | [The Agents tab](me_agents.md) | Yes |
 | `GET /api/me/goals/:id/after_goal` | [The Agents tab](me_agents.md) | Yes |
 | `GET /api/me/goals` | [The Goals list and Goal screen](me_goals.md) | Yes |
@@ -85,9 +86,11 @@ The Stride apps are an Organization feature, the `mobile_app` plan feature.
   route that reads or changes one board, task or goal also checks that board,
   so a person in an Organization still cannot use the app on a board outside
   it. The lists leave out boards the plan does not unlock.
-- **The photo upload** also needs the board's `attachments` feature, and is
-  refused without it with `"feature": "attachments"`
-  ([who may upload](me_task_attachments.md#who-may-upload)).
+- **The photo upload and the file download** also need the board's
+  `attachments` feature, and are refused without it with
+  `"feature": "attachments"` ([who may upload](me_task_attachments.md#who-may-upload),
+  [who may download](me_task_attachments.md#who-may-download)). A task's list of
+  files is then empty.
 
 A refusal is `403 Forbidden` with `"error": "plan_required"` and
 `"feature": "mobile_app"` ([the plan refusal](me_reviews.md#plans)). While paid

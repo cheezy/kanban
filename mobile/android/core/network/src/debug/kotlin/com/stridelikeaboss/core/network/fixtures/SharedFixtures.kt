@@ -20,6 +20,6 @@ internal object SharedFixtures {
         return stream.use { it.readBytes().decodeToString() }
     }
 
-    /** Whether [operationId] has a fixture; one with none answers with no body. */
+    /** Whether [operationId] has a fixture; one with none answers with no JSON body. */
     fun has(operationId: String): Boolean = SharedFixtures::class.java.getResource("/$operationId.json") != null
 }

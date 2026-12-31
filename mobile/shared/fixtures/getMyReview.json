@@ -15,7 +15,19 @@
         "id": 4800,
         "identifier": "G11",
         "title": "Ship the first app build"
-      }
+      },
+      "attachments": [
+        {
+          "id": 731,
+          "filename": "sync-button.jpg",
+          "content_type": "image/jpeg",
+          "byte_size": 2481133,
+          "sha256": "3f0a9b6c1d2e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
+          "comment_id": null,
+          "uploaded_at": "2026-12-30T14:05:09Z",
+          "uploaded_by_name": "Sam Rivera"
+        }
+      ]
     },
     "summary": "Adds the sign-in screen and its view model, with tests for both themes.",
     "verdicts": [

@@ -727,6 +727,42 @@ defmodule Kanban.AttachmentsTest do
     end
   end
 
+  describe "list_shown_attachments/3 (W3445)" do
+    test "is the task's list, for the board or its id", ctx do
+      %{id: id} = attachment_fixture(ctx.task, %{uploaded_by: ctx.modifier})
+      reader = scope(ctx.reader)
+
+      assert {:ok, [%{id: ^id, uploaded_by: %{} = uploader}]} =
+               Attachments.list_shown_attachments(reader, ctx.task, ctx.board)
+
+      assert uploader.id == ctx.modifier.id
+
+      assert {:ok, [%{id: ^id}]} =
+               Attachments.list_shown_attachments(reader, ctx.task, ctx.board.id)
+    end
+
+    test "is empty for a locked board, and counts no refusal", ctx do
+      task = ctx.personal_board |> column_fixture() |> task_fixture()
+      attachment_fixture(task)
+      attach_telemetry(@feature_refused)
+      owner = scope(ctx.owner)
+
+      assert {:ok, [_one]} = Attachments.list_shown_attachments(owner, task, ctx.personal_board)
+      enforce_plans()
+
+      assert Attachments.list_shown_attachments(owner, task, ctx.personal_board) == {:ok, []}
+      refute_received {:telemetry_event, @feature_refused, _measurements, _metadata}
+    end
+
+    test "is not_found for a stranger to the board", ctx do
+      attachment_fixture(ctx.task)
+
+      assert ctx.stranger
+             |> scope()
+             |> Attachments.list_shown_attachments(ctx.task, ctx.board) == {:error, :not_found}
+    end
+  end
+
   describe "list_task_attachments/2 and list_comment_attachments/2" do
     test "list_task_attachments returns task-level and comment-level attachments oldest first with comment_id",
          ctx do

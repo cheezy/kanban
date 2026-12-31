@@ -102,6 +102,9 @@ public interface StrideApi {
         idempotencyKey: String? = null
     ): MeTaskAttachmentResponse
 
+    /** The file's bytes, in a temporary file the caller deletes; its name is not the attachment's. */
+    public suspend fun getMyTaskAttachment(id: Int, attachmentId: Int): File
+
     public suspend fun commentOnMyTask(id: Int, request: MeCommentRequest): TaskCommentEnvelope
 
     public suspend fun moveMyTaskToBacklog(id: Int): MeMoveToBacklogResponse

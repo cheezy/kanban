@@ -6,8 +6,8 @@ defmodule KanbanWeb.API.MobileFixturesTest do
   Every `/api/me` and `/oauth` operation whose success response has a JSON
   body needs a fixture named `<operationId>.json`, holding that whole body.
   Each fixture must validate against the operation's response schema, with
-  no key the schema does not declare. A `204` response has no body, so it
-  needs no fixture.
+  no key the schema does not declare. A `204` response has no body, and a
+  file download (`*/*`, binary) no JSON one, so neither needs a fixture.
 
   When this test fails after a contract change, update the fixtures it names
   in the same task — see mobile/shared/fixtures/README.md.
@@ -20,6 +20,8 @@ defmodule KanbanWeb.API.MobileFixturesTest do
   # A path only: the files are read when the test runs, never at compile time.
   @fixtures_dir Path.expand("../../../../mobile/shared/fixtures", __DIR__)
   @http_methods ~w(get put post delete patch)
+  # The only success content of a route that sends a file's own bytes.
+  @file_body %{"*/*" => %{"schema" => %{"type" => "string", "format" => "binary"}}}
   @validation_line ~r/^\S+\.json(:| is not valid JSON| cannot be read)/
 
   setup_all do
@@ -28,10 +30,11 @@ defmodule KanbanWeb.API.MobileFixturesTest do
 
   # The /api/me and /oauth operations, grouped into those whose success
   # response has a JSON body (they need a fixture), those that answer 204
-  # with no body, and anything else, which the contract must settle first.
+  # with no body, those that answer a file's own bytes, and anything else,
+  # which the contract must settle first.
   defp fixture_operations(spec) do
     groups = spec |> api_operations() |> Enum.group_by(&classify/1)
-    Map.new([:required, :exempt, :undocumented], &{&1, Map.get(groups, &1, [])})
+    Map.new([:required, :exempt, :file, :undocumented], &{&1, Map.get(groups, &1, [])})
   end
 
   defp api_operations(spec) do
@@ -56,6 +59,7 @@ defmodule KanbanWeb.API.MobileFixturesTest do
 
   defp classify(%{schema: schema}) when is_map(schema), do: :required
   defp classify(%{status: "204", content: nil}), do: :exempt
+  defp classify(%{status: "200", content: content}) when content == @file_body, do: :file
   defp classify(_op), do: :undocumented
 
   defp success_response(spec, op) do
@@ -113,7 +117,9 @@ defmodule KanbanWeb.API.MobileFixturesTest do
 
   defp no_body_lines(undocumented) do
     for op <- undocumented,
-        do: "#{op.id} (#{op.label}) needs a JSON success body or a 204 with no content"
+        do:
+          "#{op.id} (#{op.label}) needs a JSON success body, a 204 with no content " <>
+            "or a file's bytes (*/*, binary)"
   end
 
   defp invalid_lines(spec, dir, files, by_file),
@@ -232,6 +238,39 @@ defmodule KanbanWeb.API.MobileFixturesTest do
                "signOutCurrentDevice.json names no operation with a JSON response body"
              ]
     end
+
+    @tag :tmp_dir
+    test "a file download needs no fixture, and one is stray", %{spec: spec, tmp_dir: dir} do
+      assert ["getMyTaskAttachment"] == spec |> fixture_operations() |> ids(:file)
+
+      File.cp_r!(@fixtures_dir, dir)
+      write_fixtures(dir, [{"getMyTaskAttachment.json", %{}}])
+
+      assert fixture_failures(spec, dir) == [
+               "getMyTaskAttachment.json names no operation with a JSON response body"
+             ]
+    end
+
+    test "a binary body beside another one, or of a named type, is not a file download",
+         %{spec: spec} do
+      success = [
+        "paths",
+        "/api/me/tasks/{id}/attachments/{attachment_id}",
+        "get",
+        "responses",
+        "200",
+        "content"
+      ]
+
+      binary = %{"schema" => %{"type" => "string", "format" => "binary"}}
+      named = put_in(spec, success, %{"image/png" => binary})
+      with_text = put_in(spec, success, %{"*/*" => binary, "text/plain" => %{}})
+
+      assert ["getMyTaskAttachment"] == named |> fixture_operations() |> ids(:undocumented)
+      assert ["getMyTaskAttachment"] == with_text |> fixture_operations() |> ids(:undocumented)
+    end
+
+    defp ids(operations, group), do: operations |> Map.fetch!(group) |> Enum.map(& &1.id)
 
     @tag :tmp_dir
     test "a fixture with a missing required field fails with its path", %{

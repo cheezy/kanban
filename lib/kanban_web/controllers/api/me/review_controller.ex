@@ -20,7 +20,9 @@ defmodule KanbanWeb.API.Me.ReviewController do
   A task that is not pending review, is on a board the person cannot write
   to, or an id that is not one, answers 404. `approvable_here` is computed
   for the requesting device's class. The data comes from
-  `Kanban.Reviews.get_reviewable_task/2` and `Kanban.Reviews.mobile_review/2`.
+  `Kanban.Reviews.get_reviewable_task/2` and `Kanban.Reviews.mobile_review/2`,
+  and the task's files from `Kanban.Attachments.list_shown_attachments/3`
+  (W3445): one more read, on this route only, never on the queue.
 
   `GET /api/me/reviews/:task_id/files/:index` (W2753, design §6.5) returns
   one file's highlighted diff and inline notes, from
@@ -66,6 +68,7 @@ defmodule KanbanWeb.API.Me.ReviewController do
   """
   use KanbanWeb, :controller
 
+  alias Kanban.Attachments
   alias Kanban.Decisions
   alias Kanban.Plans
   alias Kanban.RateLimit
@@ -91,8 +94,11 @@ defmodule KanbanWeb.API.Me.ReviewController do
   def show(conn, %{"task_id" => task_id}) do
     %{current_scope: scope, current_device: device} = conn.assigns
 
-    with {:ok, task} <- fetch_reviewable(scope, task_id) do
-      render(conn, :show, review: Reviews.mobile_review(task, device.device_class))
+    with {:ok, task} <- fetch_reviewable(scope, task_id),
+         {:ok, attachments} <-
+           Attachments.list_shown_attachments(scope, task, task.column.board) do
+      review = Reviews.mobile_review(task, device.device_class)
+      render(conn, :show, review: review, attachments: attachments)
     end
   end
 

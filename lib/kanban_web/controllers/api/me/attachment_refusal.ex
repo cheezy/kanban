@@ -1,7 +1,8 @@
 defmodule KanbanWeb.API.Me.AttachmentRefusal do
   @moduledoc """
-  Why the app's photo upload was refused (W3444), as an HTTP status and a
-  JSON body: `error`, the code the app matches on, and `message`, a sentence
+  Why the app's photo upload was refused (W3444), or why its board's plan or
+  storage could not give it a file it asked for (W3445), as an HTTP status and
+  a JSON body: `error`, the code the app matches on, and `message`, a sentence
   it can show as it is.
 
   The sentences are the web's own

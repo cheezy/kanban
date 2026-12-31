@@ -4,8 +4,10 @@ defmodule KanbanWeb.API.Me.TaskController do
   §6.1, §6.11, §7.10):
 
     * `GET /api/me/tasks/:id` returns one task, read-only: its title,
-      description, acceptance criteria, key files, security considerations
-      and its last 20 comments (`Kanban.Tasks.list_recent_comments/2`);
+      description, acceptance criteria, key files, security considerations,
+      its last 20 comments (`Kanban.Tasks.list_recent_comments/2`) and its
+      attachments (`Kanban.Attachments.list_shown_attachments/3`, W3445),
+      without their bytes;
     * `POST /api/me/tasks/:id/comments` adds a comment through the web's
       comment path (`Kanban.Tasks.create_comment/4`), the Reply on a released
       card;
@@ -35,6 +37,7 @@ defmodule KanbanWeb.API.Me.TaskController do
   """
   use KanbanWeb, :controller
 
+  alias Kanban.Attachments
   alias Kanban.Boards
   alias Kanban.Decisions
   alias Kanban.Plans
@@ -52,13 +55,20 @@ defmodule KanbanWeb.API.Me.TaskController do
     %{current_scope: scope} = conn.assigns
 
     with :ok <- check_user(scope),
-         {:ok, task, _board} <- task_for(scope, id, :read),
-         do: render_task(conn, task)
+         {:ok, task, board} <- task_for(scope, id, :read),
+         {:ok, attachments} <- Attachments.list_shown_attachments(scope, task, board),
+         do: render_task(conn, task, attachments)
   end
 
-  defp render_task(conn, task) do
+  defp render_task(conn, task, attachments) do
     {comments, has_more} = Tasks.list_recent_comments(task, @recent_comments)
-    render(conn, :show, task: task, comments: comments, has_more: has_more)
+
+    render(conn, :show,
+      task: task,
+      comments: comments,
+      has_more: has_more,
+      attachments: attachments
+    )
   end
 
   def comment(conn, %{"id" => id}) do
@@ -95,10 +105,20 @@ defmodule KanbanWeb.API.Me.TaskController do
            {:ok, task} <- capture_once(conn, scope, attrs) do
         conn
         |> put_status(:created)
-        |> render_task(task)
+        |> render_task(task, captured_attachments(scope, task))
       end
 
     in_device_locale(result)
+  end
+
+  # A new task has no files, but a retry with the same Idempotency-Key is
+  # answered with a task that may have some by now. The capture is saved, so a
+  # person who loses access at this very moment gets no files, not an error.
+  defp captured_attachments(scope, task) do
+    case Attachments.list_shown_attachments(scope, task, task.column.board_id) do
+      {:ok, attachments} -> attachments
+      {:error, _refused} -> []
+    end
   end
 
   defp capture_once(conn, scope, attrs) do

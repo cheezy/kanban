@@ -33,6 +33,7 @@ defmodule KanbanWeb.API.BoardReadAccessTest do
   # GET /api/me/reviews/:task_id/files/:index and
   # GET /api/me/notification_settings, GET /api/me/boards and
   # GET /api/me/boards/:id/columns/:name, GET /api/me/tasks/:id,
+  # GET /api/me/tasks/:id/attachments/:attachment_id (W3445),
   # GET /api/me/agents, GET /api/me/goals/:id/after_goal, GET /api/me/goals,
   # GET /api/me/goals/:id, GET /api/me/targets, GET /api/me/targets/:id,
   # GET /api/me/programs and GET /api/me/programs/:id (a device token, never a
@@ -54,6 +55,7 @@ defmodule KanbanWeb.API.BoardReadAccessTest do
     "/api/me/boards",
     "/api/me/boards/:id/columns/:name",
     "/api/me/tasks/:id",
+    "/api/me/tasks/:id/attachments/:attachment_id",
     "/api/me/agents",
     "/api/me/goals/:id/after_goal",
     "/api/me/goals",

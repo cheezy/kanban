@@ -3,12 +3,14 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
   use KanbanWeb.ConnCase, async: false
 
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
   alias Kanban.ApiTokens
@@ -202,7 +204,8 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
                  "id" => goal.id,
                  "identifier" => goal.identifier,
                  "title" => goal.title
-               }
+               },
+               "attachments" => []
              }
 
       assert data["summary"] == "Added the member list."
@@ -296,6 +299,86 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       assert data["task"]["goal"] == nil
     end
 
+    test "the task lists its attachments, oldest first, without their bytes (W3445)", ctx do
+      task = pending_task!(ctx.review)
+      newer = attachment_fixture(task, %{inserted_at: ~N[2026-12-30 15:00:00]})
+
+      older =
+        stored_attachment_fixture(task, "the bytes themselves", %{
+          filename: "before.png",
+          content_type: "image/png",
+          uploaded_by: user_fixture(%{name: "Sam Rivera"}),
+          inserted_at: ~N[2026-12-30 14:00:00]
+        })
+
+      conn = get_review(ctx.phone, task.id)
+      %{"data" => %{"task" => %{"attachments" => listed}}} = json_response(conn, 200)
+
+      assert Enum.map(listed, & &1["id"]) == [older.id, newer.id]
+
+      assert %{
+               "filename" => "before.png",
+               "content_type" => "image/png",
+               "byte_size" => 20,
+               "uploaded_at" => "2026-12-30T14:00:00Z",
+               "uploaded_by_name" => "Sam Rivera"
+             } = hd(listed)
+
+      refute conn.resp_body =~ older.storage_key
+      refute conn.resp_body =~ "the bytes themselves"
+    end
+
+    test "a task with no attachments lists none, whatever other tasks have (W3445)", ctx do
+      task = pending_task!(ctx.review)
+      attachment_fixture(pending_task!(ctx.review))
+
+      assert %{"data" => %{"task" => %{"attachments" => []}}} =
+               ctx.phone |> get_review(task.id) |> json_response(200)
+    end
+
+    test "a board outside the plan lists no attachments, and one inside it does (W3445)", ctx do
+      task = pending_task!(ctx.review)
+      attachment_fixture(task)
+      enforce_plans()
+
+      assert %{"data" => %{"task" => %{"attachments" => []}}} =
+               ctx.phone |> get_review(task.id) |> json_response(200)
+
+      into_org_workspace!(ctx.user, ctx.board)
+
+      assert %{"data" => %{"task" => %{"attachments" => [_file]}}} =
+               ctx.phone |> get_review(task.id) |> json_response(200)
+    end
+
+    test "the attachments are one read, and the queue reads none (W3445)", ctx do
+      attach_telemetry([:kanban, :repo, :query])
+      task = pending_task!(ctx.review)
+      for _ <- 1..3, do: attachment_fixture(task, %{uploaded_by: user_fixture()})
+      attachment_reads()
+
+      assert ctx.phone |> get_review(task.id) |> json_response(200)
+      assert attachment_reads() == 1
+
+      queue =
+        build_conn()
+        |> put_req_header("authorization", "Bearer " <> ctx.phone)
+        |> get("/api/me/reviews")
+
+      assert [_task] = json_response(queue, 200)["data"]
+      assert attachment_reads() == 0
+    end
+
+    # How many reads of attachments ran since the last call.
+    defp attachment_reads(count \\ 0) do
+      receive do
+        {:telemetry_event, [:kanban, :repo, :query], _measurements, %{query: sql}} ->
+          read? = sql =~ ~r/\ASELECT .* FROM "task_attachments"/
+          attachment_reads(if read?, do: count + 1, else: count)
+      after
+        0 -> count
+      end
+    end
+
     test "answers 404 for a task on a board the person can't see", ctx do
       other = user_fixture()
       other_board = board_fixture(other)
@@ -380,6 +463,7 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       task = pending_task!(ctx.review, reviewed_attrs())
       with_goal!(task, ctx.review)
       dependent!(ctx.review, task, :open)
+      attachment_fixture(task, %{uploaded_by: ctx.user})
 
       data = ctx.phone |> get_review(task.id) |> json_response(200) |> Map.fetch!("data")
       spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
@@ -387,6 +471,7 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       for {value, schema} <- [
             {data, "ReviewDetail"},
             {data["task"], "ReviewTask"},
+            {hd(data["task"]["attachments"]), "MeTaskAttachment"},
             {data["task"]["board"], "ReviewBoard"},
             {data["task"]["goal"], "ReviewGoal"},
             {hd(data["verdicts"]), "ReviewVerdict"},

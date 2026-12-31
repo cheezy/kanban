@@ -42,21 +42,17 @@ import com.stridelikeaboss.core.network.generated.models.UserDeviceResponse
 import com.stridelikeaboss.core.network.generated.models.UserDeviceUpdate
 import java.io.File
 import java.io.IOException
+import java.util.Base64
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Answers every [StrideApi] operation from `mobile/shared/fixtures`, for
- * previews and tests, decoding each body with the generated types as the real
- * client does. It is in debug builds only.
+ * Answers [StrideApi] from `mobile/shared/fixtures`, for previews and tests.
  *
- * [replacing] swaps the body of some operations, keyed by `operationId`, so a
- * test can show an empty list or a value the fixture lacks. The [unreachable]
- * ones fail with an [IOException], as a call does when the device is offline.
- * [onCall] hears each operation as it is called, before it answers or fails.
- * A key that names no operation fails at once, so a misspelt one cannot leave
- * a test passing on the default fixture; so does a replacement for an
- * operation that answers with no body.
+ * [replacing] swaps an operation's body, keyed by `operationId`; [unreachable]
+ * ones fail with an [IOException], as offline. A key that names no operation, or
+ * a replacement for one with no shared fixture, fails at once. [onCall] hears
+ * each operation as it is called, before it answers or fails.
  */
 public class FixtureStrideApi(
     private val replacing: Map<String, String> = emptyMap(),
@@ -67,7 +63,7 @@ public class FixtureStrideApi(
         val unknown = (replacing.keys + unreachable) - StrideApiOperations.ids
         require(unknown.isEmpty()) { "No StrideApi operation is named ${unknown.sorted().joinToString()}" }
         val bodiless = replacing.keys.filterNot(SharedFixtures::has)
-        require(bodiless.isEmpty()) { "${bodiless.sorted().joinToString()} answers with no body to replace" }
+        require(bodiless.isEmpty()) { "${bodiless.sorted().joinToString()} answers with no JSON body to replace" }
     }
 
     override suspend fun oauthToken(request: OAuthTokenRequest): OAuthTokenResponse = answer("oauthToken")
@@ -118,6 +114,14 @@ public class FixtureStrideApi(
 
     override suspend fun attachPhotoToMyTask(id: Int, photo: File, idempotencyKey: String?): MeTaskAttachmentResponse =
         answer("attachPhotoToMyTask")
+
+    override suspend fun getMyTaskAttachment(id: Int, attachmentId: Int): File {
+        call("getMyTaskAttachment")
+        return File.createTempFile("attachment", ".png").apply {
+            deleteOnExit()
+            writeBytes(Base64.getDecoder().decode(TINY_PNG))
+        }
+    }
 
     override suspend fun commentOnMyTask(id: Int, request: MeCommentRequest): TaskCommentEnvelope =
         answer("commentOnMyTask")
@@ -170,5 +174,11 @@ public class FixtureStrideApi(
         call(operationId)
         val body = replacing[operationId] ?: SharedFixtures.body(operationId)
         return SharedFixtures.json.decodeFromString(body)
+    }
+
+    private companion object {
+        /** One transparent pixel, for the download, which has no shared fixture. */
+        const val TINY_PNG =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
     }
 }

@@ -13,6 +13,40 @@ defmodule KanbanWeb.AttachmentStreamTest do
     def chunk(_payload, _body), do: {:error, :closed}
   end
 
+  describe "close/1" do
+    test "reads one chunk at most and closes the stream" do
+      parent = self()
+
+      chunks =
+        Stream.resource(
+          fn -> 1 end,
+          fn n ->
+            send(parent, {:pulled, n})
+            {["chunk"], n + 1}
+          end,
+          fn _n -> send(parent, :closed) end
+        )
+
+      assert AttachmentStream.close(chunks) == :ok
+      assert_received {:pulled, 1}
+      refute_received {:pulled, 2}
+      assert_received :closed
+    end
+
+    test "is :ok for the body of a HEAD and for an empty one" do
+      assert AttachmentStream.close(:head) == :ok
+      assert AttachmentStream.close([]) == :ok
+    end
+
+    test "is :ok for a stream that fails, whichever way it does" do
+      raises = Stream.map([1], fn _ -> raise File.Error, reason: :eio, path: "x" end)
+      exits = Stream.map([1], fn _ -> exit(:timeout) end)
+
+      assert AttachmentStream.close(raises) == :ok
+      assert AttachmentStream.close(exits) == :ok
+    end
+  end
+
   describe "send_attachment/4 when the client disconnects mid-stream" do
     test "stops pulling from storage, raises nothing and logs nothing" do
       attachment = %TaskAttachment{

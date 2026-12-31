@@ -64,7 +64,19 @@ locked panel without matching the message.
       "completed_by_agent": "Claude Opus 4.6",
       "time_spent_minutes": 45,
       "board": {"id": 55, "name": "Stride Development"},
-      "goal": {"id": 4800, "identifier": "G530", "title": "Organization console"}
+      "goal": {"id": 4800, "identifier": "G530", "title": "Organization console"},
+      "attachments": [
+        {
+          "id": 731,
+          "filename": "sync-button.jpg",
+          "content_type": "image/jpeg",
+          "byte_size": 2481133,
+          "sha256": "3f0a9b6c1d2e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
+          "comment_id": null,
+          "uploaded_at": "2026-12-30T14:05:09Z",
+          "uploaded_by_name": "Sam Rivera"
+        }
+      ]
     },
     "summary": "Added the member list and its query.",
     "verdicts": [
@@ -129,6 +141,11 @@ it, and `project_checks` counts its project checks by status.
 `behaviour_matrix` is the matrix the reviewer echoed back, as `/review` shows
 it, and is empty when it echoed none. A row's `type` is the kind of test it
 names, such as unit or integration, or `null` when the reviewer gave none.
+
+`task.attachments` lists the task's files, oldest first, as
+[the task's own answer](me_tasks.md#get-apimetasksid) does, and is `[]` when
+there are none. The bytes come from
+[the download](me_task_attachments.md#downloading-a-file).
 
 `exploratory.count` is always `null` today: no structured exploratory result is
 stored, and the completion notes are free text that is never parsed. The app
@@ -214,11 +231,11 @@ approval: see [Approve a review in the app](me_review_approval.md). The
 challenge request sends back `review_fingerprint` from this response
 unchanged. It is a SHA-256 fingerprint, in 64 lowercase hexadecimal
 characters, of what this screen shows that decides the approval: the task
-fields in `task`, the description, the submission's completion fields and the
-status of each entry in `verdicts`. When the task has changed since this
-response, the challenge answers `409 edited`, and the app reloads the review.
-Treat the value as opaque and compare it only for equality. To send
-the task back with feedback, see
+fields in `task` but not its `attachments`, the description, the submission's
+completion fields and the status of each entry in `verdicts`. When the task has
+changed since this response, the challenge answers `409 edited`, and the app
+reloads the review. Treat the value as opaque and compare it only for equality.
+To send the task back with feedback, see
 [Request changes on a review in the app](me_review_request_changes.md).
 
 ### Timestamps and holds_up

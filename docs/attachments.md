@@ -418,7 +418,9 @@ the error message.
   GIF or WebP, with the same rights, limits and storage as an upload here, and
   the photo shows on the task at once. The API is
   [POST /api/me/tasks/:id/attachments](api/me_task_attachments.md). A phone can
-  send 20 photos a minute.
+  send 20 photos a minute. A task and a review also list their files to the app,
+  with who added each and when, and any member of the board can
+  [download them there](api/me_task_attachments.md#downloading-a-file).
 - **Archived tasks.** The board's **Archive** page shows how many files an
   archived task has under its row, comment files included; open it to
   download them. No file can be uploaded or deleted there. A task's files

@@ -23,6 +23,7 @@ defmodule KanbanWeb.API.Me.ReviewJSON do
   alias Kanban.Reviews.Approval
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Tasks.Task
+  alias KanbanWeb.API.Me.AttachmentJSON
   alias KanbanWeb.API.Me.DecisionJSON
 
   @doc """
@@ -31,11 +32,19 @@ defmodule KanbanWeb.API.Me.ReviewJSON do
   """
   def index(%{items: items}), do: %{data: Enum.map(items, &DecisionJSON.item/1)}
 
-  @doc "The review screen's data, under `data`."
-  def show(%{review: review}) do
+  @doc """
+  The review screen's data, under `data`. The task also lists its
+  `attachments`, oldest first. They are records of their own, so a file added
+  while the review is open is no edit of the task: `review_fingerprint` does
+  not cover them.
+  """
+  def show(%{review: review, attachments: attachments}) do
+    attachments = Enum.map(attachments, &AttachmentJSON.attachment/1)
+
     data =
       review
       |> verdict_part()
+      |> put_in([:task, :attachments], attachments)
       |> Map.merge(detail_part(review))
       |> Map.merge(change_part(review))
 

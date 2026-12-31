@@ -2,7 +2,8 @@ defmodule KanbanWeb.AttachmentStream do
   @moduledoc """
   Streams a stored file's bytes into a response, shared by the browser
   routes (`KanbanWeb.AttachmentController`), the API download route
-  (`KanbanWeb.API.TaskAttachmentController`), the API route for a source
+  (`KanbanWeb.API.TaskAttachmentController`), the app's download route
+  (`KanbanWeb.API.Me.AttachmentController`), the API route for a source
   file of a Jira import's rewrite (`KanbanWeb.API.ImportRewriteController`)
   and the download of a Jira import's data archive
   (`KanbanWeb.ImportArchiveController`). The row is a
@@ -85,6 +86,22 @@ defmodule KanbanWeb.AttachmentStream do
         log_failure(attachment, reason)
         {:error, open_error(reason)}
     end
+  end
+
+  @doc """
+  Closes a body `open/2` opened that will not be sent, reading at most one
+  chunk of it. Always `:ok`: the caller is already answering with a refusal.
+  """
+  @spec close(body()) :: :ok
+  def close(:head), do: :ok
+
+  def close(chunks) do
+    _first = Enum.take(chunks, 1)
+    :ok
+  rescue
+    _exception -> :ok
+  catch
+    :exit, _reason -> :ok
   end
 
   @doc """

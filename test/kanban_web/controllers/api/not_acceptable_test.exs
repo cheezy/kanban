@@ -45,6 +45,7 @@ defmodule KanbanWeb.API.NotAcceptableTest do
 
   @any_accept_routes [
     get: "/api/tasks/1/attachments/1",
+    get: "/api/me/tasks/1/attachments/1",
     get: "/api/import_rewrites/1/files/1"
   ]
 

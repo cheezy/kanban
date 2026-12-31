@@ -5,6 +5,9 @@ photo of a whiteboard, on a task the person just captured. The photo is stored
 as an upload on the web is, and shows on the task's web page at once. A goal
 takes a photo too, and it shows on the goal's page.
 
+The app fetches the bytes of any of the task's files with
+[GET /api/me/tasks/:id/attachments/:attachment_id](#downloading-a-file).
+
 This is not an agent endpoint. Agents download a task's files with
 [GET /api/tasks/:id/attachments/:attachment_id](get_tasks_id_attachments_attachment_id.md),
 and no agent route uploads one.
@@ -74,7 +77,8 @@ the API is unchanged.
     "byte_size": 2481133,
     "sha256": "3f0a9b6c1d2e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
     "comment_id": null,
-    "uploaded_at": "2026-12-30T14:05:09Z"
+    "uploaded_at": "2026-12-30T14:05:09Z",
+    "uploaded_by_name": "Sam Rivera"
   }
 }
 ```
@@ -84,6 +88,10 @@ the API is unchanged.
 - `sha256` is the digest of the stored bytes, so the app can check that the
   photo arrived whole.
 - `comment_id` is always `null` here: the photo belongs to the task itself.
+- `uploaded_by_name` is the name of the person who added the file, or their
+  email address when they have set no name. It is `null` when that account was
+  deleted, and for a file a Jira import brought in with no person. Version 1.0
+  of the apps does not know the key, so the contract leaves it optional.
 
 ## Who may upload
 
@@ -201,3 +209,74 @@ For example, a photo that is too large:
 
 The errors every `/api/me` route can return are in
 [the person API](me.md#errors-every-route-can-return).
+
+## Downloading a file
+
+`GET /api/me/tasks/:id/attachments/:attachment_id` answers the bytes of one of
+the task's files: a photo, any other type the web takes, or a file on one of the
+task's comments. The ids, the size and the digest are in the `attachments` of
+[the task](me_tasks.md#get-apimetasksid) and of
+[the review](me_reviews.md#the-response).
+
+```bash
+curl "$STRIDE_API_URL/api/me/tasks/4830/attachments/731" \
+  -H "Authorization: Bearer $DEVICE_ACCESS_TOKEN" \
+  -o sync-button.jpg
+```
+
+`200 OK` with the bytes as the body, always the whole file, and the headers
+[the agents' download](get_tasks_id_attachments_attachment_id.md) sends:
+
+| Header | Value |
+|---|---|
+| `content-type` | The stored type when it is on the attachments allow-list (`application/json` as `application/json; charset=utf-8`), otherwise `application/octet-stream` |
+| `content-length` | The file's recorded size in bytes |
+| `content-disposition` | Always `attachment`, with the file's name: a plain ASCII `filename` and the full name, percent-encoded, in `filename*`. A quote or a line break in a name cannot end or split the header |
+| `x-content-type-options` | `nosniff` |
+| `content-security-policy` | `default-src 'none'; frame-ancestors 'none'; sandbox` |
+| `cache-control` | `private, no-store` |
+| `cross-origin-resource-policy` | `same-origin` |
+
+- Any `Accept` header is served. A refusal is JSON whatever the header says.
+- Check the size against `byte_size` and the SHA-256 digest against `sha256`,
+  and discard a file that does not match. A transfer that fails on the way ends
+  early, never as a complete response.
+- A `HEAD` request gets the same status and headers with no body.
+- The file's name and contents are written by a board member: treat both as
+  untrusted.
+
+### Who may download
+
+Any member of the task's board, read-only included, as on the web. The file is
+looked up by its own id, its task and the person's boards in one read. So a file
+of another task, on a board the person cannot read, or deleted since the list
+was read, answers the same `404` as an id that names no file.
+
+While paid plans are enforced, the board needs the `mobile_app` and the
+`attachments` features. On a board without `attachments` the lists are empty and
+a download is refused with `"feature": "attachments"`; the files are kept.
+
+A device can make 60 downloads a minute, refused ones and `HEAD` requests
+included.
+
+### Download check order
+
+1. the device's rate limit (`429`);
+2. the person's plan (`403 plan_required`, `feature` `mobile_app`);
+3. the task: one on a board the person holds access to (`404`);
+4. the board's plan for the app (`403 plan_required`, `feature` `mobile_app`);
+5. the board's plan for attachments (`403 plan_required`, `feature`
+   `attachments`);
+6. the file: one of this task's (`404`);
+7. the stored bytes (`404` when they are gone, `503` when storage fails);
+8. the device's sign-in, once more before the first byte (`401`).
+
+### Download errors
+
+| Status | `error` | When |
+|---|---|---|
+| `401` | | No token, or an unknown, expired or revoked one, or an agent API token; also a device revoked, or an account disabled, while the file was opened |
+| `403` | `plan_required` | The plan does not include the app or, with `feature` `attachments`, attachments |
+| `404` | `Not Found` | No such task or file for this person, or its stored bytes are gone |
+| `429` | `rate_limited` | The device made more than 60 downloads in a minute; `retry-after` holds the seconds to wait |
+| `503` | `storage_unavailable` | The server could not read the file; try again. `message` is in the device's language |

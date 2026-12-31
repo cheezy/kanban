@@ -41,7 +41,7 @@ defmodule KanbanWeb.API.Me.AttachmentControllerTest do
 
   @not_found %{"error" => "Not Found"}
   @signed_out %{"error" => "Invalid access token"}
-  @keys ~w(byte_size comment_id content_type filename id sha256 uploaded_at)
+  @keys ~w(byte_size comment_id content_type filename id sha256 uploaded_at uploaded_by_name)
   @locales ~w(de en es fr ja pt zh)
   @uploaded [:kanban, :attachment, :uploaded]
   @refused [:kanban, :attachment, :upload_refused]
@@ -121,6 +121,7 @@ defmodule KanbanWeb.API.Me.AttachmentControllerTest do
       assert data["byte_size"] == 2_000
       assert data["sha256"] == sha256_hex(bytes)
       assert data["comment_id"] == nil
+      assert data["uploaded_by_name"] == ctx.member.email
       assert {:ok, _at, 0} = DateTime.from_iso8601(data["uploaded_at"])
       assert get_resp_header(conn, "cache-control") == ["private, no-store"]
 

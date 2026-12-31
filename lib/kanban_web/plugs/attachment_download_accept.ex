@@ -1,7 +1,8 @@
 defmodule KanbanWeb.Plugs.AttachmentDownloadAccept do
   @moduledoc """
   Lets the routes that send a file's own bytes,
-  `GET /api/tasks/:id/attachments/:attachment_id` and
+  `GET /api/tasks/:id/attachments/:attachment_id`,
+  `GET /api/me/tasks/:id/attachments/:attachment_id` and
   `GET /api/import_rewrites/:id/files/:file_id`, serve a client whatever its
   `Accept` header says.
 
