@@ -12,7 +12,7 @@ A stored diff is also handed out only while that review can still happen. The ta
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `path` | string | Yes | Repo-relative file path (e.g., `lib/foo.ex`). Matches the path the plugin would put in `actual_files_changed`. |
+| `path` | string | Yes | File path from the top of the git repository (e.g., `lib/foo.ex`), also when the project is a folder below that top. Matches the path the plugin would put in `actual_files_changed`. |
 | `diff` | string | No | Unified-patch text for this file, truncated to the rule below. Omit for binary files (see below) and for legacy emit paths that do not capture diffs. |
 
 Example `PUT /api/tasks/:id/changed_files` body:
@@ -53,6 +53,8 @@ rename to lib/new.ex
 The hunks follow, and a file that was only renamed has none. The old path gets no entry of its own. A plugin that leaves a file out of the snapshot because it holds credentials MUST leave it out under its new name as well.
 
 For untracked new files that the agent created but never committed, plugins SHOULD enumerate them with `git ls-files --others --exclude-standard` and synthesize a unified-patch entry per file. The standard idiom is `git diff --no-index --no-color /dev/null <path>`, which emits a normal new-file unified patch (with `--- /dev/null` / `+++ b/<path>` headers) for text files and the `Binary files /dev/null and b/<path> differ` sentinel for binary files (use the binary placeholder string for the latter — see the **Binary files** section below).
+
+Git names tracked files from the top of the repository, but lists untracked files and reads a plain path from the folder it runs in. So plugins SHOULD run all of these commands from the top (`git rev-parse --show-toplevel`). Run from a project folder below it, the per-file commands find nothing for a tracked file, so its entry gets an empty diff, and an untracked file is listed under a path that does not start at the top. The snapshot covers the whole repository, so changes outside the project folder are part of it. It does not cover another git worktree or a nested repository: `git ls-files --others` lists one as a path that ends in `/`, which plugins SHOULD leave out.
 
 > **Why the working-tree form, not `<base>..HEAD`?** The earlier contract specified `git diff <base>..HEAD -- <path>`, which captures committed history only. Agents that complete a task without committing first (a common Claude Code pattern when work fits in a single conversation) produced empty snapshots under that form. The working-tree-relative form captures the agent's full working state at completion time and matches what the reviewer would see if they `git diff`'d the agent's branch locally.
 
