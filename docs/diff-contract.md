@@ -69,6 +69,8 @@ Rules:
 
   Consumers MUST therefore treat the value as *patch text* rather than assume a single patch: parse it line-by-line, or split on `diff --git` boundaries. Two consequences are worth stating because they surprise a naive parser — the blob hashes in successive `index` lines do **not** chain (each patch is relative to its own run's start), and the same `+++ b/<path>` header can appear more than once in one value.
 
+  The same holds for commits that came from upstream after the claim. A plugin SHOULD leave them out, whether a pull, a merge or a rebase brought them, and SHOULD NOT tell them apart by author name, because agents and people often share one git identity. A merge commit's difference from its first parent is everything the merge brought in, so a plugin SHOULD compare the task's commits with the upstream commit they were merged with or rebased onto instead. When it cannot tell whose a commit is, it SHOULD keep it: a diff that shows too much is safer than one that hides the task's work.
+
   The alternative, squashing the runs into one patch, would mean diffing across a range that includes the nested task's commits — which reintroduces exactly the cross-attribution D236 removed. Multiple patches is the honest encoding of "these, and only these, are the changes this task made".
 
   **This interacts with truncation, and not in the reviewer's favour.** The 500-line cap below applies to the **whole concatenated value**, and the uncommitted working-tree patch is appended **last** — so on a large multi-run file it is the first content lost. That is the change most likely to be what a reviewer actually wants to see. Plugins that can afford to be smarter should prefer truncating an earlier run over the trailing working-tree patch.
