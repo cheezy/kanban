@@ -31,13 +31,26 @@ Example `PUT /api/tasks/:id/changed_files` body:
 
 ## Encoding
 
-`diff` is **unified-patch text** — the same format produced by `git diff` with no special flags. The `diff` value represents whatever change exists between `<base>` and the agent's working tree at completion time, regardless of commit state — committed-since-base, staged-but-uncommitted, and modified-but-unstaged changes all surface in the same patch.
+`diff` is **unified-patch text** — the same format `git diff` produces when no user setting changes it. The `diff` value represents whatever change exists between `<base>` and the agent's working tree at completion time, regardless of commit state — committed-since-base, staged-but-uncommitted, and modified-but-unstaged changes all surface in the same patch.
 
 Plugins SHOULD generate the per-file diff for tracked changes with the working-tree-relative form:
 
 ```bash
-git diff <base> -- <path>
+git diff --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ -M <base> -- <path>
 ```
+
+The options keep the user's own git settings (`diff.external`, `color.ui`, `diff.noprefix`, `diff.mnemonicPrefix`) out of the patch, and keep git from running an external diff or text conversion program.
+
+For a renamed file, plugins SHOULD pass the old path as well as the new one. Git shows a rename only when it may read both; asked for the new path alone, it shows a new file with every line added. The entry's `path` is the new path, and the patch names the old one:
+
+```diff
+diff --git a/lib/old.ex b/lib/new.ex
+similarity index 97%
+rename from lib/old.ex
+rename to lib/new.ex
+```
+
+The hunks follow, and a file that was only renamed has none. The old path gets no entry of its own. A plugin that leaves a file out of the snapshot because it holds credentials MUST leave it out under its new name as well.
 
 For untracked new files that the agent created but never committed, plugins SHOULD enumerate them with `git ls-files --others --exclude-standard` and synthesize a unified-patch entry per file. The standard idiom is `git diff --no-index --no-color /dev/null <path>`, which emits a normal new-file unified patch (with `--- /dev/null` / `+++ b/<path>` headers) for text files and the `Binary files /dev/null and b/<path> differ` sentinel for binary files (use the binary placeholder string for the latter — see the **Binary files** section below).
 
@@ -46,7 +59,7 @@ For untracked new files that the agent created but never committed, plugins SHOU
 Rules:
 
 - UTF-8 encoded.
-- Includes the standard `--- a/<path>` (or `--- /dev/null` for new files) / `+++ b/<path>` headers and one or more `@@ ... @@` hunks.
+- Includes the standard `--- a/<path>` (or `--- /dev/null` for new files) / `+++ b/<path>` headers and one or more `@@ ... @@` hunks. A file that was only renamed has the rename header instead.
 - Line endings are preserved as the plugin captured them; the server does not normalize.
 - No syntax highlighting, no HTML, no ANSI color codes — plain text only.
 - A single path that's both committed-since-base AND further modified in the working tree appears exactly once in the snapshot, with a diff that reflects the final working-tree state.
@@ -90,7 +103,9 @@ Plugins MUST NOT attempt to produce a unified-patch diff for binary files (image
 [binary file — no diff captured]
 ```
 
-The UI renders this placeholder as a "binary file changed" notice with no preview. Detection of "binary" is the plugin's responsibility — `git diff --numstat` reports tracked binary files with `-\t-` as the line counts. For untracked new files, plugins can detect binary content by sniffing the `Binary files ... differ` line that `git diff --no-index --no-color /dev/null <path>` emits in place of a unified patch. `file --mime-encoding` can disambiguate edge cases.
+A renamed binary MAY carry git's header lines up to `rename to`, followed by the placeholder on a line of its own when the content changed too.
+
+The UI renders a `diff` that is this placeholder and nothing else as a "binary file changed" notice with no preview; header lines and the placeholder together are shown as text. Detection of "binary" is the plugin's responsibility — `git diff --numstat` reports tracked binary files with `-\t-` as the line counts. For untracked new files, plugins can detect binary content by sniffing the `Binary files ... differ` line that `git diff --no-index --no-color /dev/null <path>` emits in place of a unified patch. `file --mime-encoding` can disambiguate edge cases.
 
 Untracked new files that the plugin captures via the synthesized new-file patch (see the **Encoding** section above) appear in the snapshot with a `--- /dev/null` / `+++ b/<path>` header; untracked binaries use the placeholder string above just like tracked binaries.
 
