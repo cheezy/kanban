@@ -11,6 +11,7 @@ error allows the call with a note (fail open). It never prints transcript
 text, only skill names and paths.
 """
 
+import functools
 import glob
 import hashlib
 import json
@@ -23,6 +24,7 @@ import sys
 import time
 from datetime import datetime
 
+STARTED = time.monotonic()
 MAP = ".claude/skill-map.json"
 DOC = "docs/claude-skill-gate.md"
 # (folder, file endings, language, the agent that reviews those files before the task review)
@@ -222,10 +224,46 @@ def session_transcripts(data):
     return [p for p in [main] + sorted(subs) if os.path.isfile(p)]
 
 
-def line_at(mm, pos):
-    start = mm.rfind(b"\n", 0, pos) + 1
-    end = mm.find(b"\n", pos)
-    return start, (len(mm) if end < 0 else end)
+def newest_first(paths):
+    """The transcripts, the one written last first."""
+    return sorted(paths, key=os.path.getmtime, reverse=True)
+
+
+def written_since(paths, when):
+    """The transcripts written at or after when. A file is written after every entry in it
+    was made, so the others hold none from then on. Inside a file no such shortcut is safe:
+    a compaction writes kept entries again, hours out of order."""
+    return [p for p in paths if when is None or os.path.getmtime(p) >= when]
+
+
+SEARCH_BLOCK = 1 << 24
+
+
+def lines_with(path, *markers):
+    """(offset, line) for the lines of path that hold one of markers, the last line first.
+
+    Reads whole lines in blocks from the end and searches each block with bytes.find: a
+    session's transcripts reach gigabytes, and testing every line in Python, or mmap's own
+    search, took the gate past its hook's time limit (W3446)."""
+    with open(path, "rb") as f:
+        if os.fstat(f.fileno()).st_size == 0:
+            return
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            stop = len(mm)
+            while stop > 0:
+                start = mm.rfind(b"\n", 0, max(0, stop - SEARCH_BLOCK)) + 1
+                block = mm[start:stop]
+                found = {}
+                for marker in markers:
+                    pos = block.find(marker)
+                    while pos >= 0:
+                        end = block.find(b"\n", pos)
+                        end = len(block) if end < 0 else end
+                        found[block.rfind(b"\n", 0, pos) + 1] = end
+                        pos = block.find(marker, end)
+                for first in sorted(found, reverse=True):
+                    yield start + first, block[first:found[first]]
+                stop = start
 
 
 def parse(raw):
@@ -330,18 +368,17 @@ def skill_calls(entry):
     return calls
 
 
-def unrecognised_success(mm, after, call_id):
+def unrecognised_success(path, after, call_id):
     """True when a Skill call's result is in a shape this script does not know.
 
     The fallback for a change in how Claude Code records a load: the call's
     result exists, is no error, and is not the known success shape (which the
     scan counts on its own), so the load counts and the gate says why.
     """
-    pos = mm.find(b'"tool_use_id":"' + call_id.encode() + b'"', after)
-    if pos < 0:
-        return False
-    start, end = line_at(mm, pos)
-    entry = parse(mm[start:end])
+    marker = b'"tool_use_id":"' + call_id.encode() + b'"'
+    with open(path, "rb") as f:
+        f.seek(after)
+        entry = parse(next((raw for raw in f if marker in raw), b""))
     if not entry or loaded_name(entry):
         return False
     result = entry.get("toolUseResult")
@@ -362,38 +399,27 @@ def scan(path, stop_at_compaction=True):
     stop_at_compaction false it reads back to the task claim alone.
     """
     loads, guessed = {}, set()
-    with open(path, "rb") as f:
-        if os.fstat(f.fileno()).st_size == 0:
-            return loads, None, guessed
-        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
-            markers = [LOAD, TYPED, COMPACT, CLAIM, SKILL_CALL]
-            pos = {m: mm.rfind(m) for m in markers}
-            while True:
-                marker = max(markers, key=lambda m: pos[m])
-                if pos[marker] < 0:
-                    return loads, None, guessed
-                start, end = line_at(mm, pos[marker])
-                entry = parse(mm[start:end])
-                if entry:
-                    if stop_at_compaction and entry.get("type") == "system" and entry.get("subtype") == "compact_boundary":
-                        return loads, ("compaction", epoch(entry.get("timestamp"))), guessed
-                    if is_claim(entry):
-                        return loads, ("task claim", epoch(entry.get("timestamp"))), guessed
-                    name = loaded_name(entry)
-                    when = epoch(entry.get("timestamp"))
-                    if name and when is not None:
-                        key = norm(name)
-                        loads[key] = max(loads.get(key, when), when)
-                    for call_id, called in skill_calls(entry):
-                        key = norm(called)
-                        if when is None or loads.get(key, when - 1) >= when:
-                            continue
-                        if unrecognised_success(mm, end, call_id):
-                            loads[key] = when
-                            guessed.add(key)
-                for m in markers:
-                    if pos[m] >= start:
-                        pos[m] = mm.rfind(m, 0, start)
+    for start, raw in lines_with(path, LOAD, TYPED, COMPACT, CLAIM, SKILL_CALL):
+        entry = parse(raw)
+        if not entry:
+            continue
+        if stop_at_compaction and entry.get("type") == "system" and entry.get("subtype") == "compact_boundary":
+            return loads, ("compaction", epoch(entry.get("timestamp"))), guessed
+        if is_claim(entry):
+            return loads, ("task claim", epoch(entry.get("timestamp"))), guessed
+        name = loaded_name(entry)
+        when = epoch(entry.get("timestamp"))
+        if name and when is not None:
+            key = norm(name)
+            loads[key] = max(loads.get(key, when), when)
+        for call_id, called in skill_calls(entry):
+            key = norm(called)
+            if when is None or loads.get(key, when - 1) >= when:
+                continue
+            if unrecognised_success(path, start + len(raw), call_id):
+                loads[key] = when
+                guessed.add(key)
+    return loads, None, guessed
 
 
 def dispatches(entry, subagent_type):
@@ -417,25 +443,28 @@ def last_agent_run(path, subagent_type):
 
 
 def last_claim(path):
-    return last_entry(path, CLAIM, is_claim)
+    return last_entry(path, CLAIM, is_claim, b'"Bash"')
 
 
-def last_entry(path, marker, wanted):
-    """The time of the last entry holding marker that wanted() accepts, or None."""
-    with open(path, "rb") as f:
-        if os.fstat(f.fileno()).st_size == 0:
-            return None
-        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
-            end = len(mm)
-            while True:
-                pos = mm.rfind(marker, 0, end)
-                if pos < 0:
-                    return None
-                start, stop = line_at(mm, pos)
-                entry = parse(mm[start:stop])
-                if entry and wanted(entry):
-                    return epoch(entry.get("timestamp"))
-                end = start
+def session_claim(paths):
+    """The time of the latest task claim in any of paths, or None."""
+    latest = None
+    for path in newest_first(paths):
+        if latest is not None and os.path.getmtime(path) < latest:
+            break
+        when = last_claim(path)
+        if when is not None:
+            latest = when if latest is None else max(latest, when)
+    return latest
+
+
+def last_entry(path, marker, wanted, also=b""):
+    """The time of the last entry holding marker, and also, that wanted() accepts, or None."""
+    for _, raw in lines_with(path, marker):
+        entry = parse(raw) if also in raw else None
+        if entry and wanted(entry):
+            return epoch(entry.get("timestamp"))
+    return None
 
 
 # ---------------------------------------------------------------- the check
@@ -961,9 +990,9 @@ def pre_agent(root, data):
     transcripts = session_transcripts(data)
     if not transcripts:
         return context("pre-agent", "Skill gate: no transcript to check the review against; allowed.")
-    claim = max((t for t in (last_claim(p) for p in transcripts) if t), default=None)
+    claim = session_claim(transcripts)
     loads = {}
-    for found, _, _ in (scan(p, stop_at_compaction=False) for p in transcripts):
+    for found, _, _ in (scan(p, stop_at_compaction=False) for p in written_since(transcripts, claim)):
         for name, when in found.items():
             if claim is None or when > claim:
                 loads[name] = max(loads.get(name, when), when)
@@ -1232,28 +1261,19 @@ def design_table_rows(text):
 def android_boards_read(path, claim):
     """The Android<Name> boards read with the artifact tools at or after claim."""
     read = set()
-    with open(path, "rb") as f:
-        if os.fstat(f.fileno()).st_size == 0:
+    for _, raw in lines_with(path, ARTIFACT_READ):
+        entry = parse(raw)
+        if not entry:
+            continue
+        when = epoch(entry.get("timestamp"))
+        # An entry with no time (the tool list Claude Code records) names
+        # the tool but reads nothing, and must not end the search (W2835).
+        if when is None:
+            continue
+        if claim is not None and when < claim:
             return read
-        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
-            end = len(mm)
-            while True:
-                pos = mm.rfind(ARTIFACT_READ, 0, end)
-                if pos < 0:
-                    return read
-                start, stop = line_at(mm, pos)
-                end = start
-                entry = parse(mm[start:stop])
-                if not entry:
-                    continue
-                when = epoch(entry.get("timestamp"))
-                # An entry with no time (the tool list Claude Code records) names
-                # the tool but reads nothing, and must not end the search (W2835).
-                if when is None:
-                    continue
-                if claim is not None and when < claim:
-                    return read
-                read.update(boards_in(entry))
+        read.update(boards_in(entry))
+    return read
 
 
 def boards_in(entry):
@@ -1285,7 +1305,7 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
     if not changed:
         return None
     newest = max(os.path.getmtime(os.path.join(root, f)) for f in changed)
-    runs = [t for t in (last_agent_run(p, reviewer) for p in transcripts) if t]
+    runs = [t for t in (last_agent_run(p, reviewer) for p in written_since(transcripts, newest)) if t]
     if runs and max(runs) >= newest:
         return None
     return (
@@ -2106,7 +2126,8 @@ ELIXIR_CHECKS = (
     ("mix", "format", "--check-formatted"),
     ("mix", "credo", "--strict"),
 )
-# The pre-bash hook is killed at 10 s (.claude/settings.json); a warm run takes about 2 s.
+# The pre-bash hook is killed at 10 s (.claude/settings.json), so the checks end 8 s after the
+# gate started, the transcript search before them included; a warm run takes about 2 s.
 ELIXIR_CHECK_SECONDS = 8
 ELIXIR_OUTPUT_LINES = 10
 
@@ -2141,7 +2162,7 @@ def elixir_check_failure(root, files):
     override = os.environ.get(ELIXIR_CHECK_ENV)
     commands = [[override, *files]] if override else [[*check, *files] for check in ELIXIR_CHECKS]
     env = {**os.environ, "MIX_ENV": "test"}
-    deadline = time.monotonic() + ELIXIR_CHECK_SECONDS
+    deadline = STARTED + ELIXIR_CHECK_SECONDS
     for command in commands:
         try:
             done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=max(1, deadline - time.monotonic()))
@@ -2183,13 +2204,11 @@ def stated_file_count(text):
 
 def task_claim_time(data, identifier):
     """When the session's latest claim that returned identifier ran (epoch seconds), or None."""
-    markers = [('"identifier":"%s"' % identifier).encode(), ('\\"identifier\\":\\"%s\\"' % identifier).encode()]
-    times = []
-    for path in session_transcripts(data):
-        results = claim_result_ids(path, markers)
-        if results:
-            times += [t for call, t in claim_call_times(path).items() if call in results and t is not None]
-    return max(times, default=None)
+    latest = None
+    for path in claim_order(data):
+        if latest is None or os.path.getmtime(path) >= latest:
+            latest = max((t for t in (latest, *claim_times(path, identifier)) if t is not None), default=None)
+    return latest
 
 
 def approve_size(root, cwd, command):
@@ -2295,28 +2314,33 @@ def reviewer_rounds_since_claim(data, task=None, agent=TASK_REVIEWER):
     it. W2839's runner keeps its claim and six rounds in its own transcript, and they must
     not count against a later task's review, or a fix to an earlier task's work."""
     paths = session_transcripts(data)
-    claim = max((t for t in map(last_claim, paths) if t is not None), default=None)
+    claim = session_claim(paths)
     if claim is None:
         return 0
     rounds = set()
-    for path in paths:
-        dispatched, returned = set(), set()
-        with open(path, "rb") as f:
-            for raw in f:
-                if agent.encode() not in raw and b"tool_result" not in raw:
-                    continue
-                entry = parse(raw) or {}
-                if (epoch(entry.get("timestamp")) or 0) < claim:
-                    continue
-                for item in (entry.get("message") or {}).get("content") or []:
-                    if not isinstance(item, dict):
-                        continue
-                    if item.get("type") == "tool_result" and item.get("tool_use_id"):
-                        returned.add(item["tool_use_id"])
-                    elif reviews_task(item, task, agent):
-                        dispatched.add(item["id"])
-        rounds |= dispatched & returned
+    for path in written_since(paths, claim):
+        dispatched = {
+            item["id"]
+            for raw in (raw for _, raw in lines_with(path, agent.encode()) if b'"subagent_type"' in raw)
+            for item in items_since(raw, claim)
+            if reviews_task(item, task, agent)
+        }
+        if dispatched:
+            rounds |= dispatched & {
+                item.get("tool_use_id")
+                for _, raw in lines_with(path, *(i.encode() for i in dispatched))
+                for item in items_since(raw, claim)
+                if item.get("type") == "tool_result"
+            }
     return len(rounds)
+
+
+def items_since(raw, claim):
+    """The content items of a transcript line written at or after claim."""
+    entry = parse(raw) or {}
+    if (epoch(entry.get("timestamp")) or 0) < claim:
+        return []
+    return [i for i in (entry.get("message") or {}).get("content") or [] if isinstance(i, dict)]
 
 
 def reviews_task(item, task, agent=TASK_REVIEWER):
@@ -2330,47 +2354,41 @@ def reviews_task(item, task, agent=TASK_REVIEWER):
 
 def claimed_here(data, identifier):
     """True when a claim call in this session's transcripts got identifier back."""
-    markers = [('"identifier":"%s"' % identifier).encode(), ('\\"identifier\\":\\"%s\\"' % identifier).encode()]
-    for path in session_transcripts(data):
-        results = claim_result_ids(path, markers)
-        if results and claim_call_ids(path) & results:
-            return True
-    return False
+    return any(claim_times(path, identifier) for path in claim_order(data))
 
 
-def claim_result_ids(path, markers):
-    """The tool_use ids of results in path that hold one of markers."""
-    ids = set()
-    with open(path, "rb") as f:
-        for raw in f:
-            if not any(m in raw.replace(b": ", b":") for m in markers):
-                continue
-            entry = parse(raw)
-            for item in ((entry or {}).get("message") or {}).get("content") or []:
-                if isinstance(item, dict) and item.get("type") == "tool_result" and item.get("tool_use_id"):
-                    ids.add(item["tool_use_id"])
-    return ids
+def claim_order(data):
+    """The session's transcripts in the order to look for a claim: the subagents', the one
+    written last first, then the main one. A runner's claim is in its own small transcript,
+    and the main one is the largest."""
+    main, *subagents = session_transcripts(data) or [None]
+    return [*newest_first(subagents), *([main] if main else [])]
 
 
-def claim_call_ids(path):
-    """The ids of the Bash calls in path that run a task claim."""
-    return set(claim_call_times(path))
-
-
-def claim_call_times(path):
-    """{id: when it ran, epoch seconds or None} for the Bash calls in path that run a task claim."""
-    calls = {}
-    with open(path, "rb") as f:
-        for raw in f:
-            if CLAIM not in raw:
-                continue
-            entry = parse(raw)
-            if not entry or not is_claim(entry):
-                continue
-            for item in (entry.get("message") or {}).get("content") or []:
-                if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("id"):
-                    calls[item["id"]] = epoch(entry.get("timestamp"))
-    return calls
+@functools.lru_cache(maxsize=None)
+def claim_times(path, identifier):
+    """When each Bash claim call in path that returned identifier ran (None: no time)."""
+    name = identifier.encode()
+    returned = [b'"identifier":"' + name + b'"', b'\\"identifier\\":\\"' + name + b'\\"']
+    results = set()
+    for _, raw in lines_with(path, name + b'"', name + b'\\"'):
+        if b'"tool_result"' not in raw or not any(m in raw.replace(b": ", b":") for m in returned):
+            continue
+        for item in ((parse(raw) or {}).get("message") or {}).get("content") or []:
+            if isinstance(item, dict) and item.get("type") == "tool_result" and item.get("tool_use_id"):
+                results.add(item["tool_use_id"])
+    if not results:
+        return ()
+    times = []
+    ids = [i.encode() for i in results]
+    for _, raw in lines_with(path, CLAIM):
+        entry = parse(raw) if b'"Bash"' in raw and any(i in raw for i in ids) else None
+        if not entry or not is_claim(entry):
+            continue
+        for item in (entry.get("message") or {}).get("content") or []:
+            if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("id") in results:
+                times.append(epoch(entry.get("timestamp")))
+    return tuple(times)
 
 
 # The hook set is today's, not the one the task ran under: ./android_dev.sh runs before

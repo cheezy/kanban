@@ -680,6 +680,14 @@ EOF],
       assert review(ctx) == nil
     end
 
+    test "opens no transcript last written before the claim", ctx do
+      write_transcript(ctx, [])
+      ctx |> subagent_transcript("runner") |> File.write!(encode([claim(ctx, -200)]))
+      unreadable_transcript(ctx, "old", -300)
+
+      assert denied!(review(ctx)) =~ "not loaded since the task claim: stride-ios (not loaded)"
+    end
+
     test "refuses when a Swift file changed after the reviewer ran", ctx do
       write_transcript(
         ctx,
@@ -1864,6 +1872,37 @@ EOF],
       assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
     end
 
+    test "finds the claim and both reviews without opening a transcript older than the claim",
+         ctx do
+      approved_size_note(ctx, "W5", -50)
+      write_transcript(ctx, [])
+      ctx |> subagent_transcript("runner") |> File.write!(encode(two_reviews(ctx, "W5")))
+      unreadable_transcript(ctx, "old", -100)
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
+    test "takes the latest claim of the task when an older one stands after it", ctx do
+      approved_size_note(ctx, "W5", 50)
+      write_transcript(ctx, claimed(ctx, "W5", 100) ++ claimed(ctx, "W5", 0))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      assert claim_call(ctx) == nil
+    end
+
+    test "reads a claim in a line longer than one search block, and what stands after it", ctx do
+      ctx.root |> Path.join(".stride/.size-W5.md") |> File.rm!()
+      padding = String.duplicate("x", 17 * 1024 * 1024)
+      [call, result | reviews] = two_reviews(ctx, "W5")
+      long = put_in(result, ["toolUseResult"], %{"stdout" => padding})
+      last = %{"type" => "attachment", "content" => padding}
+      write_transcript(ctx, [call, long | reviews] ++ [last])
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
+    end
+
     test "refuses until a commit after the task changes the Android skills, agents or hooks",
          ctx do
       write_transcript(ctx, claimed(ctx, "W5", 0))
@@ -2844,6 +2883,21 @@ EOF],
     Path.join(dir, "agent-#{agent}.jsonl")
   end
 
+  # A gate that opens it fails, and a failing gate lets the call through. The time goes
+  # last: File.chmod!/2 sets it to now.
+  defp unreadable_transcript(ctx, agent, at) do
+    path = subagent_transcript(ctx, agent)
+    File.write!(path, "{}\n")
+    File.chmod!(path, 0o000)
+    File.touch!(path, unix(ctx, at))
+  end
+
+  defp two_reviews(ctx, task) do
+    claimed(ctx, task, 0) ++
+      returned_dispatch(ctx, "stride:task-reviewer", 10, "review #{task}") ++
+      returned_dispatch(ctx, "stride:task-reviewer", 20, "review #{task}, round 2")
+  end
+
   defp encode(entries), do: Enum.map_join(entries, &(Jason.encode!(&1) <> "\n"))
 
   defp loads(ctx, names, at),
@@ -3006,6 +3060,12 @@ EOF],
     dir = Path.join(ctx.root, ".stride")
     File.mkdir_p!(dir)
     dir |> Path.join(".size-#{task}.md") |> File.write!(text)
+  end
+
+  # A size record with the user's go-on, last written at that time.
+  defp approved_size_note(ctx, task, at) do
+    size_note(ctx, task, "about 20 files, tests and docs included\ngo on (user, 2026-12-31)\n")
+    ctx.root |> Path.join(".stride/.size-#{task}.md") |> File.touch!(unix(ctx, at))
   end
 
   # A branch of 3 files where the task estimated 1, with its size note written.

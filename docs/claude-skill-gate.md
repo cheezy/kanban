@@ -426,13 +426,12 @@ Once such a commit exists, the gate also checks the Elixir it brought (W3039):
 the `.ex` and `.exs` files that the commits since the `Completed task` commit
 changed, and that still exist, must pass `MIX_ENV=test mix format
 --check-formatted` and `MIX_ENV=test mix credo --strict`, run from the
-repository root within 8 seconds in all, inside the hook's 10-second limit. When either fails, the claim is
-refused with the files and the first ten lines of the output, and the fix goes
-in a new commit. A timeout, a missing `mix` or a commit with no Elixir lets the
-claim through. `SKILL_GATE_ELIXIR_CHECK` names one program to run on the files
+repository root and ended 8 seconds after the gate started, inside the hook's
+10-second limit. When either fails, the claim is refused with the files and the
+first ten lines of the output, and the fix goes in a new commit. A timeout, a
+missing `mix` or a commit with no Elixir lets the claim through. `SKILL_GATE_ELIXIR_CHECK` names one program to run on the files
 in place of the two commands, which the tests use because their repositories
-have no mix project. The `pre-bash` hook's `timeout` in `.claude/settings.json`
-is 180 seconds for this.
+have no mix project.
 
 The refusal comes before the claim reaches the server, so no task is claimed
 and `before_doing` does not run. To pass it, dispatch the
@@ -524,10 +523,17 @@ refusal, so a wrapper that let `python3`'s own exit code through would refuse
 every call when the script failed to start.
 
 The hooks exit 0 and time out after 10 to 15 seconds. The script never prints
-transcript text, only skill names and paths. On this repository's 1 GB
-session transcripts the check takes about 0.3 seconds, because it searches the
-file from its end for a few byte markers with `mmap` and parses only the lines
-that hold them.
+transcript text, only skill names and paths.
+
+A hook that runs out of time is cancelled and the call goes ahead unchecked, so
+the checks before a claim and before a task review must stay fast on a long
+session: one here has a 1 GB main transcript and 690 subagent transcripts of 2 GB
+together. The script searches a transcript from its end, in blocks, for a few byte
+markers and parses only the lines that hold them. It leaves out every transcript
+last written before the claim it looks at, since a file is written after the
+entries in it are made. Inside a file it never stops at an older entry: a
+compaction writes kept entries again, hours out of order. On that session the
+claim check takes 2 to 6 seconds, where it took 47 before.
 
 If Claude Code changes how it writes a skill load into the transcript, the
 fallback in When a load counts still finds the `Skill` call and adds its note.
