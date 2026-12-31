@@ -23,13 +23,16 @@ defmodule Kanban.Imports.Undo do
        those in that order and then clears the user from the boards' rows,
        finishes first or waits instead of deadlocking with the board deletes.
        Then it locks the run and refuses unless it is still `imported`;
-    2. cancels the run's queued and running jobs (`ImportWorker`,
+    2. refuses with `:legal_hold` when a legal hold covers one of the boards
+       it would delete (`Kanban.Imports.Undo.Refusal`), before a job is
+       cancelled or a name is asked for;
+    3. cancels the run's queued and running jobs (`ImportWorker`,
        `FetchWorker`, `AttachmentWorker`, `RewriteFileWorker` and
        `TaskFileWorker`, by the run id in their args), before anything is
        deleted. An `AttachmentWorker` storing a file holds the run's row
        until it commits, so the undo waited for it, and later ones find the
        run undone (`Kanban.Attachments.ImportFile`);
-    3. locks the run's boards, its rewrites, and then everything on the
+    4. locks the run's boards, its rewrites, and then everything on the
        boards (`Kanban.Imports.Undo.Locks`), so a sign-off writing to one of
        the boards finishes first and its tasks are deleted with the board,
        and a later one finds its rewrite gone (`:stale`). Someone deleting,
@@ -37,29 +40,30 @@ defmodule Kanban.Imports.Undo do
        finishes first or waits, instead of deadlocking with the deletes
        below. Once it has the rewrites it cancels the jobs once more, for
        the `TaskFileWorker` such a sign-off enqueued;
-    4. counts the changes again under those locks, and refuses with
+    5. counts the changes again under those locks, and refuses with
        `:confirmation_required` when there are some and `:confirm_name` is
        not the name the preview asked for;
-    5. moves the run from `imported` to `undone` with a compare-and-set
+    6. moves the run from `imported` to `undone` with a compare-and-set
        update (`Kanban.Imports.Queries.transition_run/3`), so of two Undo
        clicks one wins and the other gets `:stale`;
-    6. enqueues the refresh of the daily throughput the import wrote, and the
+    7. enqueues the refresh of the daily throughput the import wrote, and the
        forecasts of the targets that had a goal on one of the boards
        (`Kanban.Imports.ThroughputRefresh.enqueue_undo/2`), while the links
        and the goals that name them are still there. Both jobs exist only once
        the undo commits;
-    7. deletes the run's `import_source_links` (through its rewrites) and
+    8. deletes the run's `import_source_links` (through its rewrites) and
        `import_task_links` rows (the review's H3: a link left behind would
        make a re-import of the same scope write nothing), then each board
        the run created and everything on it, through
-       `Kanban.LegalHolds.Enforcement.guard/2`, so a board under a legal hold
-       refuses the whole undo with `:legal_hold`. No other board is touched.
+       `Kanban.LegalHolds.Enforcement.guard/2`, so a hold placed since step 2
+       still refuses the whole undo with `:legal_hold`. No other board is
+       touched.
        The files copied onto the tasks and the source files the rewrites
        still hold go with their board, and the `AFTER DELETE` trigger of each
        table queues their blobs for removal
        (`Kanban.Attachments.BlobDeletion`). Nothing is queued to copy them
        again, and a retry of the failed ones finds the run undone;
-    8. purges what is left of the run's staging, deletes what its report kept
+    9. purges what is left of the run's staging, deletes what its report kept
        of it (`Kanban.Imports.Report.Ledger`) and its archive
        (`Kanban.Imports.Archive`), whose file is then queued for removal in
        the same way, and writes the `import_run_undone` audit row.
@@ -68,6 +72,10 @@ defmodule Kanban.Imports.Undo do
   deleted board's page is told it changed, and `[:kanban, :import,
   :run_undone]` and `[:kanban, :board, :deleted]` go out. No notification,
   email, push or webhook is sent.
+
+  A refusal for a legal hold rolls all of that back, the cancelled jobs
+  included, and is then recorded on the run and in the audit log
+  (`Kanban.Imports.Undo.Refusal.refuse/4`).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -92,6 +100,7 @@ defmodule Kanban.Imports.Undo do
   alias Kanban.Imports.ThroughputRefresh
   alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Undo.Locks
+  alias Kanban.Imports.Undo.Refusal
   alias Kanban.Imports.Workers.AttachmentWorker
   alias Kanban.Imports.Workers.FetchWorker
   alias Kanban.Imports.Workers.ImportWorker
@@ -143,7 +152,8 @@ defmodule Kanban.Imports.Undo do
   Returns `{:ok, run}` with the run now `undone`, or `{:error, reason}`:
   `:confirmation_required` when Stride-side changes were made and
   `:confirm_name` does not match the preview's `confirm_name`, `:legal_hold`
-  when a board is under a legal hold, or a run error
+  when a board is under a legal hold (nothing is cancelled or deleted, and the
+  refusal is recorded), or a run error
   (`t:Kanban.Imports.run_error/0`: a refusal, `:invalid_transition` for a run
   that is not `imported`, `:stale` when another request moved it first, or
   `:workspace_archived`). Options: `:surface` (default `:context`) and
@@ -153,18 +163,29 @@ defmodule Kanban.Imports.Undo do
   def undo(scope, %Run{} = run, opts \\ []) do
     with :ok <- imported(run),
          {:ok, actor, workspace} <- rights(scope, run, opts) do
-      fn -> undo_locked(run, actor, workspace, opts) end
-      |> in_transaction()
-      |> broadcast()
+      transact_undo(run, actor, workspace, opts)
     end
   end
 
-  defp broadcast({:ok, undone}) do
+  defp transact_undo(run, actor, workspace, opts) do
+    fn -> undo_locked(run, actor, workspace, opts) end
+    |> in_transaction()
+    |> settle(run, actor, workspace)
+  end
+
+  # After the transaction: a refusal written inside it would roll back with it.
+  defp settle({:ok, undone}, _run, _actor, _workspace) do
     Fetch.broadcast(undone)
     {:ok, undone}
   end
 
-  defp broadcast({:error, _reason} = error), do: error
+  defp settle({:error, {:held, _refusal} = held}, run, actor, workspace),
+    do: Refusal.refuse(held, run, actor, workspace)
+
+  defp settle({:error, :legal_hold}, run, actor, workspace),
+    do: Refusal.refuse(:legal_hold, run, actor, workspace)
+
+  defp settle({:error, _reason} = error, _run, _actor, _workspace), do: error
 
   defp imported(%Run{status: :imported}), do: :ok
   defp imported(_run), do: {:error, :invalid_transition}
@@ -202,6 +223,7 @@ defmodule Kanban.Imports.Undo do
   defp undo_locked(run, actor, workspace, opts) do
     with :ok <- lock_accounts(run, workspace),
          {:ok, locked} <- lock_imported(run),
+         :ok <- Refusal.check_holds(locked, actor),
          :ok <- stop_work(locked),
          preview = build_preview(locked),
          :ok <- confirmed(preview, Keyword.get(opts, :confirm_name)) do
@@ -243,7 +265,7 @@ defmodule Kanban.Imports.Undo do
     end
   end
 
-  # Steps 2 and 3 of the moduledoc: a sign-off the lock waited for enqueued a
+  # Steps 3 and 4 of the moduledoc: a sign-off the lock waited for enqueued a
   # job after the first cancel.
   defp stop_work(run) do
     with :ok <- cancel_jobs(run),
@@ -296,9 +318,8 @@ defmodule Kanban.Imports.Undo do
   end
 
   defp delete_board(board_id, actor) do
-    context = %{user_id: actor.id, entity_type: :board, entity_id: board_id, board_id: board_id}
-
-    context
+    board_id
+    |> Refusal.context(actor)
     |> Enforcement.guard(fn -> Repo.delete(%Board{id: board_id}) end)
     |> tap(&after_board_deleted(&1, actor))
   end

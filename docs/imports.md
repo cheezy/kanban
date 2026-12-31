@@ -732,8 +732,14 @@ confirmation lists the boards and anything that has changed on them since the
 import, such as added tasks, comments or tokens; if anything has, you type
 the first board's name to confirm. An imported task you moved to another board
 is one of those changes: it stays on that board with the files it already has,
-but files still to be copied onto it stay in Jira. A board under a legal hold stops the whole
-undo. The saved connection is kept. An undone run cannot be imported again.
+but files still to be copied onto it stay in Jira. The saved connection is kept.
+An undone run cannot be imported again.
+
+A legal hold on a board the run created, on its workspace or on the
+Organization stops the whole undo: no job is cancelled and nothing is deleted.
+The run stays imported, its page says when and why the undo was refused, and
+the refusal is in the audit log as `import_undo_refused`. Once the
+[hold is released](retention-and-legal-hold.md), you can undo the import.
 
 ## Importing again
 
@@ -757,6 +763,7 @@ page. The work already imported for that epic stays.
   rebuilt, a source
   file downloaded, the draft
   submitted, sent back or discarded, each rewrite signed off or left in Jira,
+  an undo refused because of a legal hold,
   and every action refused because the person is not an org-admin. A
   background job uses the rights of the person who created the import, so when
   they stop being an org-admin the refusal names them, whoever pressed the

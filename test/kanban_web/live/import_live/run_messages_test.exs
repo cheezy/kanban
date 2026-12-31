@@ -35,6 +35,19 @@ defmodule KanbanWeb.ImportLive.RunMessagesTest do
     assert allowed.(&RunMessages.undoable?/1) == [:imported]
   end
 
+  test "undo_refusal/1 says when and why, for an imported run only" do
+    refusal = %{"reason" => "legal_hold", "at" => "2026-12-31T10:05:00Z"}
+    run = %{status: :imported, progress: %{"undo_refused" => refusal}}
+
+    message = RunMessages.undo_refusal(run)
+
+    assert message =~ KanbanWeb.LocalTime.format(~U[2026-12-31 10:05:00Z], :datetime)
+    assert message =~ "under a legal hold"
+    assert message =~ "Nothing was cancelled or deleted."
+    assert RunMessages.undo_refusal(%{run | status: :undone}) == nil
+    assert RunMessages.undo_refusal(%{run | progress: %{}}) == nil
+  end
+
   test "the two refusals of a dialog left behind differ" do
     assert RunMessages.undo_too_late() == "This import can no longer be undone."
     assert RunMessages.leave_too_late() == "This rewrite can no longer be left in Jira."

@@ -39,7 +39,8 @@ defmodule KanbanWeb.ImportLive.Show do
   on them in Stride, asking for the first board's name when anything has;
   then `Kanban.Imports.undo_run/3` re-reads the user and the role and undoes
   it. A run or a rewrite that moves on while its dialog is open closes the
-  dialog, and the page says why. **Download all Jira data** is
+  dialog, and the page says why. An Undo a legal hold refused stays on the
+  page with its reason, until the import is undone. **Download all Jira data** is
   `KanbanWeb.ImportLive.ArchiveSection`.
 
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
@@ -408,14 +409,12 @@ defmodule KanbanWeb.ImportLive.Show do
     end
   end
 
+  # The run keeps the refusal, so reading it again shows it on the page.
   defp undone({:error, :legal_hold}, socket, _typed) do
-    {:noreply,
-     socket
-     |> close_undo()
-     |> put_flash(
-       :error,
-       gettext("A board of this import is under a legal hold, so the import cannot be undone.")
-     )}
+    moved_on(
+      socket,
+      gettext("A board of this import is under a legal hold, so the import cannot be undone.")
+    )
   end
 
   defp undone({:error, :workspace_archived}, socket, _typed) do
@@ -473,7 +472,7 @@ defmodule KanbanWeb.ImportLive.Show do
   # of reach.
   defp retried({:error, _hidden}, socket), do: {:noreply, refuse_hidden(socket)}
 
-  # The run has moved on: show it as it is now, with `message`.
+  # The run has changed: show it as it is now, with `message`.
   defp moved_on(socket, message),
     do: {:noreply, socket |> close_undo() |> put_flash(:error, message) |> show_current()}
 

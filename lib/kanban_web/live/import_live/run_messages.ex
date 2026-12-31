@@ -5,6 +5,9 @@ defmodule KanbanWeb.ImportLive.RunMessages do
   """
   use Gettext, backend: KanbanWeb.Gettext
 
+  alias Kanban.Imports.Undo.Refusal
+  alias KanbanWeb.LocalTime
+
   @doc "Whether the page offers **Cancel**."
   @spec cancellable?(%{status: atom()}) :: boolean()
   def cancellable?(%{status: status}), do: status in [:draft, :fetching, :fetched]
@@ -16,6 +19,23 @@ defmodule KanbanWeb.ImportLive.RunMessages do
   @doc "Why an Undo is refused, or its dialog closed, once the run moved on."
   @spec undo_too_late() :: String.t()
   def undo_too_late, do: gettext("This import can no longer be undone.")
+
+  @doc """
+  When and why the last Undo of an import that can still be undone was
+  refused (`Kanban.Imports.Undo.Refusal.last/1`), or nil when none was.
+  """
+  @spec undo_refusal(%{status: atom(), progress: map() | nil}) :: String.t() | nil
+  def undo_refusal(%{status: :imported} = run), do: run |> Refusal.last() |> refusal_message()
+  def undo_refusal(_run), do: nil
+
+  defp refusal_message(nil), do: nil
+
+  defp refusal_message(%{reason: :legal_hold, at: at}) do
+    gettext(
+      "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone.",
+      time: LocalTime.format(at, :datetime)
+    )
+  end
 
   @doc "Why Leave in Jira is refused, or its dialog closed, once the rewrite moved on."
   @spec leave_too_late() :: String.t()

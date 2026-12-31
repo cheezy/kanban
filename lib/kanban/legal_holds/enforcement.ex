@@ -58,6 +58,9 @@ defmodule Kanban.LegalHolds.Enforcement do
           required(:board_id) => pos_integer()
         }
 
+  @typedoc "What a refusal records: see `refusal/1`."
+  @type refusal :: %{entity_type: atom(), metadata: keyword()}
+
   @typedoc "A delete: `{:ok, value}` or `{:error, reason}`."
   @type delete_fun :: (-> {:ok, term()} | {:error, term()})
 
@@ -99,12 +102,26 @@ defmodule Kanban.LegalHolds.Enforcement do
   `{:error, :legal_hold}`.
   """
   @spec refuse(context()) :: {:error, :legal_hold}
-  def refuse(%{entity_type: type} = ctx) when type in @entity_types do
+  def refuse(ctx), do: ctx |> refusal() |> refuse_as()
+
+  @doc """
+  What refusing `ctx` now would record, with the holds and the Organization
+  as they are now. For a caller that refuses inside a transaction it then
+  rolls back, and records the refusal with `refuse_as/1` after that: by then
+  the hold may have been released.
+  """
+  @spec refusal(context()) :: refusal()
+  def refusal(%{entity_type: type} = ctx) when type in @entity_types,
+    do: %{entity_type: type, metadata: metadata(ctx)}
+
+  @doc "Records a refusal read by `refusal/1`, as `refuse/1` does."
+  @spec refuse_as(refusal()) :: {:error, :legal_hold}
+  def refuse_as(%{entity_type: type, metadata: metadata}) do
     Kanban.Telemetry.emit([:kanban, :legal_hold, :deletion_refused], %{count: 1}, %{
       entity_type: type
     })
 
-    ctx |> metadata() |> record()
+    record(metadata)
     {:error, :legal_hold}
   end
 

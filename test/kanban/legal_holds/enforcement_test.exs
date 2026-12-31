@@ -262,6 +262,27 @@ defmodule Kanban.LegalHolds.EnforcementTest do
     end
   end
 
+  describe "refusal/1 and refuse_as/1" do
+    test "record the hold read by refusal/1, though it was released since",
+         %{user: user, task: task} = setup do
+      attach_telemetry([@refused])
+      %{board: board, hold: hold} = held_board_fixture(setup.board, user)
+
+      refusal = user |> ctx(:task, task.id, board.id) |> Enforcement.refusal()
+
+      assert deletion_refusals() == []
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+
+      release_legal_hold_fixture(hold, user)
+      assert Enforcement.refuse_as(refusal) == {:error, :legal_hold}
+
+      assert_received {:telemetry_event, @refused, %{count: 1}, %{entity_type: :task}}
+      assert [%{metadata: metadata}] = deletion_refusals()
+      assert metadata["entity_id"] == task.id
+      assert metadata["hold_ids"] == [hold.id]
+    end
+  end
+
   describe "held_board?/1" do
     test "held_board?/1 agrees with board_legal_hold_active for Organization, workspace, board, released and unheld cases",
          %{user: user} do

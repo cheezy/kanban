@@ -166,6 +166,14 @@
         </.button>
       </div>
 
+      <p
+        :if={undo_refusal(@run)}
+        id="import-run-undo-refused"
+        style="margin: 14px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {undo_refusal(@run)}
+      </p>
+
       <div :if={undoable?(@run)} style="margin-top: 14px;">
         <.button id="undo-import" phx-click="confirm_undo">
           {gettext("Undo import")}

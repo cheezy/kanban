@@ -23841,3 +23841,14 @@ msgstr "Ein Agent schreibt die nicht begonnenen Vorgänge jedes Epics in Stride-
 #, elixir-autogen, elixir-format
 msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
 msgstr "Arbeit, die in Jira noch nicht begonnen wurde, wird nur durch eine Neufassung im eigenen Agenten Ihres Teams mit dem Stride-Import-Plugin übernommen. Unterstützte Agenten: %{agents}."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Undo of a Jira import refused"
+msgstr "Rückgängigmachen eines Jira-Imports abgelehnt"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
+msgstr "Das Rückgängigmachen wurde am %{time} abgelehnt, weil ein Board dieses Imports einer rechtlichen Aufbewahrungspflicht unterlag. Es wurde nichts abgebrochen oder gelöscht. Sobald die Aufbewahrungspflicht aufgehoben ist, kann der Import rückgängig gemacht werden."

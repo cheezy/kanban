@@ -1598,7 +1598,11 @@ boards now: board ownership can be handed on after an import, and
 `Boards.delete_board` refuses anyone but the owner, so undo has its own check
 ([§19](#19-permissions-and-plans)). In Phase 1, which has no Finish, undo stays
 offered for as long as the run exists, and the confirmation below is what
-guards it. Undo first cancels the run's queued and running jobs (import,
+guards it. Undo first checks for a legal hold on the boards it would delete:
+if one is held, it cancels and deletes nothing, the run stays `imported` with
+the refusal and its reason in its progress map (`undo_refused`), which the run
+page shows, and `import_undo_refused` is written. Otherwise it cancels the
+run's queued and running jobs (import,
 retry, re-sync, file copies) and takes the run's status guard
 ([§4](#4-the-import-at-a-glance)).
 
@@ -3124,6 +3128,7 @@ acted, or no user for the automatic credential expiry.
 | `import_archive_downloaded` | `user_id`, `run_id` | **Download all Jira data** is served; a `HEAD` is not |
 | `import_report_downloaded` | `user_id`, `run_id`, `format` (`json`, `csv`) | The report is served as a file; a `HEAD` is not |
 | `import_run_undone` | `user_id`, `run_id`, `board_count`, `task_count` | **Undo import** |
+| `import_undo_refused` | `user_id`, `run_id`, `reason` (`legal_hold`) | **Undo import** is refused because a board of the run is under a legal hold; `legal_hold_deletion_refused`, written beside it, names the board and the holds |
 | `import_bundle_fetched` | `user_id`, `run_id`, `rewrite_id`, `token_id` | A bundle is served |
 | `import_rewrite_file_downloaded` | `user_id`, `run_id`, `rewrite_id`, `file_id`, `token_id` | A source file is served |
 | `import_draft_submitted` | `user_id`, `run_id`, `rewrite_id`, `token_id`, `task_count` | A draft is accepted |

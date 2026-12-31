@@ -23836,3 +23836,14 @@ msgstr "Un agente reescribe las incidencias no iniciadas de cada épica como tar
 #, elixir-autogen, elixir-format
 msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
 msgstr "El trabajo que no se ha iniciado en Jira solo se traslada mediante una reescritura en el propio agente de tu equipo con el plugin de importación de Stride. Agentes compatibles: %{agents}."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Undo of a Jira import refused"
+msgstr "Se rechazó deshacer una importación de Jira"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
+msgstr "Se rechazó deshacer la importación el %{time} porque uno de sus tableros estaba bajo una retención legal. No se canceló ni se eliminó nada. Una vez liberada la retención, la importación se puede deshacer."

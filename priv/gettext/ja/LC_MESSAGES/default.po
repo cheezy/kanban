@@ -23663,3 +23663,14 @@ msgstr "エージェントが各エピックの未着手の課題を Stride の�
 #, elixir-autogen, elixir-format
 msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
 msgstr "Jira で未着手の作業は、Stride インポートプラグインを使ったチーム自身のエージェントによる書き直しでのみ取り込まれます。対応エージェント: %{agents}。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Undo of a Jira import refused"
+msgstr "Jira インポートの取り消しを拒否"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
+msgstr "このインポートのボードにリーガルホールドがかかっていたため、%{time} に取り消しが拒否されました。中止または削除されたものはありません。リーガルホールドが解除されれば、インポートを取り消せます。"
