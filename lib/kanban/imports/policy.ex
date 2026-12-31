@@ -9,6 +9,10 @@ defmodule Kanban.Imports.Policy do
   been disabled or stopped being an org-admin is refused, even for a run they
   started (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, section 19).
 
+  Nobody may import into a personal workspace, its owner included, whether or
+  not plans are enforced: it has no org-admins. With plans enforced step 2
+  below refuses it, and otherwise step 3 does.
+
   `authorize/4` checks in a fixed order:
 
     1. The `:jira_import` feature flag, through `Kanban.FeatureFlags` with the

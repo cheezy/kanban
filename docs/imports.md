@@ -18,8 +18,13 @@ off for.
 - **A member** of the Organization sees the Imports page, but only a note
   naming the org-admins who run imports. A member cannot connect Jira, start
   or see a run, review a rewrite or undo an import.
-- **Personal workspaces** cannot import in the pilot. The Imports page says
-  imports run into an Organization workspace.
+- **Nobody** can import into a personal workspace, its owner included,
+  whether or not the server enforces paid plans. The Imports page says
+  imports run into an Organization workspace, or shows the plan prompt to
+  someone without paid access where plans are enforced. On a self-hosted
+  Stride, a site admin can
+  [create an Organization](organizations.md#creating-an-organization), and
+  its org-admins can then import into one of its workspaces.
 - Every action re-checks the flag and the role, so an org-admin who is
   demoted while a page is open is refused on their next click.
 
@@ -241,6 +246,14 @@ completed on the day of the import counts from the next day on.
 Choose **Save and fetch**. The run page shows the fetch as it goes; when it
 ends, everything chosen has been fetched and the run is ready for the next
 step.
+
+One fetch runs in a workspace at a time, so that two imports of the workspace
+never fetch their issues from your Jira at once. While another import of the
+workspace is being fetched, the run page says **Queued**, and the run goes on by
+itself within about a minute of its turn coming. Runs that wait go one after
+another, in the order they began to wait. If a server stops in the middle of a
+fetch, the next run may wait up to half an hour; cancel the run that stopped to
+let it go on sooner. Fetches in different workspaces do not wait for each other.
 
 ### 4. Rewrite or import
 
@@ -732,8 +745,14 @@ confirmation lists the boards and anything that has changed on them since the
 import, such as added tasks, comments or tokens; if anything has, you type
 the first board's name to confirm. An imported task you moved to another board
 is one of those changes: it stays on that board with the files it already has,
-but files still to be copied onto it stay in Jira. A board under a legal hold stops the whole
-undo. The saved connection is kept. An undone run cannot be imported again.
+but files still to be copied onto it stay in Jira. The saved connection is kept.
+An undone run cannot be imported again.
+
+A legal hold on a board the run created, on its workspace or on the
+Organization stops the whole undo: no job is cancelled and nothing is deleted.
+The run stays imported, its page says when and why the undo was refused, and
+the refusal is in the audit log as `import_undo_refused`. Once the
+[hold is released](retention-and-legal-hold.md), you can undo the import.
 
 ## Importing again
 
@@ -757,6 +776,7 @@ page. The work already imported for that epic stays.
   rebuilt, a source
   file downloaded, the draft
   submitted, sent back or discarded, each rewrite signed off or left in Jira,
+  an undo refused because of a legal hold,
   and every action refused because the person is not an org-admin. A
   background job uses the rights of the person who created the import, so when
   they stop being an org-admin the refusal names them, whoever pressed the
@@ -773,7 +793,6 @@ The pilot is the first step of the
 does not yet:
 
 - start a run or list runs from the Imports page (an operator starts it);
-- import into a personal workspace, or let anyone but an org-admin import;
 - rewrite with an agent other than Claude Code, Codex CLI, GitHub Copilot CLI,
   Gemini CLI, OpenCode and Pi;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
@@ -781,6 +800,10 @@ does not yet:
 - offer custom field mapping, or matching a person to a Stride user by hand;
 - change the mapping after **Import**;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
+
+Two rules are not limits of the pilot and will stay: an import goes only into
+an Organization workspace, and only the Organization's org-admins run it (see
+[Who can use it](#who-can-use-it)).
 
 A run is limited to 20,000 issues, by Jira's approximate count when the fetch
 is started from the Scope page, to 500 MB of fetched data, and to 500 comments

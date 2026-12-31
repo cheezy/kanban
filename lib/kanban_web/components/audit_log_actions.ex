@@ -163,6 +163,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("import_run_undone"),
     do: pgettext("audit action", "Jira import undone")
 
+  def action_label("import_undo_refused"),
+    do: pgettext("audit action", "Undo of a Jira import refused")
+
   def action_label("import_rewrite_signed_off"),
     do: pgettext("audit action", "Jira rewrite signed off")
 

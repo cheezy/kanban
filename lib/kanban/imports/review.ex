@@ -14,8 +14,7 @@ defmodule Kanban.Imports.Review do
   tasks now rather than at the daily attempt.
 
   Only an org-admin acts: every action re-reads the caller's role at call
-  time (`Kanban.Imports.reload/2`, then `Kanban.Imports.authorize/4` as
-  `:sign_off`, the action `Kanban.Imports.Rewrite.edge/2` names for the
+  time (`Kanban.Imports.recheck/4` as `:sign_off`, the action `Kanban.Imports.Rewrite.edge/2` names for the
   decision), so `created_by_id` on a run grants nothing and someone demoted
   since the page opened is refused with an `import_action_refused` audit row.
 
@@ -240,7 +239,7 @@ defmodule Kanban.Imports.Review do
 
   @doc """
   The caller's rights to decide on a rewrite of `run`: the role is read again
-  now (`Kanban.Imports.reload/2`) and checked as `:sign_off`, so someone
+  now and checked as `:sign_off` (`Kanban.Imports.recheck/4`), so someone
   demoted since the page opened is refused with an `import_action_refused`
   audit row. Returns `{:ok, user, workspace}` or `{:error, run_error}`.
   Options: `:surface` (default `:context`). Used here and by
@@ -250,14 +249,10 @@ defmodule Kanban.Imports.Review do
           {:ok, Kanban.Accounts.User.t(), Kanban.Workspaces.Workspace.t()}
           | {:error, Imports.run_error()}
   def rights(scope, %Run{} = run, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :sign_off,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      {:ok, fresh.user, workspace}
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, fresh, workspace} <- Imports.recheck(scope, run.workspace_id, :sign_off, opts),
+         do: {:ok, fresh.user, workspace}
   end
 
   @doc """

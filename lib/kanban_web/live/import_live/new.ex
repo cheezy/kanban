@@ -29,6 +29,7 @@ defmodule KanbanWeb.ImportLive.New do
   alias Ecto.Changeset
   alias Kanban.Imports
   alias KanbanWeb.ImportLive.ConnectionMessages
+  alias KanbanWeb.ImportLive.Refusal
 
   require Logger
 
@@ -60,12 +61,16 @@ defmodule KanbanWeb.ImportLive.New do
      |> reset_form()}
   end
 
-  defp mount_state(socket, _not_admin, _scope, _workspace) do
+  defp mount_state(socket, :member, _scope, _workspace) do
     {:ok,
      socket
      |> put_flash(:error, gettext("Only an org-admin can connect Jira."))
      |> redirect(to: ~p"/imports")}
   end
+
+  # In a personal workspace that would be untrue: they may well be an org-admin.
+  defp mount_state(socket, state, _scope, _workspace),
+    do: {:ok, Refusal.to_imports(socket, state)}
 
   @impl true
   def handle_event("submit", %{"connection" => params} = event, socket) do

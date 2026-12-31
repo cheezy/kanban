@@ -18915,11 +18915,6 @@ msgstr "Importe werden von einem Org-Admin dieser Organisation ausgeführt."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "Importe laufen in einen Workspace einer Organisation. Wechseln Sie zu einem, um zu importieren."
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "New import"
 msgstr "Neuer Import"
 
@@ -23934,3 +23929,29 @@ msgstr "Solange Ihre Organisation alle Code-Diffs ablehnt, hat Stride keine Zeil
 #, elixir-autogen, elixir-format
 msgid "Zero, for files or for lines, stops every approval on that kind of device."
 msgstr "Null, bei Dateien oder bei Zeilen, verhindert jede Genehmigung auf dieser Geräteart."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
+msgstr "Importe laufen in einen Workspace einer Organisation. Wechseln Sie zu einem, um zu importieren. Wenn Sie keinen haben, kann ein Org-Admin einen erstellen oder Sie zu einem hinzufügen."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "In diesem Workspace ruft immer nur ein Import gleichzeitig Daten aus Jira ab. Dieser läuft von selbst weiter, sobald er an der Reihe ist."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "In der Warteschlange"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
+msgstr "Das Rückgängigmachen wurde am %{time} abgelehnt, weil ein Board dieses Imports einer rechtlichen Aufbewahrungspflicht unterlag. Es wurde nichts abgebrochen oder gelöscht. Sobald die Aufbewahrungspflicht aufgehoben ist, kann der Import rückgängig gemacht werden."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Undo of a Jira import refused"
+msgstr "Rückgängigmachen eines Jira-Imports abgelehnt"

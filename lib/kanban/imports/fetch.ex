@@ -7,8 +7,8 @@ defmodule Kanban.Imports.Fetch do
   `Kanban.Imports` delegates of the same names (`subscribe/1` through
   `Kanban.Imports.subscribe_run/2`, which loads the run for the caller's
   scope first). Each re-reads the person's account and role first
-  (`Kanban.Imports.reload/2` and `authorize/4`), outside any transaction, so
-  a refusal's audit row is kept.
+  (`Kanban.Imports.recheck/4`), outside any transaction, so a refusal's audit
+  row is kept.
 
     * `start_fetch/3` moves a `draft` run to `fetching` with a compare-and-set
       update, fixes the date its done work goes back to
@@ -331,11 +331,9 @@ defmodule Kanban.Imports.Fetch do
   defp creator_workspace(%Run{} = run, action) do
     creator = Scope.for_user(%User{id: run.created_by_id})
 
-    with {:ok, scope, workspace} <- Imports.reload(creator, run.workspace_id),
-         :ok <- Imports.authorize(scope, workspace, action, surface: :oban, run_id: run.id) do
-      {:ok, scope.user, workspace}
-    else
-      _refused -> {:error, "not_allowed"}
+    case Imports.recheck(creator, run.workspace_id, action, surface: :oban, run_id: run.id) do
+      {:ok, scope, workspace} -> {:ok, scope.user, workspace}
+      {:error, _refused} -> {:error, "not_allowed"}
     end
   end
 
@@ -492,14 +490,10 @@ defmodule Kanban.Imports.Fetch do
   # Re-reads the person and the run's workspace, then checks the role for
   # `action` with the run's id on any refusal's audit row.
   defp rights(scope, run, action, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, action,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      {:ok, fresh.user, workspace}
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, fresh, workspace} <- Imports.recheck(scope, run.workspace_id, action, opts),
+         do: {:ok, fresh.user, workspace}
   end
 
   # Audit telemetry waits for the commit, so a rolled-back write emits nothing.

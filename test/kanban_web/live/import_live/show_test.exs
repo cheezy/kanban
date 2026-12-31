@@ -8,6 +8,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
 
   import Kanban.RunArchiveFixtures,
@@ -28,6 +29,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Workers.ImportWorker
+  alias Kanban.Organizations.Organization
   alias Kanban.Repo
   alias KanbanWeb.ImportLive.UndoDialog
 
@@ -126,6 +128,30 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       refute has_element?(view, "#cancel-import")
       assert Repo.get!(Run, ctx.run.id).status == :cancelled
       assert staged_count(ctx.run) == 0
+    end
+
+    test "a run waiting for another fetch says Queued until its own goes on", ctx do
+      view = open_page(ctx)
+      refute has_element?(view, "#import-run-queued")
+
+      progress = %{"phase" => "queued", "done" => 4, "total" => 12, "pages" => 1}
+      ctx.run |> update_run(progress: progress) |> Fetch.broadcast()
+
+      assert has_element?(view, "#import-run-state[data-status=fetching]", "Queued")
+      assert has_element?(view, "#import-run-queued", "Only one import at a time fetches")
+      # The time Fetch was pressed is not when this fetch ran.
+      refute has_element?(view, "#import-run-started")
+      assert has_element?(view, "#import-run-count", "4 of about 12 issues fetched")
+      assert has_element?(view, "#cancel-import")
+
+      # The same after a reload: the wait is read from the run.
+      assert has_element?(open_page(ctx), "#import-run-state", "Queued")
+
+      ctx.run |> update_run(progress: %{progress | "phase" => "issues"}) |> Fetch.broadcast()
+
+      assert has_element?(view, "#import-run-state", "Fetching from Jira")
+      refute has_element?(view, "#import-run-queued")
+      assert has_element?(view, "#import-run-started")
     end
 
     test "the run moving to fetched is shown live", ctx do
@@ -873,6 +899,39 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       view |> form("#undo-import-form", undo: %{confirm_name: board.name}) |> render_submit()
 
       assert has_element?(view, "#import-run-state[data-status=undone]")
+      assert workspace_boards(ctx) == []
+    end
+
+    test "a legal hold's refusal stays on the page, until the import is undone", ctx do
+      view = open_page(ctx)
+      refute has_element?(view, "#import-run-undo-refused")
+      view |> element("#undo-import") |> render_click()
+      [board | _rest] = workspace_boards(ctx)
+
+      organization = Repo.get!(Organization, ctx.workspace.organization_id)
+
+      hold =
+        legal_hold_fixture(organization, ctx.org_admin, scope_type: :board, scope_id: board.id)
+
+      view |> form("#undo-import-form") |> render_submit()
+
+      reason = "because a board of this import was under a legal hold"
+      assert render(view) =~ "so the import cannot be undone."
+      refute has_element?(view, "#undo-import-modal")
+      assert has_element?(view, "#import-run-undo-refused", reason)
+      assert has_element?(view, "#import-run-state[data-status=imported]")
+      assert length(workspace_boards(ctx)) == 2
+
+      # A page opened later says so too, and still offers Undo.
+      later = open_page(ctx)
+      assert has_element?(later, "#import-run-undo-refused", reason)
+
+      release_legal_hold_fixture(hold, ctx.org_admin)
+      later |> element("#undo-import") |> render_click()
+      later |> form("#undo-import-form") |> render_submit()
+
+      assert has_element?(later, "#import-run-undone")
+      refute has_element?(later, "#import-run-undo-refused")
       assert workspace_boards(ctx) == []
     end
 

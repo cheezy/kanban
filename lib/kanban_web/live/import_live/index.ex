@@ -12,7 +12,7 @@ defmodule KanbanWeb.ImportLive.Index do
   are for Organization workspaces.
 
   Every event re-reads the user and the workspace and re-checks the flag, the
-  plan and the role through `Kanban.Imports.authorize/4`, so a person demoted
+  plan and the role through `Kanban.Imports.recheck/4`, so a person demoted
   while the page is open is refused on their next action.
   """
   use KanbanWeb, :live_view
@@ -40,36 +40,37 @@ defmodule KanbanWeb.ImportLive.Index do
 
   @impl true
   def handle_event("new_import", _params, socket) do
+    scope = socket.assigns.current_scope
+
     with %{id: workspace_id} <- socket.assigns.workspace,
-         {:ok, scope, workspace} <- Imports.reload(socket.assigns.current_scope, workspace_id) do
-      scope
-      |> Imports.authorize(workspace, :start_run, surface: :live_view)
-      |> handle_start(socket, scope, workspace)
+         {:ok, _scope, _workspace} <-
+           Imports.recheck(scope, workspace_id, :start_run, surface: :live_view) do
+      # A new import starts on the Connect page.
+      {:noreply, push_navigate(socket, to: ~p"/imports/new")}
     else
-      # No destination workspace, the user is gone or disabled, or the
-      # workspace is out of reach.
-      _unavailable -> {:noreply, refuse_hidden(socket)}
+      # A plan refusal is not about the role: show the plan prompt instead.
+      {:error, {:plan_required, :imports}} ->
+        {:noreply, redraw(socket)}
+
+      {:error, :forbidden} ->
+        message = gettext("Only an org-admin can start an import here.")
+        {:noreply, socket |> put_flash(:error, message) |> redraw()}
+
+      # The flag is off, there is no destination workspace, the user is gone
+      # or disabled, or the workspace is out of reach.
+      _unavailable ->
+        {:noreply, refuse_hidden(socket)}
     end
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  # A new import starts on the Connect page.
-  defp handle_start(:ok, socket, _scope, _workspace),
-    do: {:noreply, push_navigate(socket, to: ~p"/imports/new")}
-
-  defp handle_start({:error, :not_found}, socket, _scope, _workspace),
-    do: {:noreply, refuse_hidden(socket)}
-
-  # A plan refusal is not about the role: show the plan prompt instead.
-  defp handle_start({:error, {:plan_required, :imports}}, socket, scope, workspace),
-    do: {:noreply, assign_state(socket, scope, workspace)}
-
-  defp handle_start({:error, :forbidden}, socket, scope, workspace) do
-    {:noreply,
-     socket
-     |> assign_state(scope, workspace)
-     |> put_flash(:error, gettext("Only an org-admin can start an import here."))}
+  # As the person and the workspace are now, not as they were at mount.
+  defp redraw(socket) do
+    case Imports.reload(socket.assigns.current_scope, socket.assigns.workspace.id) do
+      {:ok, scope, workspace} -> assign_state(socket, scope, workspace)
+      {:error, _unavailable} -> refuse_hidden(socket)
+    end
   end
 
   defp assign_state(socket, scope, workspace) do

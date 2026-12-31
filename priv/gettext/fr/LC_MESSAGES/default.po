@@ -18865,11 +18865,6 @@ msgstr "Les imports sont lancés par un admin d'organisation de cette organisati
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "Les imports se font dans un espace de travail d'organisation. Passez à l'un d'eux pour importer."
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "New import"
 msgstr "Nouvel import"
 
@@ -23884,3 +23879,29 @@ msgstr "Tant que votre organisation refuse tous les diffs de code, Stride n'a au
 #, elixir-autogen, elixir-format
 msgid "Zero, for files or for lines, stops every approval on that kind of device."
 msgstr "Zéro, pour les fichiers ou pour les lignes, empêche toute approbation sur ce type d'appareil."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
+msgstr "Les imports se font dans un espace de travail d'organisation. Passez à l'un d'eux pour importer. Si vous n'en avez aucun, un administrateur de l'organisation peut en créer un ou vous ajouter à l'un d'eux."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "Dans cet espace de travail, une seule importation à la fois récupère des données depuis Jira. Celle-ci reprendra d’elle-même quand son tour viendra."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "En file d’attente"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
+msgstr "L’annulation a été refusée le %{time}, car un tableau de cette importation était soumis à une conservation légale. Rien n’a été interrompu ni supprimé. Une fois la conservation levée, l’importation peut être annulée."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Undo of a Jira import refused"
+msgstr "Annulation d’une importation Jira refusée"

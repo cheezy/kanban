@@ -107,7 +107,8 @@ While a hold is active, on the boards it covers:
 - a label that a task carries can't be deleted (a label no task carries can);
 - a column that holds any task, archived or not, can't be deleted (an empty
   column can);
-- the board can't be deleted;
+- the board can't be deleted, and a [Jira import](imports.md#9-undo-import)
+  that created it can't be undone;
 - retention deletes no archived task;
 - the database refuses a cascade, a bulk delete or a `TRUNCATE` that reaches
   a held row, and refuses moving a held row to another board, workspace or

@@ -114,7 +114,8 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
   @doc """
   One attempt at copying the files of the rewrite `rewrite_id` of the run
   `run_id`; see the moduledoc. Does nothing unless the rewrite is signed off
-  in a run that was not undone.
+  in a run that was not undone, nor for a run into a personal workspace, where
+  nothing is imported (`Kanban.Imports.Policy`).
 
   Returns `:ok`, or `{:error, :files_unavailable}` when a copy may work on
   another attempt. Each copy is broadcast on its task's board, as an upload
@@ -135,8 +136,9 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
     from(r in Rewrite,
       join: run in Run,
       on: run.id == r.run_id,
+      join: ws in assoc(run, :workspace),
       where: r.id == ^rewrite_id and r.run_id == ^run_id and r.status == :signed_off,
-      where: run.status in [:importing, :imported],
+      where: run.status in [:importing, :imported] and not ws.personal,
       select: struct(r, [:id, :run_id, :board_id])
     )
     |> Repo.one()
@@ -289,8 +291,9 @@ defmodule Kanban.Imports.Rewrite.TaskFiles do
       as: :rewrite,
       join: run in Run,
       on: run.id == r.run_id,
+      join: ws in assoc(run, :workspace),
       where: r.status == :signed_off and r.signed_off_at <= ^cutoff,
-      where: run.status in [:importing, :imported],
+      where: run.status in [:importing, :imported] and not ws.personal,
       where: exists(from(f in RewriteFile, where: f.rewrite_id == parent_as(:rewrite).id)),
       select: struct(r, [:id, :run_id])
     )

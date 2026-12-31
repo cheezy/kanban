@@ -190,6 +190,8 @@ defmodule Kanban.Telemetry.Catalog.Families do
     {:import_run_undone,
      [:user_id, :organization_id, :workspace_id, :run_id, :board_count, :task_count],
      "An org-admin undid an imported Jira run (Undo import on its run page): its jobs were cancelled and the boards it created were deleted with everything on them, along with its import links, in one transaction. user_id is the org-admin; board_count is the boards deleted and task_count the tasks on them. No board name, Jira key or title is recorded."},
+    {:import_undo_refused, [:user_id, :organization_id, :workspace_id, :run_id, :reason],
+     "An org-admin's Undo import of an imported Jira run was refused: nothing was cancelled or deleted. reason legal_hold, the only one: an active legal hold covers a board the undo would delete; legal_hold_deletion_refused, written beside it, names the board and the holds by id. A person who may not undo is import_action_refused instead. user_id is the org-admin; run_id is the run, which stays imported. No board name, matter name, Jira key or title is recorded."},
     {:import_rewrite_signed_off,
      [:user_id, :organization_id, :workspace_id, :run_id, :rewrite_id, :dropped_count],
      "An org-admin signed off a drafted Jira import rewrite on its Rewrite page, which wrote its goal and tasks to the board's Backlog in the same transaction and moved the rewrite to signed_off. user_id is the org-admin; dropped_count is how many Jira keys and source ids they had marked dropped. The Jira keys marked dropped, dropped_issues, are kept in the audit row and the log line only, never in telemetry; no task text is recorded."},

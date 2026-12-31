@@ -17,6 +17,7 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures, only: [organization_fixture: 0]
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers, only: [attach_telemetry: 1]
 
@@ -35,7 +36,14 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
     previous = Application.fetch_env(:kanban, Limits)
     on_exit(fn -> restore_limits(previous) end)
 
-    board = board_fixture(user_fixture())
+    user_fixture()
+    |> board_fixture()
+    |> move_board_to_organization(organization_fixture())
+    |> imported_into()
+  end
+
+  # `board`, two tasks on it and a signed-off rewrite of a run into its workspace.
+  defp imported_into(board) do
     run = run_fixture(Repo.get!(Workspace, board.workspace_id), status: :imported)
     column = column_fixture(board)
 
@@ -288,6 +296,19 @@ defmodule Kanban.Imports.Workers.TaskFileWorkerTest do
       assert :ok = run_job(ctx.rewrite)
 
       assert hashes(ctx.first) == []
+    end
+
+    # Nothing is imported into a personal workspace. The app cannot make such a
+    # run, so a fixture does; plans are not enforced here, so no plan refuses it.
+    test "for a run into a personal workspace, though its rewrite is signed off" do
+      personal = user_fixture() |> board_fixture() |> imported_into()
+      file = source(personal, "First file.", [personal.first])
+
+      assert :ok = run_job(personal.rewrite)
+
+      assert hashes(personal.first) == []
+      assert Repo.reload!(file).pending_task_ids == [personal.first.id]
+      assert requeue(86_400) == 0
     end
 
     test "for args it does not know" do

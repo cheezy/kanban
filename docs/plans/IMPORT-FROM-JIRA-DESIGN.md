@@ -1,8 +1,8 @@
 # Import from Jira — Implementation Design
 
 **Roadmap item:** *Import from Jira*, under *Planned* ([ROADMAP](../../ROADMAP.md)). This design covers **Jira only**; Linear is out of scope.
-**Status:** Decomposed into Stride goals and tasks on 2026-12-09: 38 goals (G580–G617) with 106 tasks (W3050–W3155), all in the Backlog and none started ([§23.1](#231-goals-on-the-stride-board)). On 2026-12-11 the 24 goals after the MVP (G594–G617, tasks W3098–W3155) were taken off the board to declutter it and recorded in [Appendix C](#appendix-c-goals-taken-off-the-board) so they can be recreated; the 14 MVP goals (G580–G593) stay on the board. Decisions 1–18 in [§24](#24-decisions-needed) were settled on 2026-10-30, decisions 19–23 on 2026-11-10, and decisions 1, 11 and 18 were revised on 2026-12-09
-**Date:** 2026-10-28, revised 2026-10-30 to make the epic rewrite part of the core import, and again on 2026-10-30 to move the agent side into a new plugin, `stride-import`, with a variant for every agent runtime; revised again on 2026-11-10 to apply the exploratory review (`.exploratory/jira-import-design/SUMMARY.md`) and record decisions 19–23; revised on 2026-12-09 to remove the direct import of not-started work, so that it is always rewritten or left in Jira, and to allow a Claude Code-only pilot behind a feature flag (decisions 1, 11 and 18); updated on 2026-12-09 with the goals and tasks it was decomposed into ([§23.1](#231-goals-on-the-stride-board))
+**Status:** Decomposed into Stride goals and tasks on 2026-12-09: 38 goals (G580–G617) with 106 tasks (W3050–W3155), all in the Backlog and none started ([§23.1](#231-goals-on-the-stride-board)). On 2026-12-11 the 24 goals after the MVP (G594–G617, tasks W3098–W3155) were taken off the board to declutter it and recorded in [Appendix C](#appendix-c-goals-taken-off-the-board) so they can be recreated; the 14 MVP goals (G580–G593) stay on the board. Decisions 1–18 in [§24](#24-decisions-needed) were settled on 2026-10-30, decisions 19–23 on 2026-11-10, decisions 1, 11 and 18 were revised on 2026-12-09, and decision 3 was extended on 2026-12-31
+**Date:** 2026-10-28, revised 2026-10-30 to make the epic rewrite part of the core import, and again on 2026-10-30 to move the agent side into a new plugin, `stride-import`, with a variant for every agent runtime; revised again on 2026-11-10 to apply the exploratory review (`.exploratory/jira-import-design/SUMMARY.md`) and record decisions 19–23; revised on 2026-12-09 to remove the direct import of not-started work, so that it is always rewritten or left in Jira, and to allow a Claude Code-only pilot behind a feature flag (decisions 1, 11 and 18); updated on 2026-12-09 with the goals and tasks it was decomposed into ([§23.1](#231-goals-on-the-stride-board)); revised on 2026-12-31 to keep imports Organization-only whether or not plans are enforced (decision 3)
 
 This document describes how a team brings its existing work from Jira into
 Stride: how Stride connects to Jira, how the team chooses what to bring
@@ -12,10 +12,11 @@ progress survives the move. It ends with the architecture, the database
 changes, the screens, the security rules, the tests and a phased delivery
 plan.
 
-**Import is an Organization plan feature**, and so is the rewrite. When paid
-plans are enforced, only a workspace that belongs to an Organization can start
-an import. In an Organization workspace only the Organization's enabled
-org-admins run imports; members ask an org-admin ([§19](#19-permissions-and-plans)).
+**Import is an Organization plan feature**, and so is the rewrite. Only a
+workspace that belongs to an Organization can start an import, whether or not
+paid plans are enforced. In an Organization workspace only the Organization's
+enabled org-admins run imports; members ask an org-admin
+([§19](#19-permissions-and-plans)).
 
 Each issue comes across one of two ways, decided by its status, not by the
 importer. Work that has started, and work that is done, is **imported
@@ -147,7 +148,7 @@ nothing else.
 | **Coverage map** | For each task in a draft, the Jira keys, the source ids and the source files it covers |
 | **Source id** | The id the bundle gives each acceptance-criteria line, checklist item, description paragraph and comment paragraph of an issue. It is derived from the content (a hash of the normalised text), so it does not move when other lines are added or removed ([§6A.5](#6a5-how-a-rewrite-runs)) |
 | **Org-admin** | An enabled org-admin of the Organization that owns the destination workspace. Only org-admins run imports in an Organization workspace ([§19](#19-permissions-and-plans)) |
-| **Importer** | The person running an import. In an Organization workspace this is always an org-admin; in a personal workspace (only while plans are not enforced), its owner, except in the MVP, which imports into Organization workspaces only ([§19](#19-permissions-and-plans)) |
+| **Importer** | The person running an import, always an org-admin. Nobody can import into a personal workspace ([§19](#19-permissions-and-plans)) |
 | **Source link** | The permanent record joining a rewritten task to the Jira issues it was written from |
 | **Import plugin** | `stride-import` and its runtime variants: the agent-side plugin that fetches a bundle, drafts the tasks, reviews them and submits the draft ([§16A](#16a-the-agent-side-plugin-stride-import)) |
 | **Variant** | One build of the import plugin for one agent runtime, such as `stride-copilot-import` for GitHub Copilot CLI |
@@ -1298,7 +1299,7 @@ tell them apart.
 
 Some task fields are locked on free boards (`telemetry_event`, at most 255
 characters, and `metrics_to_track`, per `Kanban.Plans.locked_task_fields/0`). An import's
-destination is always in an Organization workspace when plans are enforced
+destination is always in an Organization workspace
 ([§19](#19-permissions-and-plans)), so they are always offered as targets.
 
 ### 11.3 Section extraction
@@ -1598,7 +1599,11 @@ boards now: board ownership can be handed on after an import, and
 `Boards.delete_board` refuses anyone but the owner, so undo has its own check
 ([§19](#19-permissions-and-plans)). In Phase 1, which has no Finish, undo stays
 offered for as long as the run exists, and the confirmation below is what
-guards it. Undo first cancels the run's queued and running jobs (import,
+guards it. Undo first checks for a legal hold on the boards it would delete:
+if one is held, it cancels and deletes nothing, the run stays `imported` with
+the refusal and its reason in its progress map (`undo_refused`), which the run
+page shows, and `import_undo_refused` is written. Otherwise it cancels the
+run's queued and running jobs (import,
 retry, re-sync, file copies) and takes the run's status guard
 ([§4](#4-the-import-at-a-glance)).
 
@@ -1679,12 +1684,12 @@ otherwise kept as a link on the import link, with the reason:
 
 | Rule | From | When it fails |
 |---|---|---|
-| The destination board can hold attachments | The attachments plan gate (`:attachments` in `Kanban.Plans`) | Always true when plans are enforced, because an import's boards are always Organization boards ([§19](#19-permissions-and-plans)), and always true while they are not. It can fail only if a self-hosted operator turns plan enforcement on while files are still being copied to a personal workspace; the rest then stay links, reason *plan* |
+| The destination board can hold attachments | The attachments plan gate (`:attachments` in `Kanban.Plans`) | Always true, because an import's boards are always Organization boards, whether or not plans are enforced ([§19](#19-permissions-and-plans)). The copy still asks the gate, as every upload does; a refusal would leave the rest as links, reason *plan* |
 | The type is on the allow-list (PNG, JPEG, GIF, WebP, PDF, plain text, Markdown, CSV, JSON) and the first bytes agree with it | `TaskAttachment.create_changeset/3` | Link, reason *type not stored* (a `.zip`, `.docx`, `.svg`, `.mp4` and the like) or *type mismatch* |
 | At least 1 byte, and a file name that is still usable after sanitising (not empty, `.` or `..`) | `TaskAttachment.create_changeset/3` | Link, reason *empty* or *bad name* |
 | At most the per-file limit (25 MiB by default) | `Limits.max_file_bytes/0` | Link, reason *too large* |
 | At most the per-task limit (20 files by default) | `Limits.max_files_per_task/0` | The oldest are copied up to the limit; the rest stay links, reason *too many files* |
-| The quota has room (`Limits.organization_quota_bytes/0`, 10 GiB by default, for the Organization; for the board in a personal workspace while plans are not enforced) | The quota | Copying stops at the quota; the rest stay links, reason *quota* |
+| The quota has room (`Limits.organization_quota_bytes/0`, 10 GiB by default, for the Organization) | The quota | Copying stops at the quota; the rest stay links, reason *quota* |
 | The file is referenced from a comment that was kept, or from no comment at all | [§20](#20-security-and-privacy) | Not copied, reason *restricted*, and counted under **Skipped** |
 
 The preview shows, per board, how many files and bytes will be copied, how
@@ -1861,16 +1866,16 @@ archives it in Stride.
    **a member of the Organization**. This is the workspace importer's rule
    (`Kanban.Workspaces.Export.Importer.Users`), which never gives board access
    to someone outside the importing Organization. **In a personal workspace**
-   (possible only while plans are not enforced) the only person matched
-   automatically is the importer. Matching every other Jira email against all
-   Stride accounts would let a crafted Jira site (or a self-hosted one) find
-   out which addresses have accounts, add people to the importer's board
-   without their consent, and attribute work to them. Everyone else there is
-   left unassigned or invited. No row is ever attributed to someone outside
-   the destination's members, whatever the workspace.
+   the only person matched automatically is the importer. No import runs into
+   one ([§19](#19-permissions-and-plans)), so this is a second guard. Matching
+   every other Jira email against all Stride accounts would let a crafted
+   Jira site (or a self-hosted one) find out which addresses have accounts,
+   add people to the importer's board without their consent, and attribute
+   work to them. Everyone else there is left unassigned or invited. No row is
+   ever attributed to someone outside the destination's members, whatever the
+   workspace.
 3. The mapping page lists every person with their match, and lets the importer:
-   - pick a Stride user by hand (search limited to the Organization or, for a
-     personal workspace, the importer),
+   - pick a Stride user by hand (search limited to the Organization),
    - choose **Invite** for an unmatched email. On an Organization board, board
      invitations do not exist on their own: Invite sends a **workspace
      invitation** to the destination workspace (`Kanban.Workspaces.Invitations`,
@@ -1930,11 +1935,10 @@ history should not claim the importer wrote work they did not write.
 
 Does not apply to imports. On a free board, with plans enforced, a board holds
 at most three human members (`Kanban.Plans.free_board_member_cap/0`), but an
-import's boards are always in an Organization workspace when plans are
-enforced, and an Organization workspace has no cap ([§19](#19-permissions-and-plans)).
-While plans are not enforced there is no cap either. The preview still shows
-how many people each board will gain. The report therefore has no member-cap
-section.
+import's boards are always in an Organization workspace, and an Organization
+workspace has no cap ([§19](#19-permissions-and-plans)). The preview still
+shows how many people each board will gain. The report therefore has no
+member-cap section.
 
 ---
 
@@ -2083,6 +2087,10 @@ returns epics, and `fetch_page` returns already-normalised items.
 - honours `429` by snoozing the job (`{:snooze, seconds}`) for `Retry-After`
   seconds; without `Retry-After` it snoozes until `X-RateLimit-Reset`, or 60
   seconds when that is missing too; it never sleeps in the worker,
+- runs alone in its workspace: before its first request a job asks, under an
+  advisory lock on the workspace, whether another fetch of the workspace is
+  running or has waited longer, and if so snoozes for 30 seconds, as often as
+  it takes, while the run page says **Queued** (`Kanban.Imports.FetchTurn`),
 - updates `import_runs.progress` (`fetched`, `total`) for the progress bar,
   broadcast on `"import_run:#{id}"`.
 
@@ -2237,13 +2245,21 @@ which tasks a token is offered, not which endpoints it may call. The plugin
 reads the token from the `**API Token:**` line of `.stride_auth.md`, never the
 `**Local API Token:**` line, as stride-ideation's `lib/read_auth.py` does.
 
+**Personal workspaces.** Jira imports are Organization-only, whether or not
+plans are enforced (decided on 2026-12-31, the review's M5). The Imports page
+refuses a personal workspace and says why, so no rewrite for one can exist. If
+one did, every token would get the uniform `404`, a token for its own board
+included, because a personal workspace has no org-admins. A workspace token
+cannot be made for a personal workspace. No token gains any access from this
+rule.
+
 With plans enforced, all four check the destination workspace against the
 `:imports` plan feature, answering `403 plan_required` when it is not in an
 Organization workspace ([§19](#19-permissions-and-plans)). Unlike the
 attachment download, the plan is checked only after the token's reach and the
 creator's org-admin role, so a `403` never confirms that a rewrite the token
 may not use exists (the review's M14). That makes the plan check a second
-guard that cannot answer today: a workspace outside an Organization has no
+guard that cannot answer: a workspace outside an Organization has no
 org-admins, so its rewrites get the uniform `404` first. The order is: the
 `jira_import` flag for the token's creator,
 the per-token rate limit (`:import_rewrite`, keyed on the token alone and
@@ -2908,8 +2924,8 @@ this table existed.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | bigint | |
-| `organization_id` | references `organizations`, on delete cascade | Nil for a personal preset |
-| `user_id` | references `users` | Owner for a personal preset |
+| `organization_id` | references `organizations`, on delete cascade | The Organization the preset is saved for |
+| `user_id` | references `users` | Who saved it |
 | `source`, `source_site` | string | |
 | `name` | string | |
 | `mapping` | jsonb | Includes people matches by Jira account id |
@@ -2939,7 +2955,7 @@ cannot tell an org-admin from a member.
 
 | Page | What is on it |
 |---|---|
-| **Imports** `/imports` | Runs in this workspace: Jira site, scope summary, status, boards, who ran it, when. **New import**. Every import page is for the Organization's org-admins; a workspace member sees only a note that imports are run by an org-admin, with the org-admins' names. In a workspace outside an Organization, with plans enforced, the LockedFeature prompt for *Import* instead, and the sidebar entry shows the lock |
+| **Imports** `/imports` | Runs in this workspace: Jira site, scope summary, status, boards, who ran it, when. **New import**. Every import page is for the Organization's org-admins; a workspace member sees only a note that imports are run by an org-admin, with the org-admins' names. Nobody can import into a personal workspace: someone without paid access sees the LockedFeature prompt for *Import* while plans are enforced, and anyone else sees a note that imports run into an Organization workspace, to switch to one, and that an org-admin can create one or add them to one |
 | **Connect** `/imports/new` | Site URL (an `*.atlassian.net` address), email, classic API token (a scoped token is refused, with a hint when **Test connection** gets `401`), a short "where to create an API token" help with a link to Atlassian's page, **Test connection**, the result. Or pick a connection already saved in this workspace, with the runs that use it. A notice before the first fetch: not-started work comes across only through a rewrite in the team's own agent with the import plugin, the supported runtimes, and that without one only started and done work can be imported ([§6A.8](#6a8-constraints-and-risks)) |
 | **Scope** `/imports/:id/scope` | [§6](#6-choosing-what-to-import): projects or boards with counts, epics with counts, filters, the JQL box, closed-work choice, running total, limit warnings, restricted-issue count and opt-in. **Fetch** |
 | **Fetching** (on `/imports/:id`) | Progress bar by phase (issues, comments, changelog), live; **Cancel** |
@@ -2957,8 +2973,8 @@ cannot tell an org-admin from a member.
 | Action | Who |
 |---|---|
 | Create or delete a connection, start an import, leave epics in Jira, re-sync, retry a board, undo or finish, in an Organization workspace | The Organization's **enabled org-admins** (`Kanban.Workspaces.Policy.can_manage_workspace?/2`). Members ask an org-admin |
-| The same, in a personal workspace | Nobody when plans are enforced. While they are not, the workspace's owner, as for every paid feature. **Not in the MVP:** the MVP imports into Organization workspaces only, so `Kanban.Imports.Policy` (W3055) refuses every personal workspace; this row applies once a later phase opens personal workspaces |
-| See a run, its report (also as a file), its staged data and **Download all Jira data** | The Organization's enabled org-admins (in a personal workspace, its owner) |
+| The same, in a personal workspace | **Nobody**, its owner included, whether or not plans are enforced. Jira imports are Organization-only, and `Kanban.Imports.Policy` refuses every personal workspace |
+| See a run, its report (also as a file), its staged data and **Download all Jira data** | The Organization's enabled org-admins |
 | Use a stored connection | The Organization's enabled org-admins. Creating it gives no right of its own |
 | Leave an epic in Jira, send back, sign off a rewrite | The Organization's enabled org-admins |
 | Fetch a bundle, download its files and submit a draft | An API token for the destination workspace or board whose creator is still an enabled org-admin ([§16.6](#166-the-rewrite-api)) |
@@ -3005,23 +3021,31 @@ everything else in this design, is an **Organization plan feature**
 - **Where it is checked.** Every `Kanban.Imports` function that starts or
   advances a run (create, fetch, import, re-sync, choosing paths, sign-off),
   every LiveView event on the import pages, and all four rewrite API endpoints
-  ([§16.6](#166-the-rewrite-api)), which check the destination board with
-  `check_board/3` and surface `:rest`. A refusal is `{:error, {:plan_required, :imports}}`
+  ([§16.6](#166-the-rewrite-api)), which check the run's workspace with
+  `check_workspace/3` and surface `:rest`. A refusal is `{:error, {:plan_required, :imports}}`
   and emits the existing `[:kanban, :plan, :feature_refused]` event.
-- **While plans are not enforced** (the self-hosted default), the check
-  passes everywhere, as for every other paid feature, so imports work in any
-  workspace. The hosted service at stridelikeaboss.com has enforced plans
-  since 1 November 2026, so there an import always needs an Organization.
+- **Personal workspaces are always refused**, whether or not plans are
+  enforced (decided on 2026-12-31, [§24](#24-decisions-needed), decision 3).
+  With plans enforced, the plan check refuses them. While plans are not
+  enforced (the self-hosted default), the plan check passes everywhere, as for
+  every other paid feature, and the role check refuses them, because a
+  personal workspace has no org-admins. The Imports page says that imports run
+  into an Organization workspace. No board or workspace token gains access
+  ([§16.6](#166-the-rewrite-api)). On a self-hosted server a site admin can
+  create an Organization, and its org-admins import into one of its
+  workspaces. The hosted service at stridelikeaboss.com has enforced plans
+  since 1 November 2026.
 - **What can change during a run.** An Organization workspace never becomes
   free: Stride has no way to delete an Organization or move it back to the
   free plan, and boards move only into Organization workspaces
   ([Organizations and Workspaces](../organizations.md)). The changes that can
   happen are these:
   - **Plans become enforced** (a self-hosted operator turns
-    `:plans_enforced` on) while a run into a personal workspace is open. Every
-    further step is refused with the LockedFeature prompt; **Undo import** and
-    **Delete stored credential** stay available, so the team can remove what
-    it brought.
+    `:plans_enforced` on). Nothing changes for a run, because its workspace
+    belongs to an Organization. No run into a personal workspace can be open;
+    if one were, every action on it would be refused before and after, **Undo
+    import** included, and the job that copies the files of a signed-off
+    rewrite would copy none.
   - **The destination workspace is archived.** Archiving refuses a workspace
     that still has boards, so this reaches only a run that has not written
     one. The run is refused from then on, and archiving deletes the
@@ -3029,14 +3053,14 @@ everything else in this design, is an **Organization plan feature**
   - **A destination board is deleted** by its owner mid-run (boards cannot
     be archived). Steps that would write to it (sign-off, re-sync, file
     copies) are refused for that board and listed in the report, and the rest
-    of the run goes on. A board moved from a personal workspace into an
-    Organization workspace (`Kanban.Workspaces.BoardMoves`) is followed,
-    because every check reads the board's current workspace.
+    of the run goes on. A run's board never changes workspace: a board can
+    only move out of a personal workspace (`Kanban.Workspaces.BoardMoves`),
+    and a run's boards are in an Organization workspace.
   - **The importer stops being an org-admin.** Covered above: rights are read
     at the moment of use.
 
-Because every destination is an Organization board when plans are enforced,
-the free-board rules never reach an import: no member cap
+Because every destination is an Organization board, whether or not plans are
+enforced, the free-board rules never reach an import: no member cap
 ([§15.3](#153-free-board-member-cap)), no locked task fields
 ([§11.2](#112-what-a-field-can-be-mapped-to)), and attachments are always
 copied where their own limits allow ([§14.3](#143-attachments)).
@@ -3052,7 +3076,7 @@ copied where their own limits allow ([§14.3](#143-attachments)).
 | **Restricted issues become visible to the whole board** | Issues with a security level are **skipped by default**. The scope page shows how many there are and an opt-in, with the warning that everyone on the destination board will be able to read them. An issue restricted to roles (*Restrict to*, in a team-managed project) counts as restricted too, and so does one whose restriction has a shape Stride does not know |
 | **Restricted comments become visible** | Comments with `visibility` set and Jira Service Management internal notes are always skipped and counted. No opt-in in Phase 1. A file referenced only from skipped comments is skipped too, reason *restricted*, for direct imports and bundles alike, so a screenshot pasted into an internal note never reaches the board or a model. Another issue's file is left out as well when the skipped comment links to it, gives its number, or gives its full name and no file of its own issue has that name. Staging keeps only the ids and digests that comparison needs (`Kanban.Imports.HiddenFiles`) |
 | **Imported text carries secrets** | Titles, descriptions, comments, labels and custom fields are scanned with `Kanban.Tasks.CredentialShapes`. It has no pattern for Atlassian API tokens, the secret Jira text most often leaks, so the import adds Atlassian token shapes to it; that changes what its existing callers detect too, and their tests are updated with it. Matches are listed in the preview as warnings (issue and field, never the value), so the importer can fix them in Jira first. Text is not altered automatically. A credential-shaped value mapped to `security_considerations` is a blocking preview error instead, because that field's changeset refuses it ([§11.4](#114-validation)) |
-| **Jira emails are used to find people** | In a personal workspace only the importer is matched automatically, and nobody outside the destination's members is ever given a row ([§15.1](#151-matching)), so a crafted site cannot enumerate accounts, add people to a board or forge authorship |
+| **Jira emails are used to find people** | Only enabled members of the destination's Organization are matched automatically, and nobody outside the destination's members is ever given a row ([§15.1](#151-matching)), so a crafted site cannot enumerate accounts, add people to a board or forge authorship |
 | **Imported files are untrusted** | Every file goes through `Kanban.Attachments`: the type allow-list (no SVG, HTML or archives), the magic-byte check, the size limit, and filename sanitising. A response that is the file itself comes only from the attachment routes (`GET /attachments/:id/download`, `GET /attachments/:id/preview` and `GET /api/tasks/:id/attachments/:attachment_id`) and, for a rewrite's source files, from `GET /api/import_rewrites/:id/files/:file_id` ([§16.6](#166-the-rewrite-api)). Each of them sends `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` and `Cross-Origin-Resource-Policy: same-origin` (`KanbanWeb.AttachmentResponse`). **Only raster images (PNG, JPEG, GIF and WebP) are ever served inline**, by the rewrite file route and the preview route; these routes send every other type only with `Content-Disposition: attachment`. Text files with credential-shaped content are stored, as text is, and listed in the report |
 | **File downloads reach internal hosts** | Files are fetched only from the connection's own Jira site, through `UrlGuard` and the pinned request, with `?redirect=false` and Req's `redirect: false`; the attachment id comes from Jira's own issue data, never from a URL in issue text |
 | **Imported text is untrusted** | Every row goes through its changeset; text is rendered escaped as all task text is; no imported value is ever turned into an atom, a URL the server fetches, or a query fragment. JQL is sent only to the connection's own Jira site |
@@ -3124,6 +3148,7 @@ acted, or no user for the automatic credential expiry.
 | `import_archive_downloaded` | `user_id`, `run_id` | **Download all Jira data** is served; a `HEAD` is not |
 | `import_report_downloaded` | `user_id`, `run_id`, `format` (`json`, `csv`) | The report is served as a file; a `HEAD` is not |
 | `import_run_undone` | `user_id`, `run_id`, `board_count`, `task_count` | **Undo import** |
+| `import_undo_refused` | `user_id`, `run_id`, `reason` (`legal_hold`) | **Undo import** is refused because a board of the run is under a legal hold; `legal_hold_deletion_refused`, written beside it, names the board and the holds |
 | `import_bundle_fetched` | `user_id`, `run_id`, `rewrite_id`, `token_id` | A bundle is served |
 | `import_rewrite_file_downloaded` | `user_id`, `run_id`, `rewrite_id`, `file_id`, `token_id` | A source file is served |
 | `import_draft_submitted` | `user_id`, `run_id`, `rewrite_id`, `token_id`, `task_count` | A draft is accepted |
@@ -3230,7 +3255,7 @@ ids are not in it yet:
 | Security | URL guard and pinning on every Jira request, `http` refused, redirects refused, token never in logs, job args, an inspected connection or the report, Atlassian token shapes found, restricted issues and comments skipped | `ExUnit.CaptureLog` scans, Oban job arg assertions, `inspect/1` on a connection |
 | Telemetry and audit | Every event in [§21](#21-telemetry-audit-log-and-the-import-report) in the catalog with valid metrics, persist and tags; every audit action declared with its keys; `dropped_issues` in the stored row and absent from the telemetry copy and the audit stream payload | `Kanban.TelemetryHelpers.attach_telemetry/2`; the catalog and audit tests |
 | Report download | A row for every issue and file, before, during and after the staging purge; a 1,000-key dropped list complete; formula cells escaped, also after a separator inside a cell; an empty run's header only; the title, reason and files of restricted and once held-out issues and credential-shaped text left out | DataCase on `Report.Export`; ConnCase for the endpoint |
-| Plan gate | `:imports` refused in a workspace outside an Organization with plans enforced, allowed with them off; refused on every run-advancing function, LiveView event and rewrite endpoint; `feature_refused` emitted; plans turned on while a personal-workspace run is open keeps Undo and credential deletion; an archived destination workspace refused | DataCase and ConnCase with `:plans_enforced` set per test |
+| Plan gate | A personal workspace refused whether or not plans are enforced (by the plan check when they are, by the role check when they are not); refused on every run-advancing function, LiveView event and rewrite endpoint; `feature_refused` emitted; plans turned on while a personal-workspace run is open (made by a fixture, since the app cannot make one) still refuses every action on it; an archived destination workspace refused | DataCase and ConnCase with `:plans_enforced` set per test |
 | LiveViews | Each wizard page, permissions per role, translations rendered | `Phoenix.LiveViewTest`; locale tests with the session set |
 | Dark mode | Every new page and the task panel | `mix dark_mode.scan` and the contrast check (run by `mix precommit`), and a check of every page and form control in both themes, per the [dark-mode contract](../dark-mode-contract.md)'s verification steps |
 | End to end | A real Jira Cloud site made for the purpose ([the test site](jira-import-test-site.md)), with epics, sub-tasks, custom fields, a security level and restricted comments, imported into the dev app, with one epic rewritten, one split epic, one epic left in Jira, and one done epic imported | Manual / exploratory, Phase 1 and Phase 2 exit |
@@ -3285,8 +3310,10 @@ resolve are tracked as tasks in these goals, not as changes to this document.
 Two of them left a choice for the task to make and record here. W3108 decided
 how imported done work meets the archived-task retention purge: the import
 writes `archived_at` as the import time
-([§14.6](#146-how-jira-times-are-written)). W3118 needs a decision on rewrites
-in personal workspaces.
+([§14.6](#146-how-jira-times-are-written)). W3118 (W3225 on the board) decided
+on 2026-12-31 that personal workspaces stay refused: Jira imports are
+Organization-only, whether or not plans are enforced
+([§16.6](#166-the-rewrite-api), [§19](#19-permissions-and-plans)).
 
 ---
 
@@ -3299,12 +3326,13 @@ Decisions 19–23 were settled on 2026-11-10, after an exploratory review of
 this design found questions the corrections could not answer alone.
 Decisions 1, 11 and 18 were revised on 2026-12-09, when the direct import of
 not-started work was removed and a Claude Code-only pilot was allowed.
+Decision 3 was extended on 2026-12-31 to servers that do not enforce plans.
 
 | # | Question | Decision |
 |---|---|---|
 | 1 | Where should To Do work land: Backlog or Ready? | **Backlog**, always ([§10.3](#103-status-to-column)). It is the only default that cannot hand an agent a context-free task. **Settled on 2026-12-09:** the opt-in for Ready is removed, because the only To Do work still imported directly is the sub-tasks of started stories, which belong to the person doing the story |
 | 2 | Should the import offer custom boards as well as AI-optimized ones? | **No**: AI-optimized boards only ([§7.2](#72-ai-optimized-board-or-custom-board)). The fixed five columns are what agents and the rewrite rely on, and they remove the column-stage guessing a custom layout would need. An explicit stage per column is no longer needed for imports |
-| 3 | Is import available on every plan? | **No: Organization only.** Import, re-sync and mapping presets are the `:imports` plan feature; when plans are enforced only a workspace in an Organization can start an import ([§19](#19-permissions-and-plans)) |
+| 3 | Is import available on every plan? | **No: Organization only.** Import, re-sync and mapping presets are the `:imports` plan feature; only a workspace in an Organization can start an import ([§19](#19-permissions-and-plans)). **Settled on 2026-12-31:** this holds whether or not plans are enforced. A personal workspace is always refused, and no board or workspace token gains access. A self-hosted server's site admin can create an Organization to import into |
 | 4 | Where does unmapped data live? | **On the import link**, shown in a collapsed panel ([§12](#12-data-that-does-not-map)), not in the description or `technical_details` |
 | 5 | Should stories with sub-tasks become goals? | **No by default** (flatten under the epic), with the option on the mapping page ([§10.2](#102-hierarchy)) |
 | 6 | One transaction per board, or chunked writes with a hidden board? | **One transaction**, measured in Phase 1; chunked only if measurement demands it ([§16.5](#165-long-transactions)) |
@@ -3452,7 +3480,9 @@ This appendix records each goal and task as it stood on the board, field by
 field, so they can be recreated without decomposing this design again. Three
 tasks were changed after they left the board: W3099, W3104 and W3148 carry the
 Appendix A answers checked on 2026-12-11 (W3051), so recreate them from this
-appendix, not from an older copy. The plan behind them is in
+appendix, not from an older copy. W3118's choice was made on 2026-12-31: its
+entry stays as it stood, with the outcome added, and only the demo line of
+G600 was corrected. The plan behind them is in
 [§23](#23-phased-delivery) and [§23.1](#231-goals-on-the-stride-board).
 
 The goals are listed in delivery order, which follows the number in each
@@ -4980,7 +5010,7 @@ To recreate them:
 - **Complexity:** medium · **Priority:** medium · **Tasks:** W3117, W3118, W3119
 - **Description:**
   - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
-  - Demo when done: Undo on a board under a legal hold is refused with a clear state and an audit event; a personal-workspace import can be rewritten; a second fetch in a workspace waits in a queue.
+  - Demo when done: Undo on a board under a legal hold is refused with a clear state and an audit event; an import into a personal workspace is refused with a clear reason; a second fetch in a workspace waits in a queue.
   - Why: The review's M6, M5 and M13 must be fixed before customers.
   - Builds on the goals whose closing tasks are W3097.
 - **Acceptance criteria:**
@@ -5026,6 +5056,7 @@ To recreate them:
 
 ##### W3118 [1c] Let personal-workspace imports use the rewrite
 
+- **Outcome (2026-12-31, W3225 on the board):** personal-workspace imports stay refused, whether or not plans are enforced, and no token gains access ([§16.6](#166-the-rewrite-api), [§19](#19-permissions-and-plans)).
 - **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, security_analysis, testing
 - **What:** M5: personal workspaces have no workspace tokens. Decide with the user between a board token reaching the rewrite's destination board or refusing personal imports with a clear reason, record it in sections 16.6 and 19, and implement it with tests.
 - **Why:** Self-hosted single-user teams otherwise cannot import not-started work.

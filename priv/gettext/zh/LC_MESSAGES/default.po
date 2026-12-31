@@ -18802,11 +18802,6 @@ msgstr "导入由本组织的组织管理员执行。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "导入会进入组织的工作区。请切换到组织工作区后再导入。"
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "New import"
 msgstr "新建导入"
 
@@ -23759,3 +23754,29 @@ msgstr "当您的组织拒绝所有代码差异时，Stride 没有可统计的�
 #, elixir-autogen, elixir-format
 msgid "Zero, for files or for lines, stops every approval on that kind of device."
 msgstr "将文件数或行数设为零，即禁止在该类设备上进行任何批准。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
+msgstr "导入会进入组织的工作区。请切换到组织工作区后再导入。如果您没有组织工作区，组织管理员可以创建一个，或把您加入其中一个。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "此工作区一次只有一个导入从 Jira 获取数据。轮到此导入时，它会自动继续。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "排队中"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
+msgstr "由于此导入的某个看板当时处于法律保留状态，撤销操作已于 %{time} 被拒绝。没有取消或删除任何内容。法律保留解除后，即可撤销导入。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Undo of a Jira import refused"
+msgstr "撤销 Jira 导入被拒绝"

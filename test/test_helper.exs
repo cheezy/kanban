@@ -63,9 +63,10 @@ Mox.defmock(Kanban.Push.FCMMock, for: Kanban.Push.Adapter)
 # (Kanban.AgentActivity.SessionsRaceTest) commit their rows on real
 # connections, so they are excluded on the same terms and refuse any database
 # whose name does not end in _race. The tests tagged :agent_follow_race
-# (Kanban.AgentFollowsRaceTest) and :agent_activity_race
-# (Kanban.AgentActivity.ClaimLimitsRaceTest) are excluded and refuse databases
-# the same way.
+# (Kanban.AgentFollowsRaceTest), :agent_activity_race
+# (Kanban.AgentActivity.ClaimLimitsRaceTest) and :import_fetch_race
+# (Kanban.Imports.FetchTurnRaceTest) are excluded and refuse databases the
+# same way.
 ExUnit.start(
   capture_log: true,
   exclude: [
@@ -76,7 +77,8 @@ ExUnit.start(
     :legal_hold_race,
     :agent_session_race,
     :agent_activity_race,
-    :agent_follow_race | Kanban.OpenSSL3.exclusions()
+    :agent_follow_race,
+    :import_fetch_race | Kanban.OpenSSL3.exclusions()
   ]
 )
 

@@ -95,6 +95,9 @@ defmodule KanbanWeb.ImportLive.IndexTest do
       Repo.delete!(ctx.admin_membership)
 
       assert {:error, {:redirect, %{to: "/boards"}}} = render_hook(view, "new_import", %{})
+
+      assert [event] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+      assert %{"action" => "start_run", "surface" => "live_view"} = event.metadata
     end
   end
 
@@ -152,6 +155,22 @@ defmodule KanbanWeb.ImportLive.IndexTest do
 
       assert has_element?(view, "#imports-organization-only")
       refute has_element?(view, "#imports-locked")
+    end
+
+    # Nobody is switched to their personal workspace while their switcher lists
+    # another, so "switch to one" alone would be advice they cannot follow.
+    test "an org-admin with no Organization workspace is told how to get one", %{conn: conn} do
+      org_admin = user_fixture()
+      organization_member_fixture(organization_fixture(), org_admin, :org_admin)
+      :ok = FeatureFlags.enable_for_user(:jira_import, org_admin)
+
+      {:ok, view, _html} = conn |> log_in_user(org_admin) |> live(~p"/imports")
+
+      assert has_element?(
+               view,
+               "#imports-organization-only",
+               "If you have none, an org-admin can create one or add you to one."
+             )
     end
   end
 

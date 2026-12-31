@@ -49,9 +49,8 @@ defmodule Kanban.Imports.RunDownload do
   end
 
   defp viewer(scope, run) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :view, surface: :controller, run_id: run.id),
+    with {:ok, fresh, workspace} <-
+           Imports.recheck(scope, run.workspace_id, :view, surface: :controller, run_id: run.id),
          do: {:ok, fresh.user, workspace}
   end
 end

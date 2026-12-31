@@ -276,6 +276,21 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
     end
   end
 
+  describe "a job that exits or throws" do
+    for {kind, crash} <- [exit: &:erlang.exit/1, throw: &:erlang.throw/1] do
+      test "on its last attempt fails the run too (#{kind})", %{run: run} do
+        JiraStub.stub_fetch(%{{:search, nil} => fn _payload -> unquote(crash).(:gone) end})
+
+        # The crash still reaches Oban as it was.
+        assert_raise Oban.CrashError, "** (#{unquote(kind)}) :gone", fn ->
+          perform(run, attempt: 10)
+        end
+
+        assert %{status: :failed, error: "jira_unavailable"} = Repo.reload!(run)
+      end
+    end
+  end
+
   describe "rate limits" do
     test "a 429 snoozes the job for Retry-After seconds", %{run: run} do
       attach_telemetry([:kanban, :import, :fetch, :stop])
@@ -400,6 +415,21 @@ defmodule Kanban.Imports.Workers.FetchWorkerTest do
       # The creator, who may have pressed nothing: the surface says it was a job.
       assert refused.metadata["user_id"] == ctx.admin.id
       assert refused.metadata["surface"] == "oban"
+    end
+
+    test "a creator who no longer reaches the workspace fails the run, with an audit row", ctx do
+      OrganizationMember |> where([m], m.user_id == ^ctx.admin.id) |> Repo.delete_all()
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(ctx.run)
+
+      assert %{status: :failed, error: "not_allowed"} = Repo.reload!(ctx.run)
+      assert JiraStub.requests() == []
+      assert [refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+
+      assert %{"action" => "fetch", "surface" => "oban"} = refused.metadata
+      assert refused.metadata["run_id"] == ctx.run.id
+      assert refused.metadata["user_id"] == ctx.admin.id
     end
 
     test "a run with no creator fails rather than staying fetching", ctx do

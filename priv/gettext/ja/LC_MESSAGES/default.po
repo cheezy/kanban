@@ -18799,11 +18799,6 @@ msgstr "インポートはこの組織の組織管理者が実行します。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "インポートは組織のワークスペースに取り込まれます。インポートするには組織のワークスペースに切り替えてください。"
-
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
 msgid "New import"
 msgstr "新しいインポート"
 
@@ -23756,3 +23751,29 @@ msgstr "組織がすべてのコード差分を拒否している間、Stride �
 #, elixir-autogen, elixir-format
 msgid "Zero, for files or for lines, stops every approval on that kind of device."
 msgstr "ファイル数または行数を 0 にすると、その種類のデバイスでは一切承認できなくなります。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
+msgstr "インポートは組織のワークスペースに取り込まれます。インポートするには組織のワークスペースに切り替えてください。ない場合は、組織管理者がワークスペースを作成するか、あなたをワークスペースに追加できます。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "このワークスペースでは、Jira からデータを取得するインポートは一度に 1 つだけです。順番が来ると、このインポートは自動的に続行されます。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "順番待ち"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
+msgstr "このインポートのボードにリーガルホールドがかかっていたため、%{time} に取り消しが拒否されました。中止または削除されたものはありません。リーガルホールドが解除されれば、インポートを取り消せます。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Undo of a Jira import refused"
+msgstr "Jira インポートの取り消しを拒否"

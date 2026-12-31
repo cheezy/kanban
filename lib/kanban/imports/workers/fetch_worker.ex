@@ -7,7 +7,11 @@ defmodule Kanban.Imports.Workers.FetchWorker do
   Enqueued by `Kanban.Imports.Fetch.start_fetch/3` with the run's id and
   nothing else: the scope, the connection and the credential are read from
   the database by `Kanban.Imports.Fetch.check/1` before the first page and
-  before every page after it, which also re-checks the run's creator. The job:
+  before every page after it, which also re-checks the run's creator. Only one
+  fetch runs in a workspace at a time: a job that finds another one running,
+  or waiting for longer (`Kanban.Imports.FetchTurn.take/2`), asks Jira for
+  nothing and is snoozed until its turn comes, however long that takes, while
+  its run page says **Queued**. The job:
 
     1. reads the plan (`Kanban.Imports.Sources.JiraCloud.Issues.plan/3`) and,
        on its first attempt, the total for the progress bar;
@@ -27,15 +31,16 @@ defmodule Kanban.Imports.Workers.FetchWorker do
 
   A `429` snoozes the job for the seconds Jira asked (`{:snooze, seconds}`),
   never sleeping in the worker; past 20 snoozes the run fails as
-  `rate_limited`. A transport error or a `5xx` returns an error, so Oban
+  `rate_limited`; the snoozes spent waiting for another fetch are not counted.
+  A transport error or a `5xx` returns an error, so Oban
   retries it, and fails the run as `jira_unavailable` on the last attempt.
   The staging limit, a refused credential, a refused query and an answer
   that is not what Jira sends fail the run at once with a fixed code and
   purge its staging (`Kanban.Imports.Fetch.fail/2`); retrying would not
   help. A run that was cancelled, or finished by an earlier attempt, ends the
-  job with `:ok`. A job that raises on its last attempt fails its run as
-  `jira_unavailable`, or `archive_failed` once every page is staged, before
-  the exception goes on to Oban; one killed by its timeout or with its node is
+  job with `:ok`. A job that raises, exits or throws on its last attempt fails
+  its run as `jira_unavailable`, or `archive_failed` once every page is staged,
+  before the crash goes on to Oban; one killed by its timeout or with its node is
   not caught here, and `Kanban.Imports.Fetch.give_up_stranded/0` fails its run
   within a day.
 
@@ -60,6 +65,7 @@ defmodule Kanban.Imports.Workers.FetchWorker do
     ]
 
   alias Kanban.Imports.Fetch
+  alias Kanban.Imports.FetchTurn
   alias Kanban.Imports.Sources.JiraCloud.Issues
   alias Kanban.Imports.Staging
 
@@ -84,15 +90,16 @@ defmodule Kanban.Imports.Workers.FetchWorker do
         {result, measurements, %{source: :jira_cloud, run_id: run_id, outcome: outcome}}
       end
     )
-  rescue
-    exception ->
+  catch
+    # Oban discards a job that raises, exits or throws alike.
+    kind, reason ->
       settle_after_crash(job, run_id)
-      reraise exception, __STACKTRACE__
+      :erlang.raise(kind, reason, __STACKTRACE__)
   end
 
   def perform(%Oban.Job{}), do: :ok
 
-  # A job that raises on its last attempt is discarded; without this its run
+  # A job that crashes on its last attempt is discarded; without this its run
   # would stay fetching, with its staging, until someone pressed Cancel.
   defp settle_after_crash(%Oban.Job{attempt: attempt, max_attempts: max}, run_id)
        when attempt >= max,
@@ -109,14 +116,25 @@ defmodule Kanban.Imports.Workers.FetchWorker do
 
     case Fetch.check(run_id) do
       {:ok, run, conn} ->
-        Fetch.touch(conn)
-        plan(%{state | run: run, conn: conn})
+        take_turn(%{state | run: run, conn: conn})
 
       :stop ->
         done(state, :skipped)
 
       staged_or_failed ->
         checked(staged_or_failed, state)
+    end
+  end
+
+  # Nothing is asked of Jira before the job has its workspace's turn.
+  defp take_turn(%{run: run, conn: conn, job: job} = state) do
+    case FetchTurn.take(run, job) do
+      {:ok, run} ->
+        Fetch.touch(conn)
+        plan(%{state | run: run})
+
+      :queued ->
+        done(state, :queued, {:snooze, FetchTurn.wait_seconds()})
     end
   end
 
@@ -199,7 +217,7 @@ defmodule Kanban.Imports.Workers.FetchWorker do
   defp error(state, {:retry_after, seconds}) do
     state = add(state, :rate_limited, 1)
 
-    if Map.get(state.job.meta, "snoozed", 0) >= @max_snoozes,
+    if FetchTurn.other_snoozes(state.job) >= @max_snoozes,
       do: done(state, Fetch.fail(state.run, "rate_limited")),
       else: done(state, :snoozed, {:snooze, seconds})
   end

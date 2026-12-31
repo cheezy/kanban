@@ -14,6 +14,33 @@ defmodule KanbanWeb.ImportLive.RunMessagesTest do
     assert RunMessages.status_label(:undone) == "Undone"
   end
 
+  test "a fetching run that waits for another fetch is queued, and says why" do
+    queued = %{status: :fetching, progress: %{"phase" => "queued"}}
+
+    assert RunMessages.state_label(queued) == "Queued"
+    assert RunMessages.queued_message(queued) =~ "Only one import at a time fetches from Jira"
+
+    # Any other run is named by its status and waits for nothing.
+    for status <- Run.statuses() do
+      run = %{status: status, progress: %{"phase" => "issues"}}
+
+      assert RunMessages.state_label(run) == RunMessages.status_label(status)
+      assert RunMessages.queued_message(run) == nil
+    end
+  end
+
+  test "the queued texts are translated in every locale but English" do
+    queued = %{status: :fetching, progress: %{"phase" => "queued"}}
+    texts = fn -> {RunMessages.state_label(queued), RunMessages.queued_message(queued)} end
+    {label, message} = texts.()
+
+    for locale <- Gettext.known_locales(KanbanWeb.Gettext) -- ["en"] do
+      {translated, why} = Gettext.with_locale(KanbanWeb.Gettext, locale, texts)
+      assert translated != label
+      assert why != message
+    end
+  end
+
   test "error_message/1 says why for each code, and something for an unknown one" do
     messages = Enum.map(@codes, &RunMessages.error_message/1)
     unknown = RunMessages.error_message("something_else")
@@ -33,6 +60,19 @@ defmodule KanbanWeb.ImportLive.RunMessagesTest do
 
     assert Enum.sort(cancellable) == [:draft, :fetched, :fetching]
     assert allowed.(&RunMessages.undoable?/1) == [:imported]
+  end
+
+  test "undo_refusal/1 says when and why, for an imported run only" do
+    refusal = %{"reason" => "legal_hold", "at" => "2026-12-31T10:05:00Z"}
+    run = %{status: :imported, progress: %{"undo_refused" => refusal}}
+
+    message = RunMessages.undo_refusal(run)
+
+    assert message =~ KanbanWeb.LocalTime.format(~U[2026-12-31 10:05:00Z], :datetime)
+    assert message =~ "under a legal hold"
+    assert message =~ "Nothing was cancelled or deleted."
+    assert RunMessages.undo_refusal(%{run | status: :undone}) == nil
+    assert RunMessages.undo_refusal(%{run | progress: %{}}) == nil
   end
 
   test "the two refusals of a dialog left behind differ" do
