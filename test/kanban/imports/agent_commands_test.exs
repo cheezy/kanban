@@ -2,9 +2,11 @@ defmodule Kanban.Imports.AgentCommandsTest do
   use ExUnit.Case, async: true
 
   alias Kanban.Imports.AgentCommands
+  alias KanbanWeb.ImportLive.RewriteList
 
   doctest AgentCommands
 
+  @guide Path.expand("../../../docs/imports.md", __DIR__)
   @fixture Path.expand("../../support/fixtures/imports/agent_commands/entry_points.json", __DIR__)
 
   defp fixture_entries do
@@ -41,6 +43,41 @@ defmodule Kanban.Imports.AgentCommandsTest do
 
       assert AgentCommands.default_runtime() in AgentCommands.runtimes()
     end
+  end
+
+  describe "the import guide" do
+    # Its heading keeps the name of the first runtime, because links outside the
+    # repository point at it (docs/doc-link-contract.md).
+    test "presents the rewrite step as every runtime's, not only Claude Code's" do
+      guide = guide()
+      step = rewrite_step(guide)
+
+      for runtime <- AgentCommands.runtimes(),
+          do: assert(step =~ RewriteList.runtime_name(runtime))
+
+      assert step =~ "The step is for every supported agent, not only Claude Code"
+      refute guide =~ "[Rewrite with Claude Code]"
+    end
+
+    # What each plugin's rewrite-drafter is told; the plugins are in their own
+    # repositories, so the names are pinned here.
+    test "names the runtimes whose agent does not read PDF files" do
+      step = guide() |> rewrite_step()
+
+      assert step =~
+               "in Codex CLI, GitHub Copilot CLI and Pi the agent does not read PDF files"
+
+      assert step =~ "check the drafted tasks against each PDF yourself"
+    end
+  end
+
+  # The guide with each run of white space as one space, so a line break in a
+  # sentence does not matter.
+  defp guide, do: @guide |> File.read!() |> String.replace(~r/\s+/, " ")
+
+  defp rewrite_step(guide) do
+    [_before, rest] = String.split(guide, "### 6. Rewrite with Claude Code ", parts: 2)
+    rest |> String.split(" ### ", parts: 2) |> hd()
   end
 
   describe "from_param/1" do

@@ -382,7 +382,7 @@ columns they land in, how many of them Import archives, the epics rewritten and
 left in Jira with how many issues that is in each, the Jira links that cannot
 become dependencies, and any text that looks like a credential. Work imported
 directly brings that text along. An issue to be rewritten is kept from the agent
-because of it (see [Rewrite with Claude Code](#6-rewrite-with-claude-code)), so
+because of it (see [step 6](#6-rewrite-with-claude-code)), so
 remove the text in Jira and fetch again before you import. Anything listed under **Fix
 these before Import** must be fixed first. Choose **Import**. Each board is
 written whole or not at all, and the run page updates as they finish. If
@@ -430,6 +430,8 @@ The [report](#8-read-the-report) counts every file and can try the failed ones
 again.
 
 ### 6. Rewrite with Claude Code
+
+The step is for every supported agent, not only Claude Code.
 
 When the import has finished, the run page lists each rewrite. One whose
 issues have files shows **Preparing** until they are copied, usually a few

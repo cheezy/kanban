@@ -18886,7 +18886,7 @@ msgstr "Importaktion abgelehnt"
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ask %{names}."
-msgstr "Frag %{names}."
+msgstr "Fragen Sie %{names}."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
@@ -18914,7 +18914,7 @@ msgstr "Importe werden von einem Org-Admin dieser Organisation ausgeführt."
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "Importe laufen in einen Workspace einer Organisation. Wechsle zu einem, um zu importieren."
+msgstr "Importe laufen in einen Workspace einer Organisation. Wechseln Sie zu einem, um zu importieren."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
@@ -18998,7 +18998,7 @@ msgstr "Verbindung gespeichert."
 #: lib/kanban_web/live/import_live/new.html.heex
 #, elixir-autogen, elixir-format
 msgid "Create a classic API token on Atlassian's API tokens page. Scoped API tokens are not supported yet. The token has the same access as the account that created it, so use an account that can see the work to import and nothing more. It is stored encrypted and never shown again."
-msgstr "Erstelle ein klassisches API-Token auf der API-Token-Seite von Atlassian. Eingeschränkte API-Tokens werden noch nicht unterstützt. Das Token hat dieselben Zugriffsrechte wie das Konto, das es erstellt hat. Verwende daher ein Konto, das die zu importierende Arbeit sehen kann und nicht mehr. Es wird verschlüsselt gespeichert und nie wieder angezeigt."
+msgstr "Erstellen Sie ein klassisches API-Token auf der API-Token-Seite von Atlassian. Eingeschränkte API-Tokens werden noch nicht unterstützt. Das Token hat dieselben Zugriffsrechte wie das Konto, das es erstellt hat. Verwenden Sie daher ein Konto, das die zu importierende Arbeit sehen kann und nicht mehr. Es wird verschlüsselt gespeichert und nie wieder angezeigt."
 
 #: lib/kanban_web/live/import_live/new.html.heex
 #, elixir-autogen, elixir-format
@@ -19670,7 +19670,7 @@ msgstr "%{key} kann nicht als Aufgabe geschrieben werden: %{field} wird abgelehn
 #: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
 msgid "%{key} could not be read from the fetched data. Fetch again."
-msgstr "%{key} konnte aus den abgerufenen Daten nicht gelesen werden. Rufe sie erneut ab."
+msgstr "%{key} konnte aus den abgerufenen Daten nicht gelesen werden. Rufen Sie sie erneut ab."
 
 #: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
@@ -19736,7 +19736,7 @@ msgstr "Vorschau dessen, was der Import schreibt."
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Remove it in Jira and fetch again. It is imported as it stands otherwise."
-msgstr "Entferne es in Jira und rufe erneut ab. Sonst wird es unverändert importiert."
+msgstr "Entfernen Sie es in Jira und rufen Sie die Daten erneut ab. Sonst wird es unverändert importiert."
 
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
@@ -19756,7 +19756,7 @@ msgstr "Text, der wie ein Zugangsdatum aussieht"
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "The preview could not be built. Reload the page to try again."
-msgstr "Die Vorschau konnte nicht erstellt werden. Lade die Seite neu, um es erneut zu versuchen."
+msgstr "Die Vorschau konnte nicht erstellt werden. Laden Sie die Seite neu, um es erneut zu versuchen."
 
 #: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
@@ -20524,7 +20524,7 @@ msgstr "Wird freigegeben…"
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Some Jira text is not covered. Cover or drop it before signing off."
-msgstr "Ein Teil des Jira-Texts ist nicht abgedeckt. Decke ihn ab oder verwirf ihn vor dem Freigeben."
+msgstr "Ein Teil des Jira-Texts ist nicht abgedeckt. Decken Sie ihn ab oder verwerfen Sie ihn vor dem Freigeben."
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
@@ -20549,12 +20549,12 @@ msgstr "Das Ziel, zu dem die Aufgaben dieses Epics gehören, ist nicht mehr auf 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tick every Jira issue and cover or drop every key before signing off."
-msgstr "Hake vor dem Freigeben jedes Jira-Issue ab und decke jeden Schlüssel ab oder verwirf ihn."
+msgstr "Haken Sie vor dem Freigeben jedes Jira-Issue ab und decken Sie jeden Schlüssel ab oder verwerfen Sie ihn."
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tick every Jira issue before signing off."
-msgstr "Hake vor dem Freigeben jedes Jira-Issue ab."
+msgstr "Haken Sie vor dem Freigeben jedes Jira-Issue ab."
 
 #: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
@@ -20797,7 +20797,7 @@ msgstr "Zum Bestätigen %{name} eingeben"
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Type the board's name exactly as shown to confirm."
-msgstr "Gib zum Bestätigen den Namen des Boards genau wie angezeigt ein."
+msgstr "Geben Sie zum Bestätigen den Namen des Boards genau wie angezeigt ein."
 
 #: lib/kanban_web/live/import_live/show.html.heex
 #: lib/kanban_web/live/import_live/undo_dialog.ex
@@ -21882,7 +21882,7 @@ msgstr "Alle erledigte Arbeit"
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Bring work from Jira into this workspace as AI-optimized boards."
-msgstr "Hole Arbeit aus Jira als KI-optimierte Boards in diesen Workspace."
+msgstr "Holen Sie Arbeit aus Jira als KI-optimierte Boards in diesen Workspace."
 
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
@@ -21892,7 +21892,7 @@ msgstr "Wählen Sie keine Epics, um alle Arbeit eines Projekts zu importieren. W
 #: lib/kanban_web/live/import_live/new.html.heex
 #, elixir-autogen, elixir-format
 msgid "Connect a Jira Cloud site to bring its work into this workspace."
-msgstr "Verbinde eine Jira-Cloud-Site, um ihre Arbeit in diesen Workspace zu holen."
+msgstr "Verbinden Sie eine Jira-Cloud-Site, um ihre Arbeit in diesen Workspace zu holen."
 
 #: lib/kanban_web/live/import_live/scope_messages.ex
 #, elixir-autogen, elixir-format
@@ -23223,7 +23223,7 @@ msgstr "Ein Org-Admin hat ihn als verworfen markiert: %{reason}"
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Task %{number} cites only Jira issues that are no longer part of this rewrite. Leave the task out, or send the draft back."
-msgstr "Aufgabe %{number} verweist nur auf Jira-Issues, die nicht mehr Teil dieser Neufassung sind. Lass die Aufgabe weg oder sende den Entwurf zurück."
+msgstr "Aufgabe %{number} verweist nur auf Jira-Issues, die nicht mehr Teil dieser Neufassung sind. Lassen Sie die Aufgabe weg oder senden Sie den Entwurf zurück."
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
@@ -23238,17 +23238,17 @@ msgstr "Das Paket ist fertig."
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The bundle is ready. Check the issues and what is uncovered before you sign off."
-msgstr "Das Paket ist fertig. Prüfe vor dem Freigeben die Issues und was nicht abgedeckt ist."
+msgstr "Das Paket ist fertig. Prüfen Sie vor dem Freigeben die Issues und was nicht abgedeckt ist."
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The bundle was built again. Check the issues and what is uncovered before you act."
-msgstr "Das Paket wurde neu erstellt. Prüfe die Issues und was nicht abgedeckt ist, bevor du etwas änderst."
+msgstr "Das Paket wurde neu erstellt. Prüfen Sie die Issues und was nicht abgedeckt ist, bevor Sie etwas ändern."
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The draft changed after you wrote this note, so it was not sent. Read the draft as it is now, then send the note again."
-msgstr "Der Entwurf hat sich geändert, nachdem du diese Notiz geschrieben hast, deshalb wurde sie nicht gesendet. Lies den Entwurf im aktuellen Stand und sende die Notiz dann erneut."
+msgstr "Der Entwurf hat sich geändert, nachdem Sie diese Notiz geschrieben haben, deshalb wurde sie nicht gesendet. Lesen Sie den Entwurf im aktuellen Stand und senden Sie die Notiz dann erneut."
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
@@ -23258,7 +23258,7 @@ msgstr "Es gibt keinen Entwurf, daher gibt es keine Abdeckung anzuzeigen."
 #: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Your note was not sent:"
-msgstr "Deine Notiz wurde nicht gesendet:"
+msgstr "Ihre Notiz wurde nicht gesendet:"
 
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
@@ -23577,7 +23577,7 @@ msgstr "Das Paket konnte nicht neu erstellt werden, daher hat die Neufassung noc
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The goal of this draft was written from a Jira epic that is no longer part of this rewrite. Send the draft back or discard it."
-msgstr "Das Ziel dieses Entwurfs wurde aus einem Jira-Epic geschrieben, das nicht mehr Teil dieser Neufassung ist. Sende den Entwurf zurück oder verwirf ihn."
+msgstr "Das Ziel dieses Entwurfs wurde aus einem Jira-Epic geschrieben, das nicht mehr Teil dieser Neufassung ist. Senden Sie den Entwurf zurück oder verwerfen Sie ihn."
 
 #: lib/kanban_web/live/import_live/rewrite_messages.ex
 #, elixir-autogen, elixir-format
@@ -23840,4 +23840,4 @@ msgstr "Ein Agent schreibt die nicht begonnenen Vorgänge jedes Epics in Stride-
 #: lib/kanban_web/live/import_live/new.html.heex
 #, elixir-autogen, elixir-format
 msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. Supported agents: %{agents}."
-msgstr "Arbeit, die in Jira noch nicht begonnen wurde, wird nur durch eine Neufassung im eigenen Agenten deines Teams mit dem Stride-Import-Plugin übernommen. Unterstützte Agenten: %{agents}."
+msgstr "Arbeit, die in Jira noch nicht begonnen wurde, wird nur durch eine Neufassung im eigenen Agenten Ihres Teams mit dem Stride-Import-Plugin übernommen. Unterstützte Agenten: %{agents}."

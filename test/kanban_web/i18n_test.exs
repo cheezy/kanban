@@ -78,6 +78,34 @@ defmodule KanbanWeb.I18nTest do
     end
   end
 
+  describe "the German of the import pages" do
+    # The Connect page said "du" and the run page "Sie" (W3223). A text with a
+    # new informal verb needs that verb in the list.
+    test "addresses the reader formally on every page" do
+      pronoun = ~r/\b(du|dir|dich|dein(e[mnrs]?)?)\b/iu
+
+      command =
+        ~r/(^|[.:;!?] |, |\b(und|oder|dann|daher) )(ändere|behalte|benenne|decke|entferne|erstelle|frag|füge|gib|hake|hole|klicke|lade|lass|lies|lösche|nimm|öffne|prüfe|rufe|sende|setze|sieh|speichere|starte|suche|trage|trenne|verbinde|versuche|verwende|verwirf|wähle|warte|wechsle)\b/iu
+
+      texts = german_import_texts()
+
+      # Guards against a changed reference format that finds nothing and passes.
+      assert length(texts) > 300
+      assert [] == for(text <- texts, text =~ pronoun or text =~ command, do: text)
+    end
+  end
+
+  # The German of each message a file in import_live/ shows, plural forms included.
+  defp german_import_texts do
+    for message <- messages("de", "default"),
+        message.references |> List.flatten() |> Enum.any?(&import_page?/1),
+        text <- texts(message),
+        do: text
+  end
+
+  defp import_page?({file, _line}), do: import_page?(file)
+  defp import_page?(file), do: file =~ "/live/import_live/"
+
   # Every Chinese text of the web's domains, each plural form included; the
   # apps' `mobile` domain has its own test in Kanban.Mobile.StringsTest.
   defp chinese_texts do

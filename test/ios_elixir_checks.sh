@@ -76,6 +76,7 @@ doc_guards=(
   test/kanban/forecasts/forecasting_docs_test.exs
   test/kanban/heartbeat_docs_test.exs
   test/kanban/hook_outcome_docs_test.exs
+  test/kanban/imports/agent_commands_test.exs
   test/kanban/imports/sources/jira_cloud_boards_test.exs
   test/kanban/legal_holds/export_readme_test.exs
   test/kanban/live_agent_view_docs_test.exs
