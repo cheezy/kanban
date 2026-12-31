@@ -23,6 +23,7 @@ defmodule Kanban.Tasks.Archiving do
   import Ecto.Query, warn: false
 
   alias Ecto.Multi
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
@@ -119,7 +120,7 @@ defmodule Kanban.Tasks.Archiving do
 
     Enum.each(children, fn child ->
       emit_cascade_telemetry(child, updated_task.id)
-      broadcast_change(child)
+      broadcast_change(child, goal_progress: false)
     end)
 
     GoalStatus.follow_removal(updated_task)
@@ -129,8 +130,12 @@ defmodule Kanban.Tasks.Archiving do
 
   defp handle_archive_result({:error, _step, changeset, _changes}), do: {:error, changeset}
 
-  defp broadcast_change(task),
-    do: Broadcaster.broadcast_task_change(task, :task_updated, agent_event: :claimed_task_changed)
+  # The goal's own broadcast already queues its progress, so its children's pass
+  # `goal_progress: false`.
+  defp broadcast_change(task, opts \\ []) do
+    opts = [agent_event: :claimed_task_changed] ++ opts
+    Broadcaster.broadcast_task_change(task, :task_updated, opts)
+  end
 
   defp emit_archive_telemetry(task), do: TaskTelemetry.archived(task)
 
@@ -214,10 +219,13 @@ defmodule Kanban.Tasks.Archiving do
   restored with it, so open archive pages drop the rows from their list.
   """
   def unarchive_task(%Task{} = task) do
-    with {:ok, [updated_task | _children] = restored} <- restore_together(task) do
-      Enum.each(restored, fn task ->
-        TaskTelemetry.unarchived(task)
-        broadcast_change(task)
+    with {:ok, [updated_task | children]} <- restore_together(task) do
+      TaskTelemetry.unarchived(updated_task)
+      broadcast_change(updated_task)
+
+      Enum.each(children, fn child ->
+        TaskTelemetry.unarchived(child)
+        broadcast_change(child, goal_progress: false)
       end)
 
       GoalStatus.follow_restore(updated_task)
@@ -322,14 +330,15 @@ defmodule Kanban.Tasks.Archiving do
     archived_at = DateTime.utc_now() |> DateTime.truncate(:second)
     cutoff = DateTime.add(archived_at, -cutoff_days * 86_400, :second)
 
-    {count, _} =
+    {count, tasks} =
       from(t in Task,
         join: c in assoc(t, :column),
         where: c.board_id == ^board_id,
         where: t.status == :completed,
         where: not is_nil(t.completed_at),
         where: t.completed_at < ^cutoff,
-        where: is_nil(t.archived_at)
+        where: is_nil(t.archived_at),
+        select: struct(t, [:id, :type, :parent_id])
       )
       |> Repo.update_all(
         set: [
@@ -343,6 +352,8 @@ defmodule Kanban.Tasks.Archiving do
 
     emit_bulk_archive_telemetry(count, board_id)
     broadcast_bulk_archive(count, board_id)
+    # A completed task outside Done is in the count of its column until it goes.
+    GoalProgressQueue.tasks_changed(tasks)
 
     {:ok, count}
   end

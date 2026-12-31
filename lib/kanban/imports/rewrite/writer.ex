@@ -85,6 +85,7 @@ defmodule Kanban.Imports.Rewrite.Writer do
   alias Kanban.Imports.Run
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.TaskLink.Display
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.Goals
@@ -298,6 +299,7 @@ defmodule Kanban.Imports.Rewrite.Writer do
   defp finish(moved, written, plan, actor, workspace) do
     :ok = audit(moved, plan, actor, workspace)
     :ok = announce(moved)
+    :ok = GoalProgressQueue.goals_changed([written.goal_id])
     {:ok, Map.put(written, :rewrite, moved)}
   end
 

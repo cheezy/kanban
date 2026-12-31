@@ -759,7 +759,8 @@ defmodule Kanban.ColumnsTest do
       assert {:ok, %Column{}} = Columns.delete_column(ctx.column, ctx.user)
 
       column_locks = [ctx.column.id, ctx.other.id] |> Enum.sort() |> Enum.map(&{:column, &1})
-      assert received_locks() == column_locks ++ [{:rows, [[ctx.target.identifier, nil]]}]
+      row = [ctx.target.id, "work", ctx.target.identifier, nil]
+      assert received_locks() == column_locks ++ [{:rows, [row]}]
     end
 
     defp received_locks do

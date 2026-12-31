@@ -67,6 +67,7 @@ defmodule Kanban.Tasks.BulkActions do
   alias Kanban.Labels.TaskLabel
   alias Kanban.Notifications.Events
   alias Kanban.Plans
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
@@ -309,6 +310,7 @@ defmodule Kanban.Tasks.BulkActions do
   defp after_move(summary, board, column) do
     end_returned_sessions(summary.moves, column)
     emit_webhooks(summary, board, :task_moved)
+    GoalProgressQueue.tasks_changed(summary.changed)
     for {old, new} <- summary.moves, do: Broadcaster.broadcast_held_change(new, old, board.id)
     Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
     unblock_completed_goals(summary.changed)
@@ -410,15 +412,21 @@ defmodule Kanban.Tasks.BulkActions do
   defp after_archive(summary, board) do
     emit_archive_telemetry(summary)
     emit_webhooks(summary, board, :task_updated)
+    GoalProgressQueue.tasks_changed(summary.changed)
     emit_agent_events(summary.changed, board)
     summary.changed |> Enum.uniq_by(& &1.parent_id) |> Enum.each(&GoalStatus.follow_removal/1)
   end
 
   # One webhook event per changed task; the single board broadcast below
   # passes `webhook: false` so the last task is not emitted twice. Label
-  # actions emit none: labels are not part of the webhook payload.
-  defp emit_webhooks(summary, board, event),
-    do: Enum.each(summary.changed, &Broadcaster.emit_webhook(&1, event, board.id))
+  # actions emit none: labels are not part of the webhook payload. A move and an
+  # archive queue the progress of their goals once, not once per task.
+  defp emit_webhooks(summary, board, event) do
+    Enum.each(
+      summary.changed,
+      &Broadcaster.emit_webhook(&1, event, board.id, goal_progress: false)
+    )
+  end
 
   defp emit_agent_events(tasks, board),
     do: Enum.each(tasks, &Broadcaster.broadcast_agent_event(&1, :claimed_task_changed, board.id))
@@ -477,8 +485,9 @@ defmodule Kanban.Tasks.BulkActions do
 
   # One refresh for the whole action: every open board reloads on
   # `:task_updated`, so a single event re-renders all the changed cards.
-  defp broadcast_once(%Task{} = task),
-    do: Broadcaster.broadcast_task_change(task, :task_updated, webhook: false)
+  defp broadcast_once(%Task{} = task) do
+    Broadcaster.broadcast_task_change(task, :task_updated, webhook: false, goal_progress: false)
+  end
 
   defp broadcast_once(_none), do: :ok
 end

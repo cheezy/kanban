@@ -347,9 +347,12 @@ defmodule Kanban.Tasks.GoalCreation do
     |> Enum.map(fn {_key, task} -> task end)
   end
 
+  # Nobody can follow a goal's progress before it exists.
   defp broadcast_goal_and_children(goal, child_tasks) do
-    Broadcaster.broadcast_task_change(goal, :task_created)
-    Enum.each(child_tasks, fn task -> Broadcaster.broadcast_task_change(task, :task_created) end)
+    Enum.each(
+      [goal | child_tasks],
+      &Broadcaster.broadcast_task_change(&1, :task_created, goal_progress: false)
+    )
   end
 
   defp emit_goal_creation_telemetry(goal, child_tasks, column) do

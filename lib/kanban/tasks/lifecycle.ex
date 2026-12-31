@@ -52,6 +52,9 @@ defmodule Kanban.Tasks.Lifecycle do
     * `:webhook` — `false` skips the task's webhook event (the board
       broadcast still happens). Same use as `:telemetry`. Defaults to `true`.
       A save that changed nothing never emits one.
+    * `:goal_progress` — `false` queues no progress for the devices that follow
+      its goal (`Kanban.Push.GoalProgressQueue`). Same use as `:telemetry`.
+      Defaults to `true`.
 
   A saved change emits `[:kanban, :task, :updated]` with `source: :ui` once
   the write has committed (once for a goal, never per cascaded child).
@@ -59,6 +62,8 @@ defmodule Kanban.Tasks.Lifecycle do
   A new status sets or clears the completion time (`Kanban.Tasks.CompletionTime`),
   and the parent goal follows it (`Kanban.Tasks.GoalStatus`). One that reopens a
   completed task also clears its completion and review (`Kanban.Tasks.Reopening`).
+  The parent goal is the stored one, also when `task` was read before it moved to
+  another goal.
 
   Changing the assignee to a disabled account returns an error changeset on
   `:assigned_to_id` and writes nothing (`Kanban.Tasks.Assignees`). Keeping an
@@ -72,7 +77,10 @@ defmodule Kanban.Tasks.Lifecycle do
       if assignment_changed? and task.type == :goal do
         update_goal_with_cascade(task, changeset, Keyword.get(opts, :actor))
       else
-        update_without_cascade(task, changeset, Keyword.take(opts, [:webhook, :actor]))
+        update_without_cascade(
+          changeset,
+          Keyword.take(opts, [:webhook, :goal_progress, :actor])
+        )
       end
 
     result
@@ -128,8 +136,8 @@ defmodule Kanban.Tasks.Lifecycle do
   def api_update_task(%Task{} = task, attrs, opts \\ []) do
     changeset = task |> Task.api_update_changeset(attrs) |> validate_dependencies()
 
-    task
-    |> update_without_cascade(changeset, Keyword.take(opts, [:actor]))
+    changeset
+    |> update_without_cascade(Keyword.take(opts, [:actor]))
     |> TaskTelemetry.updated(changeset, :api, nil)
   end
 
@@ -258,8 +266,9 @@ defmodule Kanban.Tasks.Lifecycle do
 
   # Existing single-task update path. Preserves the original side-effect
   # ordering (priority/assignment/dependencies/status histories, then broadcast).
-  defp update_without_cascade(task, changeset, opts) do
+  defp update_without_cascade(changeset, opts) do
     {actor, broadcast_opts} = Keyword.pop(opts, :actor)
+    %{data: task} = changeset = GoalStatus.with_stored_goal(changeset)
 
     # Wrap only the DB write: a 22001 on a bounded column without a per-field
     # validator becomes {:error, value_too_long_changeset} (a clean 422) rather
@@ -378,8 +387,10 @@ defmodule Kanban.Tasks.Lifecycle do
         Enum.each(children, fn child ->
           updated_child = Map.fetch!(changes, {:child, child.id})
 
+          # Only its assignee changed, which no count of the goal depends on.
           Broadcaster.broadcast_task_change(updated_child, :task_updated,
-            agent_event: :claimed_task_changed
+            agent_event: :claimed_task_changed,
+            goal_progress: false
           )
         end)
 

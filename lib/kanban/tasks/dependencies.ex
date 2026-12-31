@@ -11,6 +11,7 @@ defmodule Kanban.Tasks.Dependencies do
 
   alias Kanban.Columns.Column
   alias Kanban.Columns.Stage
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.GoalTelemetry
@@ -125,6 +126,7 @@ defmodule Kanban.Tasks.Dependencies do
         message = {:task_updated, updated_task}
         Phoenix.PubSub.broadcast(Kanban.PubSub, "board:#{board_id}", message)
         Broadcaster.broadcast_agent_event(updated_task, :claimed_task_changed, board_id)
+        GoalProgressQueue.tasks_changed([updated_task])
       end)
 
       {:ok, updated_task}

@@ -338,10 +338,12 @@ defmodule Kanban.Tasks.Positioning do
 
     Enum.each(tasks, fn task ->
       # A position shift is bookkeeping, not an edit, so it emits no
-      # [:kanban, :task, :updated] event and no webhook.
+      # [:kanban, :task, :updated] event and no webhook, and moves no goal's
+      # progress.
       Kanban.Tasks.update_task(task, %{position: task.position - 1},
         telemetry: false,
-        webhook: false
+        webhook: false,
+        goal_progress: false
       )
     end)
   end

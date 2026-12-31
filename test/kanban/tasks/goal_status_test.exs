@@ -472,6 +472,65 @@ defmodule Kanban.Tasks.GoalStatusTest do
     assert stored(goal) == {ctx.done.id, :completed, @earlier}
   end
 
+  # An edit form that was open while someone else moved the task to another goal.
+  describe "an edit of a copy from before the task changed goals" do
+    setup ctx do
+      {left, _done, [task]} = goal_in_doing(ctx, 1)
+      {goal, _done, [open]} = goal_in_doing(ctx, 1)
+      {:ok, _} = Tasks.update_task(open, %{status: :completed, parent_id: nil})
+      old_copy = Repo.reload!(task)
+      {:ok, _} = Tasks.update_task(task, %{parent_id: goal.id})
+      %{left: left, goal: goal, old_copy: old_copy}
+    end
+
+    test "finishes the goal the task is in now", ctx do
+      {:ok, saved} = Tasks.update_task(ctx.old_copy, %{status: :completed})
+
+      assert saved.parent_id == ctx.goal.id
+      assert finished?(ctx.goal, ctx)
+    end
+
+    test "leaves the task in the goal it is in now", ctx do
+      attrs = %{status: :blocked, parent_id: ctx.left.id}
+      {:ok, _} = Tasks.update_task(ctx.old_copy, attrs)
+
+      assert %{status: :blocked, parent_id: goal_id} = Repo.reload!(ctx.old_copy)
+      assert goal_id == ctx.goal.id
+    end
+
+    test "can still take the task out of its goal, which that finishes", ctx do
+      {:ok, _} = Tasks.update_task(ctx.old_copy, %{parent_id: nil})
+
+      assert Repo.reload!(ctx.old_copy).parent_id == nil
+      assert finished?(ctx.goal, ctx)
+    end
+  end
+
+  describe "with_stored_goal/1" do
+    setup ctx do
+      goal = task_fixture(ctx.doing, %{type: :goal})
+      %{goal: goal, task: task_fixture(ctx.doing, %{parent_id: goal.id})}
+    end
+
+    test "puts the stored goal in the task and keeps the changes", ctx do
+      changeset = Ecto.Changeset.change(%{ctx.task | parent_id: nil}, status: :blocked)
+
+      assert %{data: %{parent_id: goal_id}, changes: %{status: :blocked}} =
+               GoalStatus.with_stored_goal(changeset)
+
+      assert goal_id == ctx.goal.id
+    end
+
+    test "leaves an edit alone that no goal depends on, and a deleted task", ctx do
+      title = Ecto.Changeset.change(%{ctx.task | parent_id: nil}, title: "Another")
+      assert GoalStatus.with_stored_goal(title) == title
+
+      Repo.delete!(ctx.task)
+      deleted = Ecto.Changeset.change(ctx.task, status: :blocked)
+      assert GoalStatus.with_stored_goal(deleted) == deleted
+    end
+  end
+
   test "an archived goal keeps its status and its time", ctx do
     {goal, [child]} = finished_goal(ctx, 1)
 

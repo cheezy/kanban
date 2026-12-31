@@ -258,10 +258,9 @@ The answer never carries the token, and neither does any other.
   `422 too_many_followed_goals`. A follow that has ended, one of 12 hours ago,
   and one of a goal that is finished, archived or on a board the person lost
   take no place. Each of the person's devices has its own five.
-- **A goal that is reopened or unarchived.** Its follow goes on if fewer than
-  12 hours have passed, unless a new follow took its place: when a device
-  follows another goal, the follows of finished and archived goals that would
-  make a sixth end for good, the oldest first.
+- **A goal that is reopened or unarchived.** Its follow does not start again. The
+  app follows the goal again, which starts a new 12 hours. Only a goal that is
+  reopened within the moment it takes Stride to end its follow keeps it.
 - **Who may follow.** Any member of the goal's board, read-only included, as
   for reading the goal.
 
@@ -283,9 +282,8 @@ Replaces the Live Activity's push token. Apple changes it while the activity
 runs, and the app sends each new one. The body is the iPhone's body above, with
 both keys required. `204 No Content`.
 
-The 12 hours are not started again. A finished goal still takes a token, so its
-last progress can reach the activity. A token that is refused leaves the old one
-in place.
+The 12 hours are not started again. A token that is refused leaves the old one in
+place.
 
 The first three checks are those of the `POST`. Then the device must still be
 signed in (`401`), be an iPhone that follows the goal, for less than 12 hours
@@ -313,10 +311,12 @@ integer answers `404`.
   workspace or from its Organization. Being added back does not start it again;
 - when the goal is finished, archived or deleted.
 
-The stored token is deleted at that moment, except for a follow of 12 hours ago
-and one of a goal that is finished or archived. Those only stop counting, and
-keep their token until the device follows the goal again or stops, or until
-something else above ends the follow.
+After 12 hours, a lost board and a goal that is finished, archived or deleted, the
+device gets one last message, and the stored token is deleted once it is sent or
+given up on. A signed-out device and a push token that moved get none, and their
+token is deleted at that moment.
+[When progress is sent](../push-notifications.md#when-progress-is-sent) says what
+the last message holds.
 
 ## Telemetry
 

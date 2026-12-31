@@ -1273,6 +1273,22 @@ its lock screen or in its notifications
 - **It is not persisted.** A signed-in device can cause it at will, so it is
   charted live only.
 
+W3448 added the event of the messages those devices are sent
+([When progress is sent](push-notifications.md#when-progress-is-sent)).
+
+| Event | Measurements | Metadata | Emitted by |
+|---|---|---|---|
+| `[:kanban, :push, :goal_progress_attempted]` | `count` | `platform`, `result` | `Kanban.Push.GoalProgressSender`, once for each try to send a message, also one that never reached Apple or Google |
+
+- **What it carries.** `platform`, `:ios` or `:android`, and `result`: `:sent`,
+  `:unregistered` for a dead token, or the bounded reason of any other refusal,
+  as for `[:kanban, :push, :failed]`. It never carries the goal, its title, a count,
+  a token, a user or a device.
+- **When it fires.** For updates and last messages alike, and once for each try
+  of a message that is slowed down. Counts that did not change send nothing and
+  emit nothing.
+- **It is not persisted,** like the delivery events.
+
 ### Status events
 
 W2762 added the event the app's status screens emit
@@ -2154,6 +2170,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :push, :held]` | event | `count` | `event_type`, `reason` | A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held a decision push; an update push waits for them to end and emits nothing until it is sent) or :resolved (the decision was no longer open, or the wait, silence or hook failure was over). |
 | `[:kanban, :push, :summarized]` | event | `count` | `outcome` | The summary push for one ended quiet period was taken. outcome is :sent, :failed, :nothing_waiting, :no_device, :switched_off, :plan_locked or :user_inactive. |
 | `[:kanban, :push, :goal_followed]` | event | `count` | `via` | A device started following a goal's progress outside the app, or followed it again. via is :ios or :android. A refused follow emits nothing. |
+| `[:kanban, :push, :goal_progress_attempted]` | event | `count` | `platform`, `result` | One try to send a message about a followed goal's progress, the last one included, to one device. platform is :ios or :android; result is :sent, :unregistered (the token is dead), :rate_limited or :unavailable (it is tried again later), or another bounded reason such as :not_configured or :rejected. |
 
 ### Domain `rate_limit`
 

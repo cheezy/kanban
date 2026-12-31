@@ -41,6 +41,7 @@ defmodule Kanban.Tasks.ClaimRelease do
 
   alias Kanban.AgentActivity.UserWait
   alias Kanban.Columns
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
@@ -142,6 +143,7 @@ defmodule Kanban.Tasks.ClaimRelease do
     AfterCommit.defer(fn ->
       LockedGoalPlacement.place_after_release(released)
       Broadcaster.broadcast_agent_event(task, :task_released, column.board_id)
+      GoalProgressQueue.tasks_changed([released])
     end)
 
     released

@@ -34,6 +34,14 @@ defmodule Kanban.Telemetry.Catalog.PushEvents do
   and its tag. It never carries the goal's title or id, the activity token, a
   user or a device.
 
+  `goal_progress_attempted` is emitted by `Kanban.Push.GoalProgressSender`
+  (W3448) once for each try to send a message about a followed goal's progress,
+  the end messages included, also when it never reached Apple or Google.
+  `platform` is `:ios` or `:android`; `result` is
+  `:sent`, `:unregistered` (the token is dead) or the bounded reason of the
+  other failures, and is its only tag. It never carries the goal's title or
+  id, a count, a token, a user or a device.
+
   None is persisted: a signed-in device can cause `settings_changed` and
   `goal_followed` at will, and the delivery events are counted live.
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
@@ -117,6 +125,19 @@ defmodule Kanban.Telemetry.Catalog.PushEvents do
       metrics: [counter: :count],
       persist: false,
       tags: [:via]
+    },
+    %{
+      name: [:kanban, :push, :goal_progress_attempted],
+      kind: :event,
+      domain: :push,
+      measurements: [:count],
+      metadata: [:platform, :result],
+      description:
+        "One try to send a message about a followed goal's progress, the last one included, to one device. platform is :ios or :android; result is :sent, :unregistered (the token is dead), :rate_limited or :unavailable (it is tried again later), or another bounded reason such as :not_configured or :rejected.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false,
+      tags: [:result]
     }
   ]
 

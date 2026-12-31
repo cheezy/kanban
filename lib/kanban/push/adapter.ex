@@ -44,8 +44,8 @@ defmodule Kanban.Push.Adapter do
 
   @doc """
   Sends one message about a goal's progress to the device that follows it. The
-  follow must have its `:device` loaded, as
-  `Kanban.Push.GoalProgress.list_live_followers/2` returns it.
+  follow must have its `:device` loaded, as `Kanban.Push.GoalProgressSender`
+  loads it.
 
   The message goes to the token `progress_token/1` names, so `:unregistered`
   means a different thing on each platform. For an iPhone the Live Activity's

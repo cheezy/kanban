@@ -5,6 +5,7 @@ defmodule Kanban.Push.GoalProgressTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.DevicesFixtures
+  import Kanban.GoalProgressFixtures, only: [live_follows: 2]
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
@@ -62,7 +63,7 @@ defmodule Kanban.Push.GoalProgressTest do
     do: GoalProgressFollower |> where([f], f.device_id == ^device.id) |> Repo.aggregate(:count)
 
   defp live_ids(goal, now),
-    do: goal.id |> GoalProgress.list_live_followers(now) |> Enum.map(& &1.device_id)
+    do: goal |> live_follows(now) |> Enum.map(& &1.device_id)
 
   defp complete!(goal),
     do:
@@ -338,7 +339,8 @@ defmodule Kanban.Push.GoalProgressTest do
     end
   end
 
-  describe "a goal that is reopened or unarchived" do
+  # Each goal here is over but its job, which ends its follows, has not run.
+  describe "a goal that is reopened or unarchived before its follow is ended" do
     test "a reopened goal whose place was taken is not followed again", ctx do
       [first | _] = follow_goals!(ctx.scope, ctx.iphone, ctx.column, 5, ctx.now)
       complete!(first)
@@ -346,7 +348,7 @@ defmodule Kanban.Push.GoalProgressTest do
       reopen!(first)
 
       assert live_ids(first, ctx.now) == []
-      assert %{ended_at: %DateTime{}, activity_token: nil} = row(ctx.iphone, first)
+      assert %{ended_at: %DateTime{}, message_due_at: %DateTime{}} = row(ctx.iphone, first)
     end
 
     test "an unarchived goal whose place was taken is not followed again", ctx do
@@ -643,7 +645,7 @@ defmodule Kanban.Push.GoalProgressTest do
       assert row(ctx.iphone, ctx.goal).activity_token == "old"
     end
 
-    test "a finished goal still takes a token", ctx do
+    test "a goal just finished still takes a token until its follow is ended", ctx do
       complete!(ctx.goal)
 
       assert {:ok, %{activity_token: "last"}} =
@@ -751,7 +753,7 @@ defmodule Kanban.Push.GoalProgressTest do
   end
 
   describe "a deleted goal" do
-    test "deleting the goal removes its follows", ctx do
+    test "its follows stay to be ended, but are not live", ctx do
       other = goal_fixture(ctx.column)
       {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, ctx.goal.id, activity("a"), ctx.now)
       {:ok, _} = GoalProgress.follow(ctx.scope, ctx.android, ctx.goal.id, %{}, ctx.now)
@@ -759,9 +761,18 @@ defmodule Kanban.Push.GoalProgressTest do
 
       Repo.delete!(ctx.goal)
 
-      assert is_nil(row(ctx.iphone, ctx.goal))
-      assert is_nil(row(ctx.android, ctx.goal))
-      assert row(ctx.iphone, other)
+      assert %{ended_at: nil, activity_token: "a"} = row(ctx.iphone, ctx.goal)
+      assert %{ended_at: nil} = row(ctx.android, ctx.goal)
+      assert live_ids(ctx.goal, ctx.now) == []
+      assert live_ids(other, ctx.now) == [ctx.iphone.id]
+    end
+
+    test "it takes no place on the device", ctx do
+      [first | _] = follow_goals!(ctx.scope, ctx.iphone, ctx.column, 5, ctx.now)
+      Repo.delete!(first)
+
+      assert {:ok, _} =
+               GoalProgress.follow(ctx.scope, ctx.iphone, ctx.goal.id, activity("6"), ctx.now)
     end
 
     test "stopping after that answers as already stopped", ctx do
@@ -785,59 +796,12 @@ defmodule Kanban.Push.GoalProgressTest do
     end
   end
 
-  describe "list_live_followers/2" do
-    test "lists the goal's follows oldest first, each with its device", ctx do
-      other = goal_fixture(ctx.column)
-      {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, ctx.goal.id, activity("a"), ctx.now)
-      {:ok, _} = GoalProgress.follow(ctx.scope, ctx.android, ctx.goal.id, %{}, ctx.now)
-      {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, other.id, activity("b"), ctx.now)
-
-      assert [iphone, android] = GoalProgress.list_live_followers(ctx.goal.id, ctx.now)
-      assert {iphone.device.id, iphone.activity_token} == {ctx.iphone.id, "a"}
-      assert {android.device.id, android.device.platform} == {ctx.android.id, :android}
-    end
-
-    test "a follow is over at exactly 12 hours, and ends_at says so", ctx do
+  describe "ends_at/1" do
+    test "is 12 hours after the follow started", ctx do
       {:ok, follower} =
         GoalProgress.follow(ctx.scope, ctx.iphone, ctx.goal.id, activity("a"), ctx.now)
 
-      over = hours_later(ctx.now, 12)
-
-      assert GoalProgress.ends_at(follower) == over
-      assert live_ids(ctx.goal, DateTime.add(over, -1)) == [ctx.iphone.id]
-      assert live_ids(ctx.goal, over) == []
-    end
-
-    test "a finished or an archived goal has none, though its rows were not ended", ctx do
-      archived = goal_fixture(ctx.column)
-      {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, ctx.goal.id, activity("a"), ctx.now)
-      {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, archived.id, activity("b"), ctx.now)
-
-      complete!(ctx.goal)
-      archive!(archived)
-
-      assert live_ids(ctx.goal, ctx.now) == []
-      assert live_ids(archived, ctx.now) == []
-    end
-
-    test "leaves out a person who is disabled", ctx do
-      {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, ctx.goal.id, activity("a"), ctx.now)
-      ctx.user |> change(disabled_at: ctx.now) |> Repo.update!()
-
-      assert live_ids(ctx.goal, ctx.now) == []
-    end
-
-    test "leaves out only the person who lost the board, though their row was not ended", ctx do
-      %{owner: owner, board: board, goal: goal} = shared_board(ctx.user)
-      owner_scope = user_scope_fixture(owner)
-      owner_phone = device_fixture(owner_scope)
-      {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, goal.id, activity("a"), ctx.now)
-      {:ok, _} = GoalProgress.follow(owner_scope, owner_phone, goal.id, activity("b"), ctx.now)
-
-      BoardUser |> Repo.get_by!(board_id: board.id, user_id: ctx.user.id) |> Repo.delete!()
-
-      assert is_nil(row(ctx.iphone, goal).ended_at)
-      assert live_ids(goal, ctx.now) == [owner_phone.id]
+      assert GoalProgress.ends_at(follower) == hours_later(ctx.now, 12)
     end
   end
 
@@ -847,7 +811,7 @@ defmodule Kanban.Push.GoalProgressTest do
       {:ok, _} = GoalProgress.follow(ctx.scope, ctx.iphone, goal.id, activity("a"), ctx.now)
 
       {:ok, _} = Boards.remove_user_from_board(board, ctx.user, owner)
-      assert %{ended_at: %DateTime{}, activity_token: nil} = row(ctx.iphone, goal)
+      assert %{ended_at: %DateTime{}, message_due_at: %DateTime{}} = row(ctx.iphone, goal)
       assert live_ids(goal, ctx.now) == []
 
       {:ok, _} = Boards.add_user_to_board(board, ctx.user, :modify, owner)
@@ -905,7 +869,7 @@ defmodule Kanban.Push.GoalProgressTest do
 
       {:ok, _} = Organizations.remove_org_admin(admin_fixture(), organization, ctx.user)
 
-      assert %{ended_at: %DateTime{}, activity_token: nil} = row(ctx.iphone, goal)
+      assert %{ended_at: %DateTime{}, message_due_at: %DateTime{}} = row(ctx.iphone, goal)
       assert live_ids(ctx.goal, ctx.now) == [ctx.iphone.id]
     end
   end
@@ -997,6 +961,7 @@ defmodule Kanban.Push.GoalProgressRaceTest do
   alias Kanban.LockSessions
   alias Kanban.Push.GoalProgress
   alias Kanban.Push.GoalProgressFollower
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.WorkspacesFixtures
 
@@ -1054,6 +1019,8 @@ defmodule Kanban.Push.GoalProgressRaceTest do
     |> Repo.all()
   end
 
+  defp only_follow(device), do: Repo.get_by!(GoalProgressFollower, device_id: device.id)
+
   test "two follows at once keep one row", ctx do
     assert {{:ok, first}, {:ok, second}} =
              follow_at_once(ctx, {ctx.goal, "one"}, {ctx.goal, "one"})
@@ -1083,6 +1050,54 @@ defmodule Kanban.Push.GoalProgressRaceTest do
              follow_at_once(ctx, {ctx.goal, "fifth"}, {other, "sixth"})
 
     assert tokens(ctx.device) == ["held", "held", "held", "held", "fifth"]
+  end
+
+  # Runs both in their own sessions while the follow's row is held, the first ahead.
+  defp at_once(follower, first, second) do
+    holder = LockSessions.hold(follower, "FOR UPDATE")
+    LockSessions.await_lock_waiters(0)
+    one = in_session(first)
+    LockSessions.await_lock_waiters(1)
+    two = in_session(second)
+    LockSessions.await_lock_waiters(2)
+    LockSessions.release(holder)
+    {Task.await(one), Task.await(two)}
+  end
+
+  defp in_session(fun) do
+    Task.async(fn ->
+      :ok = Sandbox.checkout(Repo, sandbox: false)
+      fun.()
+    end)
+  end
+
+  # The jobs of the follow, as the key of their args.
+  defp follow_jobs(follower) do
+    from(j in Oban.Job, where: j.queue == "push", select: j.args)
+    |> Repo.all()
+    |> Enum.flat_map(&Map.to_list/1)
+    |> Enum.filter(&match?({key, id} when key != "goal_id" and id == follower.id, &1))
+    |> Enum.map(&elem(&1, 0))
+  end
+
+  test "two changes at once give a follow one turn", ctx do
+    {:ok, follower} = ctx |> start_follow(ctx.goal, "live") |> Task.await()
+    change = fn -> GoalProgressQueue.queue_turns(ctx.goal.id) end
+
+    assert at_once(follower, change, change) == {:ok, :ok}
+
+    assert follow_jobs(follower) == ["follower_id"]
+  end
+
+  test "a change while the person is removed gives no turn to the ended follow", ctx do
+    {:ok, follower} = ctx |> start_follow(ctx.goal, "live") |> Task.await()
+    remove = fn -> GoalProgress.end_on_boards(ctx.scope.user.id, [ctx.board.id]) end
+
+    assert {_removed, :ok} =
+             at_once(follower, remove, fn -> GoalProgressQueue.queue_turns(ctx.goal.id) end)
+
+    assert follow_jobs(follower) == ["ended_follower_id"]
+    assert %{ended_at: %DateTime{}, activity_token: "live"} = only_follow(ctx.device)
   end
 
   test "a goal deleted between the follow's checks and its insert answers not found", ctx do
@@ -1150,14 +1165,14 @@ defmodule Kanban.Push.GoalProgressRaceTest do
     assert {{:ok, _follower}, {:ok, 1}} =
              follow_before_removal(ctx, &GoalProgress.end_for_former_member/2)
 
-    assert tokens(ctx.device) == [nil]
+    assert %{ended_at: %DateTime{}, message_due_at: %DateTime{}} = only_follow(ctx.device)
   end
 
   test "a removal from the Organization ends a follow stored just before it", ctx do
     assert {{:ok, _follower}, {:ok, 1}} =
              follow_before_removal(ctx, &GoalProgress.end_on_boards/2)
 
-    assert tokens(ctx.device) == [nil]
+    assert %{ended_at: %DateTime{}, message_due_at: %DateTime{}} = only_follow(ctx.device)
   end
 
   test "a follow that waits for a removal from the board is refused", ctx do

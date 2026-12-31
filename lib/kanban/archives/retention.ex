@@ -59,6 +59,7 @@ defmodule Kanban.Archives.Retention do
   alias Kanban.Columns.Column
   alias Kanban.LegalHolds.Coverage
   alias Kanban.LegalHolds.Enforcement
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Workspaces.Workspace
@@ -141,10 +142,15 @@ defmodule Kanban.Archives.Retention do
     # A row that changed after the statement began is checked again by this
     # query's own conditions only, so the age is repeated: a task restored
     # meanwhile stays.
-    {count, _rows} =
-      from(t in Task, where: t.id in subquery(batch) and t.archived_at < ^cutoff)
+    {count, goal_ids} =
+      from(t in Task,
+        where: t.id in subquery(batch) and t.archived_at < ^cutoff,
+        select: t.parent_id
+      )
       |> Repo.delete_all(opts)
 
+    # An archived task that was completed counted as done work of its goal.
+    GoalProgressQueue.goals_changed(goal_ids)
     count
   end
 

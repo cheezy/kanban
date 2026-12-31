@@ -39,9 +39,10 @@ defmodule Kanban.Repo.QueryLogger do
   as `"**redacted**"` (W2875). Ids, timestamps, booleans and enum atoms are
   not text and are logged as they are.
 
-  The push token of an iPhone's Live Activity is stored in plain text, as a
-  device's own push token is, so in a query on `goal_progress_followers`
-  every text param is logged as `"**redacted**"` too (W3446).
+  The push token of an iPhone's Live Activity and a device's own push token are
+  stored in plain text, so in a query on `goal_progress_followers` or
+  `user_devices` every text param is logged as `"**redacted**"` too (W3446,
+  W3448).
 
   If decryption raises (for example, no key is configured), no cast param is
   logged at all: the dumped params are logged instead, with every value that
@@ -72,7 +73,12 @@ defmodule Kanban.Repo.QueryLogger do
   @event [:kanban, :repo, :query]
   @mark "**redacted**"
   # The tables whose text is sensitive but stored in plain text.
-  @plain_text_sources ["legal_holds", "legal_hold_release_requests", "goal_progress_followers"]
+  @plain_text_sources [
+    "legal_holds",
+    "legal_hold_release_requests",
+    "goal_progress_followers",
+    "user_devices"
+  ]
   @default_stacktrace_mfa {Ecto.Adapters.SQL, :first_non_ecto_stacktrace, [1]}
 
   @doc """

@@ -163,8 +163,10 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # each node (W2711, W2736), on a queue of its own so it never waits behind
 # the `:audit_stream` sends it queues. `:push` sends one notification's push
 # to each of its recipient's devices per job (Kanban.Push.PushWorker,
-# W2771); its depth of 10 bounds concurrent APNs and FCM sends, and being its
-# own queue keeps pushes from waiting behind notification emails.
+# W2771), and one message about a followed goal's progress to one device
+# (Kanban.Push.GoalProgressWorker, W3448); its depth of 10 bounds concurrent
+# APNs and FCM sends, and being its own queue keeps pushes from waiting behind
+# notification emails.
 # `:forecasts` recomputes one target's or program's stored forecast per job
 # (Kanban.Forecasts.Worker, W2981); its depth of 5 bounds concurrent Monte
 # Carlo simulations. Jobs come from completions, debounced to one per target
@@ -191,7 +193,9 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # (Kanban.Reviews.ApprovalChallengePurgeWorker, W2754), the expired
 # device nonce sweep hourly at minute 37 (Kanban.Devices.NonceSweepWorker,
 # W2755), the quiet-hours summary push every 15 minutes
-# (Kanban.Push.SummaryWorker, W2772) and the per-board throughput
+# (Kanban.Push.SummaryWorker, W2772), the sweep every five minutes that ends
+# the followed goals' progress nothing else ended
+# (Kanban.Push.GoalProgressWorker, W3448) and the per-board throughput
 # rollup refresh daily at 00:19 UTC, with its 90-day resync every Sunday at
 # 00:41 UTC (Kanban.Metrics.ThroughputRollupWorker, W2978), which also runs
 # its backfill chunks on `:maintenance`, and the Jira import cleanup (staging
@@ -243,6 +247,7 @@ config :kanban, Oban,
        {"53 3 * * *", Kanban.Reviews.ApprovalChallengePurgeWorker},
        {"37 * * * *", Kanban.Devices.NonceSweepWorker},
        {"*/15 * * * *", Kanban.Push.SummaryWorker},
+       {"*/5 * * * *", Kanban.Push.GoalProgressWorker},
        {"19 0 * * *", Kanban.Metrics.ThroughputRollupWorker},
        {"31 4 * * *", Kanban.Imports.Workers.CleanupWorker},
        {"*/5 * * * *", Kanban.AgentActivity.Retention},

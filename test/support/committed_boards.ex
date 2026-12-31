@@ -21,6 +21,8 @@ defmodule Kanban.CommittedBoards do
   alias Kanban.Notifications.Notification
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
+  alias Kanban.Push.GoalProgressFollower
+  alias Kanban.Push.GoalProgressWorker
   alias Kanban.Repo
   alias Kanban.SCIM.ScimToken
   alias Kanban.Tasks.Task
@@ -95,6 +97,7 @@ defmodule Kanban.CommittedBoards do
     user_ids = users |> select([u], u.id) |> Repo.all()
 
     delete_notification_jobs(user_ids)
+    delete_goal_progress_jobs(user_ids)
     delete_boards(uniq)
     delete_workspaces(user_ids, uniq)
 
@@ -112,6 +115,28 @@ defmodule Kanban.CommittedBoards do
 
     from(j in Oban.Job,
       where: fragment("(?->>'notification_id')::bigint", j.args) in ^ids
+    )
+    |> Repo.delete_all()
+  end
+
+  # The same for a followed goal's progress, while the follows exist.
+  defp delete_goal_progress_jobs(user_ids) do
+    follows =
+      from(f in GoalProgressFollower,
+        join: d in assoc(f, :device),
+        where: d.user_id in ^user_ids,
+        select: {f.id, f.goal_id}
+      )
+      |> Repo.all()
+
+    {follower_ids, goal_ids} = Enum.unzip(follows)
+
+    from(j in Oban.Job,
+      where: j.worker == ^Oban.Worker.to_string(GoalProgressWorker),
+      where:
+        fragment("(?->>'goal_id')::bigint", j.args) in ^goal_ids or
+          fragment("(?->>'follower_id')::bigint", j.args) in ^follower_ids or
+          fragment("(?->>'ended_follower_id')::bigint", j.args) in ^follower_ids
     )
     |> Repo.delete_all()
   end

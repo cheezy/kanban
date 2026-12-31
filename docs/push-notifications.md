@@ -103,9 +103,8 @@ requires, and a key with nothing to say is left out:
 A device can follow a goal and show its progress outside the app
 ([Follow a goal's progress](api/me_goals.md#follow-a-goals-progress)): an iPhone
 in a Live Activity, an Android device in one notification that updates in place.
-`Kanban.Push.send_progress/2` sends one message about it to one follower. Nothing
-in Stride calls it yet: the worker that notices a change and sends comes in a
-later change.
+`Kanban.Push.send_progress/2` sends one message about it to one follower, and
+`Kanban.Push.GoalProgressWorker` decides [when](#when-progress-is-sent).
 
 The message is a `Kanban.Push.ProgressPayload`. `update/3` builds one for a goal
 that goes on, and `finish/3` the last one of a follow. An iPhone gets the values
@@ -155,6 +154,54 @@ Activity's token is dead in four ways, and all four are `:unregistered` here:
 sandbox token sent to production) and `400 DeviceTokenNotForTopic`. A wrong
 `APNS_TOPIC` gives the last one for every activity, so look at that variable when
 all of them end at once. Every other answer means what it means for a push.
+
+### When progress is sent
+
+A follow's first message goes out within 30 seconds after it starts. After that a
+change of the goal's tasks sends one, when it changes a count: a task that is
+added, removed, moved, finished, reopened, archived, deleted, blocked or
+unblocked, by a person or an agent, one at a time or many at once. A task that
+moves to another goal updates both goals.
+
+- **In the request.** Every change goes through `Kanban.Push.GoalProgressQueue`:
+  `tasks_changed/1`, which `Kanban.Tasks.Broadcaster` calls for every change it
+  hears of, `goals_changed/1`, or `column_changed/1` for a renamed column. They
+  look up which of the goals are followed and queue one job for each. Nothing is
+  counted there, and a goal nobody follows queues nothing. Code that changes tasks
+  without the broadcaster has to call one of them.
+- **Joined changes.** One device gets at most one message about a goal every
+  30 seconds. The first change sets a time 25 seconds ahead, or 30 seconds after
+  the last message if that is later, and every change until then is part of it. The
+  counts are read when the message is sent, so it always has the newest. Counts
+  that are the same as in the last message are not sent. A change that arrives
+  while a message is being sent gets a message of its own.
+- **Checked again.** The device, the person's access to the board, both plans and
+  the setting that hides titles are read right before each message. While a plan
+  is locked nothing is sent, and the next change after it is unlocked is.
+- **Slow down.** When Apple or Google asks to slow down, or is unavailable, the
+  message waits 30 seconds, then twice as long each time and at most ten minutes,
+  and is counted again. After eight waits, about 45 minutes, it is given up, and the
+  next change of the goal is sent as usual. A message that got no answer may have
+  arrived all the same, so the next one is sent even if its counts are those of the
+  message before.
+
+The last message of a follow does not wait for the 30 seconds:
+
+| The follow ends because | Its last message |
+|---|---|
+| the goal is finished | The last counts. The iPhone keeps them for four hours |
+| the goal is archived, or the follow is 12 hours old | The last counts, removed from the iPhone at once |
+| the goal is deleted, or the person lost the board | Only that it is over: every count is `0`, there is no title, the identifier is `#` and the goal's id, and the iPhone removes it at once |
+| the app stopped it, the device was signed out or revoked, its push token moved to another device, or Apple said the activity's token is dead | None |
+
+When the person's plan, or the board's, is locked by the time the last message is sent,
+it is the one of a lost board. The follow is over as soon as it ends, so no update
+follows. The activity's token is kept until the last message is sent or given up on,
+and then deleted.
+
+A sweep runs every five minutes from the Oban crontab. It ends the follows that are
+12 hours old and those of goals that went with their board, and closes a follow whose
+last message could not be sent for two hours.
 
 ### The Live Activity message
 

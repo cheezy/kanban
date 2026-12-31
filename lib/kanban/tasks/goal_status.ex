@@ -29,6 +29,29 @@ defmodule Kanban.Tasks.GoalStatus do
 
   require Logger
 
+  # The fields of a child that its goal's status and counts depend on.
+  @goal_fields [:status, :parent_id, :column_id, :dependencies]
+
+  @doc """
+  Puts the stored parent goal in the task that `changeset` changes, when it
+  changes something a goal depends on.
+
+  An edit form can hold a copy from before the task moved to another goal. The
+  goal that the edit concerns, or that the task leaves, is then the one it is in
+  now. The changes stay as they are, so an old copy moves no task back.
+  """
+  @spec with_stored_goal(Ecto.Changeset.t(Task.t())) :: Ecto.Changeset.t(Task.t())
+  def with_stored_goal(%Ecto.Changeset{data: task, changes: changes} = changeset) do
+    stored = from(t in Task, where: t.id == ^task.id, select: t.parent_id)
+
+    with true <- Enum.any?(@goal_fields, &is_map_key(changes, &1)),
+         [goal_id] <- Repo.all(stored) do
+      %{changeset | data: %{task | parent_id: goal_id}}
+    else
+      _unchanged_or_gone -> changeset
+    end
+  end
+
   @doc """
   Re-places the parent goal of `child`, whose saved status is new, and settles
   the status of a goal that stays in Done. A task without a parent goal changes

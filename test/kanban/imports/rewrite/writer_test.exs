@@ -7,6 +7,8 @@ defmodule Kanban.Imports.Rewrite.WriterTest do
   import Ecto.Query
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.DevicesFixtures, only: [device_fixture: 1]
+  import Kanban.GoalProgressFixtures, only: [goal_follow_fixture: 3]
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TelemetryHelpers
@@ -314,6 +316,22 @@ defmodule Kanban.Imports.Rewrite.WriterTest do
       board_id = ctx.board.id
       assert_receive {Kanban.Columns, :columns_changed, ^board_id}
       refute_received {Kanban.Tasks, _event, _task}
+    end
+
+    test "a split epic's followed goal has its progress queued", ctx do
+      {:ok, goal} = Tasks.create_task(ctx.doing, %{"title" => "Epic", "type" => "goal"})
+      scope = Scope.for_user(ctx.admin)
+      goal_follow_fixture(scope, device_fixture(scope), goal: goal)
+      rewrite = drafted_rewrite_fixture(ctx.run, ctx.board, %{}, rewrite: [goal_id: goal.id])
+      seen = make_signable(ctx, rewrite)
+      Repo.delete_all(Oban.Job)
+
+      assert {:ok, _summary} = Imports.sign_off(ctx.scope, seen)
+
+      assert [%{args: %{"goal_id" => goal_id}}] =
+               all_enqueued(worker: Kanban.Push.GoalProgressWorker)
+
+      assert goal_id == goal.id
     end
 
     test "a split epic whose goal was archived is refused", ctx do

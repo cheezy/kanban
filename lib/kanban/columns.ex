@@ -16,6 +16,7 @@ defmodule Kanban.Columns do
   alias Kanban.Columns.Column
   alias Kanban.Columns.ColumnTelemetry
   alias Kanban.LegalHolds.Enforcement
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.DeletedDependencies
@@ -275,11 +276,20 @@ defmodule Kanban.Columns do
       changeset
       |> Repo.update()
       |> broadcast_columns_changed(column.board_id)
+      |> queue_goal_progress(changeset)
       |> ColumnTelemetry.updated(changeset, user)
     else
       {:error, :unauthorized}
     end
   end
+
+  # A goal counts its tasks in Doing and Review by their column's name.
+  defp queue_goal_progress({:ok, column} = result, %{changes: %{name: _new_name}}) do
+    GoalProgressQueue.column_changed(column.id)
+    result
+  end
+
+  defp queue_goal_progress(result, _changeset), do: result
 
   @doc """
   Counts the task rows in `column`, split into open and archived ones.
@@ -367,9 +377,9 @@ defmodule Kanban.Columns do
   """
   def delete_column(%Column{} = column, user) do
     case guarded_delete(column, user) do
-      {:ok, {deleted_column, goal_ids}} ->
+      {:ok, {deleted_column, tasks}} ->
         reorder_after_deletion(deleted_column)
-        Enum.each(goal_ids, &GoalStatus.finish_without_open_work/1)
+        follow_deleted_tasks(tasks)
 
         {:ok, deleted_column}
         |> broadcast_columns_changed(deleted_column.board_id)
@@ -378,6 +388,15 @@ defmodule Kanban.Columns do
       error ->
         error
     end
+  end
+
+  # What the deleted column's tasks leave behind: goals without open work.
+  defp follow_deleted_tasks(tasks) do
+    tasks
+    |> Enum.uniq_by(& &1.parent_id)
+    |> Enum.each(&GoalStatus.finish_without_open_work(&1.parent_id))
+
+    GoalProgressQueue.tasks_changed(tasks)
   end
 
   @doc """
@@ -455,12 +474,15 @@ defmodule Kanban.Columns do
   # Postgres aborts one of the two.
   defp delete_unless_depended_on(column) do
     ColumnLocks.lock_board_columns(column.board_id)
-    {identifiers, goal_ids} = lock_column_tasks(column)
+    tasks = lock_column_tasks(column)
 
     with 0 <- count_column_dependents(column),
          {:ok, deleted_column} <- Repo.delete(column) do
-      DeletedDependencies.drop_from_archived(identifiers, column.board_id)
-      {:ok, {deleted_column, goal_ids}}
+      tasks
+      |> Enum.map(& &1.identifier)
+      |> DeletedDependencies.drop_from_archived(column.board_id)
+
+      {:ok, {deleted_column, tasks}}
     else
       {:error, _changeset} = error -> error
       _count -> {:error, :has_dependents}
@@ -487,17 +509,15 @@ defmodule Kanban.Columns do
   defp column_has_tasks?(%Column{id: id}),
     do: Task |> where([t], t.column_id == ^id) |> Repo.exists?()
 
-  # Returns the tasks' identifiers and the ids of their parent goals.
+  # Returns the tasks with only what the work after the delete reads.
   defp lock_column_tasks(%Column{id: column_id}) do
     from(t in Task,
       where: t.column_id == ^column_id,
       order_by: t.id,
       lock: "FOR UPDATE",
-      select: {t.identifier, t.parent_id}
+      select: struct(t, [:id, :type, :identifier, :parent_id])
     )
     |> Repo.all()
-    |> Enum.unzip()
-    |> then(fn {identifiers, goal_ids} -> {identifiers, Enum.uniq(goal_ids)} end)
   end
 
   defp reorder_after_deletion(deleted_column) do

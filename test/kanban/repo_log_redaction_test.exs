@@ -14,6 +14,7 @@ defmodule Kanban.RepoLogRedactionTest do
 
   alias Kanban.Accounts.UserTotp
   alias Kanban.AuditStream.Destination
+  alias Kanban.Devices.PushTokens
   alias Kanban.Encryption
   alias Kanban.Integrations.SecretBox
   alias Kanban.Push.GoalProgress
@@ -338,6 +339,19 @@ defmodule Kanban.RepoLogRedactionTest do
       assert replace_log =~ @mark
       refute replace_log =~ replaced
       refute replace_log =~ followed
+    end
+
+    test "redacts a dead push token when it is cleared from its device" do
+      token = probe("dead")
+      device = user_scope_fixture() |> device_fixture() |> change(push_token: token)
+      device = Repo.update!(device)
+
+      log = debug_log(fn -> :ok = PushTokens.clear(device) end)
+
+      assert Repo.reload!(device).push_token == nil
+      assert log =~ ~s(source="user_devices")
+      assert log =~ @mark
+      refute log =~ token
     end
 
     test "the request log filters the activity token" do

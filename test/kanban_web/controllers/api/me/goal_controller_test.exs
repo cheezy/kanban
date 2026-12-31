@@ -9,6 +9,7 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
+  import Kanban.GoalProgressFixtures, only: [live_follows: 1]
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TargetsFixtures
@@ -52,8 +53,6 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
 
   defp activity(token, environment \\ "production"),
     do: %{"activity_token" => token, "environment" => environment}
-
-  defp live_follows(goal), do: GoalProgress.list_live_followers(goal.id, DateTime.utc_now())
 
   defp follow_five!(token, column) do
     for _ <- 1..5 do

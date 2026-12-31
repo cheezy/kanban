@@ -11,6 +11,7 @@ defmodule Kanban.Tasks.Broadcaster do
   alias Kanban.Agents.Claims
   alias Kanban.Agents.NameChanges
   alias Kanban.Columns.Column
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Webhooks.Events
@@ -84,8 +85,16 @@ defmodule Kanban.Tasks.Broadcaster do
   `Kanban.Reviews` and `Kanban.Tasks.BulkActions`; the changes
   that emit nothing are listed in the `Kanban.Webhooks.Events` moduledoc.
   Call it after the change has committed. Never raises.
+
+  Most changes of a task come through here, so it is also where the progress of
+  the goal it belongs to is queued for the devices that follow it
+  (`Kanban.Push.GoalProgressQueue.tasks_changed/1`, whose moduledoc lists the
+  changes that do not), whatever `opts[:webhook]` says. `opts[:goal_progress]` is
+  `false` for a change that queues it once for many tasks itself, or that cannot
+  change a goal's counts.
   """
   def emit_webhook(%Task{} = task, event, board_id, opts \\ []) do
+    if Keyword.get(opts, :goal_progress, true), do: GoalProgressQueue.tasks_changed([task])
     if Keyword.get(opts, :webhook, true), do: Events.emit(board_id, event, task), else: :ok
   end
 
@@ -303,13 +312,18 @@ defmodule Kanban.Tasks.Broadcaster do
   `:claimed_task_changed` when it changed a claimed task's assignee, review
   setting, status or goal (`broadcast_agent_event/3`), and as `:goal_status_changed`
   when it changed a goal's status. A goal's new target is reported too
-  (`Kanban.Agents.NameChanges`).
+  (`Kanban.Agents.NameChanges`). When the task left a goal, that goal's progress is
+  queued as well as the new one's (`emit_webhook/4`).
   """
   def broadcast_task_update(%Task{} = task, %Ecto.Changeset{} = changeset, opts \\ []) do
     opts = if changeset.changes == %{}, do: Keyword.put(opts, :webhook, false), else: opts
     event = classify_task_update_event(changeset)
     broadcast_task_change(task, event, held_change_opts(event, changeset) ++ opts)
     if is_map_key(changeset.changes, :target_id), do: broadcast_new_target(task)
+
+    if is_map_key(changeset.changes, :parent_id),
+      do: GoalProgressQueue.goals_changed([changeset.data.parent_id])
+
     :ok
   end
 

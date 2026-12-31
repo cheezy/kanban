@@ -11,7 +11,7 @@ defmodule Kanban.Push.GoalProgress do
   ## When a follow is live
 
   A follow is live while all of these hold, so a row nothing has ended yet is
-  never counted or listed once one of them stops being true:
+  never counted once one of them stops being true:
 
     * it was not ended, and started less than 12 hours ago;
     * its device is not revoked and its user is not disabled;
@@ -23,23 +23,32 @@ defmodule Kanban.Push.GoalProgress do
   again, live or not, keeps the one row, restarts the 12 hours and takes the
   newer token.
 
-  A follow whose goal was finished or archived is live again when the goal is
-  reopened or unarchived, unless a new follow took its place: following
-  another goal ends as many of those follows, the oldest first, as would not
-  fit beside it.
-
   ## What ends a follow
 
-  Ending a follow sets `ended_at` and clears its activity token, as revoking a
-  device clears the device's push token. A follow ends when the app stops it
-  (`stop/4`), when its device is revoked, signed out by a refused refresh or
-  loses its push token to another device (`end_for_devices/2`), and when its
-  user is removed from the board (`end_for_former_member/3`,
-  `end_on_boards/3`). Being added to the board again does not bring it back.
-  Deleting the goal or the device deletes the row.
+  `Kanban.Push.GoalProgressEnding` ends a follow, with a last message to its
+  device or quietly. Here one ends quietly when the app stops it (`stop/4`) and
+  when its device is revoked, signed out by a refused refresh or loses its push
+  token to another device (`end_for_devices/2`). It ends with a message when
+  its user is removed from the board (`end_for_former_member/3`,
+  `end_on_boards/3`) and when a newer follow needs its place. A goal that is
+  finished, archived or deleted ends its follows moments later
+  (`Kanban.Push.GoalProgressQueue`), and so does the 12th hour.
+
+  An ended follow never comes back by itself: not when the goal is reopened or
+  unarchived, nor when its person is added to the board again. The app follows
+  the goal again. Deleting the device deletes the row.
 
   A follow and a removal from a board take the same lock, one per person, so a
-  follow stored while its person is being removed is ended too.
+  follow stored while its person is being removed is ended too. A follow also
+  locks its goal, so one stored while the goal is being deleted is refused or
+  ended.
+
+  ## What is sent
+
+  Following a goal queues its progress at once, so the device starts from
+  counts that are up to date, and `last_state` holds the last ones it was sent.
+  After that each change among the goal's tasks queues it
+  (`Kanban.Push.GoalProgressQueue`).
 
   ## The token
 
@@ -55,14 +64,15 @@ defmodule Kanban.Push.GoalProgress do
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Devices.Device
+  alias Kanban.Push.GoalProgressEnding
   alias Kanban.Push.GoalProgressFollower
+  alias Kanban.Push.GoalProgressQueue
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
   alias Kanban.Workspaces.Policy
 
   @max_goals 5
-  @lifetime_hours 12
 
   @typedoc "Board ids, or a query that selects them."
   @type boards :: [integer()] | Ecto.Query.t()
@@ -73,8 +83,7 @@ defmodule Kanban.Push.GoalProgress do
 
   @doc "When the follow is over if nothing ends it before."
   @spec ends_at(GoalProgressFollower.t()) :: DateTime.t()
-  def ends_at(%GoalProgressFollower{started_at: started_at}),
-    do: DateTime.add(started_at, @lifetime_hours, :hour)
+  defdelegate ends_at(follower), to: GoalProgressFollower
 
   @doc """
   Makes the scope user's `device` follow the goal with `goal_id`.
@@ -111,7 +120,6 @@ defmodule Kanban.Push.GoalProgress do
 
     fn -> store_follow(scope, device, goal_id, attrs, now) end
     |> Repo.transact()
-    |> goal_deleted_to_not_found()
     |> emit_followed(device)
   end
 
@@ -123,9 +131,25 @@ defmodule Kanban.Push.GoalProgress do
     with {:ok, device} <- lock_device(device),
          {:ok, goal, _board} <- Tasks.get_goal_for_app(scope, goal_id),
          :ok <- check_unfinished(goal),
-         :ok <- make_room(device, goal, now) do
-      upsert(device, goal, attrs, now)
+         :ok <- make_room(device, goal, now),
+         :ok <- lock_goal(goal) do
+      device |> upsert(goal, attrs, now) |> queue_first_message()
     end
+  end
+
+  defp queue_first_message({:ok, %GoalProgressFollower{goal_id: goal_id}} = result) do
+    GoalProgressQueue.goals_changed([goal_id])
+    result
+  end
+
+  defp queue_first_message(error), do: error
+
+  # A goal deleted since it was read is not found. A deletion that comes later
+  # waits for the follow, and then ends it.
+  defp lock_goal(%Task{id: id}) do
+    query = from(t in Task, where: t.id == ^id, select: t.id, lock: "FOR KEY SHARE")
+
+    if Repo.one(query), do: :ok, else: {:error, :not_found}
   end
 
   @doc """
@@ -133,8 +157,9 @@ defmodule Kanban.Push.GoalProgress do
   changes while it runs. The 12 hours go on from when the follow started.
 
   Returns `{:error, :not_found}` when the device follows no such goal, the
-  follow ended or is 12 hours old, or the device is not an iPhone. A finished
-  goal still takes a token, so its last progress can reach the activity.
+  follow ended or is 12 hours old, or the device is not an iPhone. A goal that
+  was just finished still takes a token until its follows are ended, moments
+  later.
   """
   @spec replace_token(Scope.t(), Device.t(), integer(), map(), DateTime.t()) ::
           {:ok, GoalProgressFollower.t()}
@@ -171,7 +196,7 @@ defmodule Kanban.Push.GoalProgress do
   def stop(%Scope{user: %User{id: user_id}}, %Device{user_id: user_id, id: id}, goal_id, now) do
     GoalProgressFollower
     |> where([f], f.device_id == ^id and f.goal_id == ^goal_id)
-    |> end_rows(now)
+    |> GoalProgressEnding.quietly(now)
 
     :ok
   end
@@ -179,35 +204,15 @@ defmodule Kanban.Push.GoalProgress do
   def stop(%Scope{}, %Device{}, _goal_id, _now), do: :ok
 
   @doc """
-  The live follows of the goal with `goal_id`, oldest first, each with its
-  `:device` loaded. A sender still checks the plan, and that an Android device
-  has a push token.
-  """
-  @spec list_live_followers(integer(), DateTime.t()) :: [GoalProgressFollower.t()]
-  def list_live_followers(goal_id, now \\ DateTime.utc_now()) when is_integer(goal_id) do
-    now
-    |> live_query()
-    |> where([follower: f], f.goal_id == ^goal_id)
-    |> order_by([follower: f], f.id)
-    |> preload([device: d], device: d)
-    |> select([follower: f, column: c], {f, c.board_id})
-    |> Repo.all()
-    |> Enum.filter(&reader?/1)
-    |> Enum.map(&elem(&1, 0))
-  end
-
-  defp reader?({%GoalProgressFollower{device: device}, board_id}),
-    do: Policy.effective_board_access(board_id, device.user_id) != nil
-
-  @doc """
-  Ends every follow of the devices with `device_ids` and returns how many. Call
-  it in the transaction that signs the devices out.
+  Ends every follow of the devices with `device_ids`, quietly, and returns how
+  many rows it changed, one still owed its end message included. Call it in the
+  transaction that signs the devices out.
   """
   @spec end_for_devices([integer()], DateTime.t()) :: non_neg_integer()
   def end_for_devices(device_ids, now) when is_list(device_ids) do
     GoalProgressFollower
     |> where([f], f.device_id in ^device_ids)
-    |> end_rows(now)
+    |> GoalProgressEnding.quietly(now)
   end
 
   @doc """
@@ -243,7 +248,7 @@ defmodule Kanban.Push.GoalProgress do
 
     GoalProgressFollower
     |> where([f], f.id in subquery(ids))
-    |> end_rows(now)
+    |> GoalProgressEnding.with_message(now)
   end
 
   # Held until the transaction ends. A follow reads the person's access under
@@ -277,9 +282,10 @@ defmodule Kanban.Push.GoalProgress do
   defp check_unfinished(%Task{status: :completed}), do: {:error, :goal_finished}
   defp check_unfinished(%Task{}), do: :ok
 
-  # The goal itself is left out, so following it again never needs room. The
-  # follows that are not live now could be again (a goal reopened), so those
-  # that would then make a sixth are ended, the oldest first.
+  # The goal itself is left out, so following it again never needs room. A
+  # follow that is not live but was not ended yet could be live again (a goal
+  # finished and reopened at once), so those that would then make a sixth are
+  # ended here, the oldest first.
   defp make_room(%Device{} = device, %Task{} = goal, now) do
     running = running_ids(device, goal, now)
     live = live_ids(device, goal, now)
@@ -289,7 +295,7 @@ defmodule Kanban.Push.GoalProgress do
       {:error, :too_many_followed_goals}
     else
       surplus = Enum.drop(running -- live, places)
-      GoalProgressFollower |> where([f], f.id in ^surplus) |> end_rows(now)
+      GoalProgressFollower |> where([f], f.id in ^surplus) |> GoalProgressEnding.with_message(now)
       :ok
     end
   end
@@ -317,13 +323,23 @@ defmodule Kanban.Push.GoalProgress do
     |> Repo.all()
   end
 
+  # `last_turn_at` is kept, so that following again cannot bring two messages
+  # within 30 seconds.
   defp upsert(device, goal, attrs, now) do
     %GoalProgressFollower{device_id: device.id, goal_id: goal.id, started_at: now}
     |> follow_changeset(device, attrs)
     |> Repo.insert(
       on_conflict:
         {:replace,
-         [:activity_token, :environment, :last_state, :started_at, :ended_at, :updated_at]},
+         [
+           :activity_token,
+           :environment,
+           :last_state,
+           :started_at,
+           :ended_at,
+           :message_due_at,
+           :updated_at
+         ]},
       conflict_target: [:device_id, :goal_id],
       returning: true
     )
@@ -334,13 +350,6 @@ defmodule Kanban.Push.GoalProgress do
 
   defp follow_changeset(follower, %Device{}, _attrs),
     do: GoalProgressFollower.tokenless_changeset(follower)
-
-  # The goal was deleted between its read and the insert.
-  defp goal_deleted_to_not_found({:error, %Ecto.Changeset{errors: errors}} = error) do
-    if Keyword.has_key?(errors, :goal_id), do: {:error, :not_found}, else: error
-  end
-
-  defp goal_deleted_to_not_found(result), do: result
 
   defp emit_followed({:ok, _follower} = result, %Device{platform: platform}) do
     Kanban.Telemetry.emit([:kanban, :push, :goal_followed], %{count: 1}, %{via: platform})
@@ -379,7 +388,7 @@ defmodule Kanban.Push.GoalProgress do
     )
   end
 
-  defp earliest_start(now), do: DateTime.add(now, -@lifetime_hours, :hour)
+  defp earliest_start(now), do: GoalProgressFollower.earliest_start(now)
 
   defp unended_on(user_id, boards) do
     from(f in GoalProgressFollower,
@@ -397,26 +406,4 @@ defmodule Kanban.Push.GoalProgress do
 
   defp on_boards(query, %Ecto.Query{} = ids),
     do: where(query, [column: c], c.board_id in subquery(ids))
-
-  # The one place a follow ends. The rows are locked by device and then id, so
-  # two endings that share rows wait for each other instead of deadlocking.
-  defp end_rows(query, now) do
-    at = DateTime.truncate(now, :second)
-
-    ids =
-      from(f in query,
-        where: is_nil(f.ended_at),
-        order_by: [f.device_id, f.id],
-        select: f.id,
-        lock: "FOR UPDATE"
-      )
-
-    {count, _rows} =
-      from(f in GoalProgressFollower, where: f.id in subquery(ids))
-      |> Repo.update_all(
-        set: [ended_at: at, activity_token: nil, environment: nil, updated_at: at]
-      )
-
-    count
-  end
 end
