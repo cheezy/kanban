@@ -6,8 +6,7 @@ defmodule Kanban.Imports.AgentCommands do
   Each agent runtime that has an import plugin variant has one entry: the
   plugin, and the entry point the importer types, followed by the ids of
   the rewrites to run (`/stride-import:rewrite-epic 41 42` in Claude Code).
-  Claude Code, Codex CLI and GitHub Copilot CLI have one; the other runtimes
-  are added with their variants.
+  A runtime is added here together with its variant.
 
   The plugin repositories are not part of this checkout, so no test here
   can read their READMEs. The entry points are pinned instead in the
@@ -20,7 +19,7 @@ defmodule Kanban.Imports.AgentCommands do
   """
 
   @typedoc "An agent runtime with an import plugin variant."
-  @type runtime :: :claude_code | :codex_cli | :copilot_cli
+  @type runtime :: :claude_code | :codex_cli | :copilot_cli | :gemini_cli | :opencode
 
   @typedoc "A runtime's plugin and the entry point that starts a rewrite."
   @type entry :: %{runtime: runtime(), plugin: String.t(), entry_point: String.t()}
@@ -36,7 +35,9 @@ defmodule Kanban.Imports.AgentCommands do
       runtime: :copilot_cli,
       plugin: "stride-copilot-import",
       entry_point: "/stride-import-rewrite-epic"
-    }
+    },
+    %{runtime: :gemini_cli, plugin: "stride-gemini-import", entry_point: "/rewrite-epic"},
+    %{runtime: :opencode, plugin: "stride-opencode-import", entry_point: "/rewrite-epic"}
   ]
 
   @doc "Every runtime's entry, in the order the run page offers them."

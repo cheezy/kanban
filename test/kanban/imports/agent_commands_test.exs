@@ -45,22 +45,30 @@ defmodule Kanban.Imports.AgentCommandsTest do
 
   describe "from_param/1" do
     test "finds each runtime by its name, in the order the page offers them" do
-      assert AgentCommands.runtimes() == [:claude_code, :codex_cli, :copilot_cli]
+      assert AgentCommands.runtimes() == [
+               :claude_code,
+               :codex_cli,
+               :copilot_cli,
+               :gemini_cli,
+               :opencode
+             ]
 
       for {name, runtime} <- [
             {"claude_code", :claude_code},
             {"codex_cli", :codex_cli},
-            {"copilot_cli", :copilot_cli}
+            {"copilot_cli", :copilot_cli},
+            {"gemini_cli", :gemini_cli},
+            {"opencode", :opencode}
           ],
           do: assert(AgentCommands.from_param(name) == {:ok, runtime})
     end
 
     test "Unknown runtime is not offered" do
-      refute :gemini_cli in AgentCommands.runtimes()
+      refute :unknown_cli in AgentCommands.runtimes()
 
       # "ok" is an atom that exists, but no runtime.
       for param <- [
-            "gemini_cli",
+            "unknown_cli",
             "ok",
             "",
             "Codex_CLI",
@@ -79,7 +87,7 @@ defmodule Kanban.Imports.AgentCommandsTest do
     end
 
     test "returns :error for a runtime with no entry" do
-      assert AgentCommands.entry(:gemini_cli) == :error
+      assert AgentCommands.entry(:unknown_cli) == :error
     end
   end
 
@@ -97,7 +105,7 @@ defmodule Kanban.Imports.AgentCommandsTest do
       # Built at run time: a literal [] is a type warning, not a test.
       no_ids = Enum.reject([7], &(&1 == 7))
       assert_raise FunctionClauseError, fn -> AgentCommands.command(:claude_code, no_ids) end
-      assert_raise MatchError, fn -> AgentCommands.command(:gemini_cli, [7]) end
+      assert_raise MatchError, fn -> AgentCommands.command(:unknown_cli, [7]) end
     end
   end
 end

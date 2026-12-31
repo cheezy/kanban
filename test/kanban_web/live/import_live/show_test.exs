@@ -517,6 +517,8 @@ defmodule KanbanWeb.ImportLive.ShowTest do
             {"codex_cli", "Codex CLI", "stride-codex-import", "$stride-import-rewrite-epic"},
             {"copilot_cli", "GitHub Copilot CLI", "stride-copilot-import",
              "/stride-import-rewrite-epic"},
+            {"gemini_cli", "Gemini CLI", "stride-gemini-import", "/rewrite-epic"},
+            {"opencode", "OpenCode", "stride-opencode-import", "/rewrite-epic"},
             {"claude_code", "Claude Code", "stride-import", "/stride-import:rewrite-epic"}
           ] do
         tab = "#rewrite-runtime-#{runtime}[role=tab]"
@@ -568,7 +570,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       view = open_page(ctx)
       view |> element("#rewrite-runtime-copilot_cli") |> render_click()
 
-      for params <- [%{"runtime" => "gemini_cli"}, %{"runtime" => ["codex_cli"]}, %{}] do
+      for params <- [%{"runtime" => "unknown_cli"}, %{"runtime" => ["codex_cli"]}, %{}] do
         render_click(view, "select_runtime", params)
 
         assert has_element?(view, "#rewrite-runtime-copilot_cli[aria-selected=true]")
@@ -592,7 +594,9 @@ defmodule KanbanWeb.ImportLive.ShowTest do
           for {runtime, name} <- [
                 {"claude_code", "Claude Code"},
                 {"codex_cli", "Codex CLI"},
-                {"copilot_cli", "GitHub Copilot CLI"}
+                {"copilot_cli", "GitHub Copilot CLI"},
+                {"gemini_cli", "Gemini CLI"},
+                {"opencode", "OpenCode"}
               ],
               do: assert(text(view, "#rewrite-runtime-#{runtime}") == name)
 

@@ -21,6 +21,20 @@
       "entry_point": "/stride-import-rewrite-epic",
       "example_ids": [41, 42],
       "example": "/stride-import-rewrite-epic 41 42"
+    },
+    {
+      "runtime": "gemini_cli",
+      "plugin": "stride-gemini-import",
+      "entry_point": "/rewrite-epic",
+      "example_ids": [41, 42],
+      "example": "/rewrite-epic 41 42"
+    },
+    {
+      "runtime": "opencode",
+      "plugin": "stride-opencode-import",
+      "entry_point": "/rewrite-epic",
+      "example_ids": [41, 42],
+      "example": "/rewrite-epic 41 42"
     }
   ]
 }

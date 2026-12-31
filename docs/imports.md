@@ -90,6 +90,9 @@ under that same goal.
   - Claude Code: `stride-import`
   - Codex CLI: `stride-codex-import`
   - GitHub Copilot CLI: `stride-copilot-import`
+  - Gemini CLI: `stride-gemini-import`. It also needs a few lines in the
+    project's `.geminiignore`, which its README gives.
+  - OpenCode: `stride-opencode-import`
 
 ## Step by step
 
@@ -428,9 +431,9 @@ When the import has finished, the run page lists each rewrite. One whose
 issues have files shows **Preparing** until they are copied, usually a few
 minutes; when Jira is slow or limits requests it can take longer. The page
 updates by itself, and then shows the command to run. Choose your agent in the
-tabs above the list: Claude Code, Codex CLI or GitHub Copilot CLI. Each has its
-own command, and the rest of this step is the same for all three. In Claude
-Code, for example:
+tabs above the list: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI or
+OpenCode. The page then shows the command for that agent, and the rest of this
+step is the same for each of them. In Claude Code, for example:
 
 ```
 /stride-import:rewrite-epic 41 42
@@ -761,8 +764,8 @@ does not yet:
 
 - start a run or list runs from the Imports page (an operator starts it);
 - import into a personal workspace, or let anyone but an org-admin import;
-- rewrite with an agent other than Claude Code, Codex CLI and GitHub Copilot
-  CLI;
+- rewrite with an agent other than Claude Code, Codex CLI, GitHub Copilot CLI,
+  Gemini CLI and OpenCode;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
   classic API token only;
 - offer custom field mapping, or matching a person to a Stride user by hand;
