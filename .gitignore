@@ -165,6 +165,7 @@ stride-import-codex/
 stride-import-copilot/
 stride-import-gemini/
 stride-import-opencode/
+stride-pi-import/
 launchdarkly/
 
 # Per-developer Claude Code permission allow-list. Untracked so each
