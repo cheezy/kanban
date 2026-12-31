@@ -20,11 +20,11 @@ guides, linked from
 > service at stridelikeaboss.com has enforced plans since 1 November 2026,
 > so everything below applies there. A self-hosted
 > instance does not enforce them unless you set it, so every board has every
-> feature and no member limit. Workspaces, single sign-on and the
-> Organization audit log are the exceptions: each belongs to an Organization,
-> so it needs one in either mode. Everything in this guide that is about a
-> locked feature, the three-person limit, a **Paused** webhook or the
-> "Available to organizations" prompt applies only while plans are enforced.
+> feature and no member limit. Workspaces, single sign-on, the Organization
+> audit log and Jira imports are the exceptions: each needs an Organization in
+> either mode. Everything in this guide that is about a locked feature, the
+> three-person limit, a **Paused** webhook or the "Available to organizations"
+> prompt applies only while plans are enforced.
 > Organizations, workspaces, roles, invitations, board moves, the audit log
 > and account deletion work the same in both modes. Operators turning
 > enforcement on should follow the
@@ -98,7 +98,7 @@ to organizations", and selecting it leads to the pricing page.
 | Telemetry | Free boards | The task fields `telemetry_event` and `metrics_to_track` are accepted but not stored. The task form shows the lock in their place, and an API response that dropped them carries a `warnings` list saying so. |
 | MCP | Free boards | A request to the MCP server for a free board gets a JSON-RPC `-32001` error whose `error.data.feature` is `"mcp"`, and no tool runs. The REST API is not affected. See [Stride MCP Server](MCP.md#errors). |
 | Attachments | Free boards | Files cannot be added, listed, previewed, downloaded or deleted. Files a free board already holds, such as ones uploaded before plans were enforced, stay stored and hidden, and show again once the board moves into an Organization. |
-| Imports | Personal workspaces | Importing from Jira is refused when the destination workspace does not belong to an Organization, whoever starts it: an Organization member's personal workspace is free. The check is on the workspace because an import has no board until it writes one (`Kanban.Plans.check_workspace/3`). |
+| Imports | Personal workspaces | Importing from Jira is refused when the destination workspace does not belong to an Organization, whoever starts it: an Organization member's personal workspace is free. A personal workspace is refused even when plans are not enforced, because only an org-admin can import and it has none. The plan check is on the workspace because an import has no board until it writes one (`Kanban.Plans.check_workspace/3`). |
 
 The Organization audit log is also a paid feature, but there is no locked
 prompt for it: it exists only for an Organization's org-admins (see

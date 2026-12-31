@@ -37,7 +37,9 @@ defmodule KanbanWeb.API.ImportRewriteController do
   no `X-Stride-Board` header. The checks, and why their order never lets a
   `403` confirm that a rewrite exists, are `Kanban.Imports.RewriteApi`'s. No
   `KanbanWeb.API.BoardReadAccess` plug runs here: it would answer `403` for a
-  board token before the reach check.
+  board token before the reach check. Imports are Organization-only, so a
+  rewrite in a personal workspace is a `404` for every token, its own board's
+  included, whether or not plans are enforced.
 
   A served bundle writes the `import_bundle_fetched` audit row and emits
   `[:kanban, :api, :import_bundle_fetched]`, and a served file

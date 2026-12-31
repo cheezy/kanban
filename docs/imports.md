@@ -18,8 +18,13 @@ off for.
 - **A member** of the Organization sees the Imports page, but only a note
   naming the org-admins who run imports. A member cannot connect Jira, start
   or see a run, review a rewrite or undo an import.
-- **Personal workspaces** cannot import in the pilot. The Imports page says
-  imports run into an Organization workspace.
+- **Nobody** can import into a personal workspace, its owner included,
+  whether or not the server enforces paid plans. The Imports page says
+  imports run into an Organization workspace, or shows the plan prompt to
+  someone without paid access where plans are enforced. On a self-hosted
+  Stride, a site admin can
+  [create an Organization](organizations.md#creating-an-organization), and
+  its org-admins can then import into one of its workspaces.
 - Every action re-checks the flag and the role, so an org-admin who is
   demoted while a page is open is refused on their next click.
 
@@ -780,7 +785,6 @@ The pilot is the first step of the
 does not yet:
 
 - start a run or list runs from the Imports page (an operator starts it);
-- import into a personal workspace, or let anyone but an org-admin import;
 - rewrite with an agent other than Claude Code, Codex CLI, GitHub Copilot CLI,
   Gemini CLI, OpenCode and Pi;
 - connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
@@ -788,6 +792,10 @@ does not yet:
 - offer custom field mapping, or matching a person to a Stride user by hand;
 - change the mapping after **Import**;
 - re-sync with Jira, finish a migration or mark issues moved to Stride.
+
+Two rules are not limits of the pilot and will stay: an import goes only into
+an Organization workspace, and only the Organization's org-admins run it (see
+[Who can use it](#who-can-use-it)).
 
 A run is limited to 20,000 issues, by Jira's approximate count when the fetch
 is started from the Scope page, to 500 MB of fetched data, and to 500 comments

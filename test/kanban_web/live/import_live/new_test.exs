@@ -362,6 +362,19 @@ defmodule KanbanWeb.ImportLive.NewTest do
       assert AuditLog.list_events([action: "import_action_refused"], order: :asc) == []
     end
 
+    test "an org-admin in their personal workspace is sent to Imports, not told they are no org-admin",
+         %{conn: conn} do
+      org_admin = user_fixture()
+      organization_member_fixture(organization_fixture(), org_admin, :org_admin)
+      :ok = FeatureFlags.enable_for_user(:jira_import, org_admin)
+
+      assert {:error, {:redirect, redirect}} =
+               conn |> log_in_user(org_admin) |> live(~p"/imports/new")
+
+      assert redirect.to == "/imports"
+      assert Map.get(redirect, :flash, %{}) == %{}
+    end
+
     test "with the flag off the page redirects to the boards", ctx do
       :ok = FeatureFlags.disable_for_user(:jira_import, ctx.org_admin)
 

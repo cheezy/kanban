@@ -26,9 +26,9 @@ defmodule Kanban.Imports.Page do
     * `:member`: someone in an Organization workspace who is not an org-admin.
     * `:locked`: a personal workspace, or none, for someone without paid
       access while plans are enforced (the plan prompt).
-    * `:organization_only`: a personal workspace, or none, for anyone else. The
-      MVP imports into Organization workspaces only, so they are asked to
-      switch to one.
+    * `:organization_only`: a personal workspace, or none, for anyone else.
+      Imports run into Organization workspaces only, whether or not plans are
+      enforced, so they are asked to switch to one.
 
   Writes nothing and emits nothing. The caller has already checked the
   `:jira_import` flag.

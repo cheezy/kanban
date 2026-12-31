@@ -18886,8 +18886,8 @@ msgstr "As importações são feitas por um administrador desta organização."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "As importações vão para um espaço de trabalho de organização. Mude para um para importar."
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
+msgstr "As importações vão para um espaço de trabalho de organização. Mude para um para importar. Se você não tiver nenhum, um administrador da organização pode criar um ou adicionar você a um."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format

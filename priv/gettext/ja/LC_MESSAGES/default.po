@@ -18797,8 +18797,8 @@ msgstr "インポートはこの組織の組織管理者が実行します。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "インポートは組織のワークスペースに取り込まれます。インポートするには組織のワークスペースに切り替えてください。"
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
+msgstr "インポートは組織のワークスペースに取り込まれます。インポートするには組織のワークスペースに切り替えてください。ない場合は、組織管理者がワークスペースを作成するか、あなたをワークスペースに追加できます。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format

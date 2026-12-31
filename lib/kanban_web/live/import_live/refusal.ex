@@ -1,7 +1,8 @@
 defmodule KanbanWeb.ImportLive.Refusal do
   @moduledoc """
-  Sends a person who cannot use a page of an import run back to the Imports
-  page, for the pages that mount on `Kanban.Imports.page_state/2`.
+  Sends a person who cannot use an import page back to the Imports page, for
+  the pages that mount on `Kanban.Imports.page_state/2`. The Connect page gives
+  a `:member` its own message, and uses this one for everyone else.
 
   Only a `:member` is told that an org-admin runs imports. In a personal
   workspace, such as the one an org-admin is left with when their Organization

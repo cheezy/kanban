@@ -18824,7 +18824,7 @@ msgstr ""
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
 msgstr ""
 
 #: lib/kanban_web/live/import_live/index.html.heex

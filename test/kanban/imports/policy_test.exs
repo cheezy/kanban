@@ -120,10 +120,24 @@ defmodule Kanban.Imports.PolicyTest do
     end
 
     test "refuse a personal workspace, whose owner is no org-admin", %{admin: admin} do
+      scope = Scope.for_user(admin)
       personal = personal_workspace_fixture(admin)
 
-      assert admin |> Scope.for_user() |> Policy.authorize(personal, :view) ==
-               {:error, :forbidden}
+      for action <- Policy.actions() do
+        assert {action, Policy.authorize(scope, personal, action)} ==
+                 {action, {:error, :forbidden}}
+      end
+
+      refute Policy.can_import?(scope, personal)
+
+      assert Enum.sort(for r <- refusals(), do: r.metadata["action"]) ==
+               Policy.actions() |> Enum.map(&Atom.to_string/1) |> Enum.sort()
+
+      for refusal <- refusals() do
+        assert refusal.actor_user_id == admin.id
+        assert refusal.organization_id == nil
+        assert refusal.metadata["workspace_id"] == personal.id
+      end
     end
 
     test "refuse a nil scope when the flag is on for everyone", ctx do
@@ -204,6 +218,21 @@ defmodule Kanban.Imports.PolicyTest do
       assert_received {:telemetry_event, [:kanban, :plan, :feature_refused], %{count: 1},
                        %{feature: :imports, surface: :live_view}}
 
+      assert refusals() == []
+    end
+
+    test "an org-admin's personal workspace is a plan refusal for every action with plans enforced",
+         %{admin: admin} do
+      enforce_plans()
+      scope = Scope.for_user(admin)
+      personal = personal_workspace_fixture(admin)
+
+      for action <- Policy.actions() do
+        assert {action, Policy.authorize(scope, personal, action)} ==
+                 {action, {:error, {:plan_required, :imports}}}
+      end
+
+      refute Policy.can_import?(scope, personal)
       assert refusals() == []
     end
   end

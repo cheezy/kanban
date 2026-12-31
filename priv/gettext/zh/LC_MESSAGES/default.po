@@ -18800,8 +18800,8 @@ msgstr "导入由本组织的组织管理员执行。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
-msgid "Imports run into an Organization workspace. Switch to one to import."
-msgstr "导入会进入组织的工作区。请切换到组织工作区后再导入。"
+msgid "Imports run into an Organization workspace. Switch to one to import. If you have none, an org-admin can create one or add you to one."
+msgstr "导入会进入组织的工作区。请切换到组织工作区后再导入。如果您没有组织工作区，组织管理员可以创建一个，或把您加入其中一个。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
