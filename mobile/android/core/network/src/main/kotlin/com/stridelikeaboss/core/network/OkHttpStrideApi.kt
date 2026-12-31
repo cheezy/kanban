@@ -25,6 +25,7 @@ import com.stridelikeaboss.core.network.generated.models.MeResponse
 import com.stridelikeaboss.core.network.generated.models.MeSocketTokenResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetDetailResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetListResponse
+import com.stridelikeaboss.core.network.generated.models.MeTaskAttachmentResponse
 import com.stridelikeaboss.core.network.generated.models.MeTaskDetailResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsUpdate
@@ -39,6 +40,7 @@ import com.stridelikeaboss.core.network.generated.models.TaskCommentEnvelope
 import com.stridelikeaboss.core.network.generated.models.UserDeviceList
 import com.stridelikeaboss.core.network.generated.models.UserDeviceResponse
 import com.stridelikeaboss.core.network.generated.models.UserDeviceUpdate
+import java.io.File
 import java.io.InterruptedIOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
@@ -152,6 +154,11 @@ internal class OkHttpStrideApi(baseUrl: String, client: Call.Factory, private va
     override suspend fun captureMyTask(request: MeCaptureRequest): MeTaskDetailResponse = call {
         mobile.captureMyTask(request)
     }
+
+    override suspend fun attachPhotoToMyTask(id: Int, photo: File, idempotencyKey: String?): MeTaskAttachmentResponse =
+        call {
+            mobile.attachPhotoToMyTask(id, photo, idempotencyKey = idempotencyKey)
+        }
 
     override suspend fun commentOnMyTask(id: Int, request: MeCommentRequest): TaskCommentEnvelope = call {
         mobile.commentOnMyTask(id, request)

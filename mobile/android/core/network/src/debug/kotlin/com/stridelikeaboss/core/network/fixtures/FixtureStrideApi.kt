@@ -25,6 +25,7 @@ import com.stridelikeaboss.core.network.generated.models.MeResponse
 import com.stridelikeaboss.core.network.generated.models.MeSocketTokenResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetDetailResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetListResponse
+import com.stridelikeaboss.core.network.generated.models.MeTaskAttachmentResponse
 import com.stridelikeaboss.core.network.generated.models.MeTaskDetailResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsUpdate
@@ -39,6 +40,7 @@ import com.stridelikeaboss.core.network.generated.models.TaskCommentEnvelope
 import com.stridelikeaboss.core.network.generated.models.UserDeviceList
 import com.stridelikeaboss.core.network.generated.models.UserDeviceResponse
 import com.stridelikeaboss.core.network.generated.models.UserDeviceUpdate
+import java.io.File
 import java.io.IOException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonObject
@@ -113,6 +115,9 @@ public class FixtureStrideApi(
     override suspend fun getMyTask(id: Int): MeTaskDetailResponse = answer("getMyTask")
 
     override suspend fun captureMyTask(request: MeCaptureRequest): MeTaskDetailResponse = answer("captureMyTask")
+
+    override suspend fun attachPhotoToMyTask(id: Int, photo: File, idempotencyKey: String?): MeTaskAttachmentResponse =
+        answer("attachPhotoToMyTask")
 
     override suspend fun commentOnMyTask(id: Int, request: MeCommentRequest): TaskCommentEnvelope =
         answer("commentOnMyTask")

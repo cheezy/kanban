@@ -23,6 +23,7 @@ import com.stridelikeaboss.core.network.generated.models.MeResponse
 import com.stridelikeaboss.core.network.generated.models.MeSocketTokenResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetDetailResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetListResponse
+import com.stridelikeaboss.core.network.generated.models.MeTaskAttachmentResponse
 import com.stridelikeaboss.core.network.generated.models.MeTaskDetailResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsUpdate
@@ -37,6 +38,7 @@ import com.stridelikeaboss.core.network.generated.models.TaskCommentEnvelope
 import com.stridelikeaboss.core.network.generated.models.UserDeviceList
 import com.stridelikeaboss.core.network.generated.models.UserDeviceResponse
 import com.stridelikeaboss.core.network.generated.models.UserDeviceUpdate
+import java.io.File
 
 /**
  * The Stride API operations the app calls, one per `operationId` tagged
@@ -92,6 +94,13 @@ public interface StrideApi {
     public suspend fun getMyTask(id: Int): MeTaskDetailResponse
 
     public suspend fun captureMyTask(request: MeCaptureRequest): MeTaskDetailResponse
+
+    /** Sends [photo] with the file's own name, which the task shows. */
+    public suspend fun attachPhotoToMyTask(
+        id: Int,
+        photo: File,
+        idempotencyKey: String? = null
+    ): MeTaskAttachmentResponse
 
     public suspend fun commentOnMyTask(id: Int, request: MeCommentRequest): TaskCommentEnvelope
 

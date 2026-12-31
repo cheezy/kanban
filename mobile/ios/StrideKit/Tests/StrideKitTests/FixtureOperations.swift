@@ -59,6 +59,12 @@ enum FixtureOperations {
         Operations.CaptureMyTask.id: {
             try await $0.captureMyTask(body: .json(.init(boardId: 1, _type: .work, title: "EXAMPLE"))).created.body.json
         },
+        Operations.AttachPhotoToMyTask.id: {
+            try await $0.attachPhotoToMyTask(
+                path: .init(id: 1),
+                body: .multipartForm([.file(.init(payload: .init(body: "EXAMPLE"), filename: "example.jpg"))])
+            ).created.body.json
+        },
         Operations.GetMyTask.id: { try await $0.getMyTask(path: .init(id: 1)).ok.body.json },
         Operations.CommentOnMyTask.id: {
             try await $0.commentOnMyTask(path: .init(id: 1), body: .json(.init(content: "EXAMPLE"))).created.body.json

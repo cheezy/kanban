@@ -618,6 +618,7 @@ public struct FixtureAPI: ClientTransport {
         case Operations.CreateMySocketToken.id,
             Operations.CreateMyReviewApprovalChallenge.id,
             Operations.CaptureMyTask.id,
+            Operations.AttachPhotoToMyTask.id,
             Operations.CommentOnMyTask.id:
             .created
         case Operations.SignOutCurrentDevice.id, Operations.RevokeMyDevice.id:

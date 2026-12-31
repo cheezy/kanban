@@ -23,6 +23,7 @@ import com.stridelikeaboss.core.network.generated.models.MeResponse
 import com.stridelikeaboss.core.network.generated.models.MeSocketTokenResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetDetailResponse
 import com.stridelikeaboss.core.network.generated.models.MeTargetListResponse
+import com.stridelikeaboss.core.network.generated.models.MeTaskAttachmentResponse
 import com.stridelikeaboss.core.network.generated.models.MeTaskDetailResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsResponse
 import com.stridelikeaboss.core.network.generated.models.NotificationSettingsUpdate
@@ -37,6 +38,7 @@ import com.stridelikeaboss.core.network.generated.models.TaskCommentEnvelope
 import com.stridelikeaboss.core.network.generated.models.UserDeviceList
 import com.stridelikeaboss.core.network.generated.models.UserDeviceResponse
 import com.stridelikeaboss.core.network.generated.models.UserDeviceUpdate
+import java.io.File
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
 
@@ -59,6 +61,8 @@ internal object FixtureOperations {
                 FixtureCall(ApprovedReviewResponse.serializer()) {
                     approveMyReview(1, ApproveReviewRequest(reviewRequestedAt = null, nonce = "n", signature = "s"))
                 },
+            "attachPhotoToMyTask" to
+                FixtureCall(MeTaskAttachmentResponse.serializer()) { attachPhotoToMyTask(1, File("example.jpg")) },
             "captureMyTask" to
                 FixtureCall(MeTaskDetailResponse.serializer()) {
                     captureMyTask(MeCaptureRequest(boardId = 1, type = MeCaptureRequest.Type.work, title = "t"))
