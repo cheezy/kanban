@@ -15,6 +15,9 @@ import com.stridelikeaboss.core.network.generated.models.MeCaptureRequest
 import com.stridelikeaboss.core.network.generated.models.MeColumnPageResponse
 import com.stridelikeaboss.core.network.generated.models.MeCommentRequest
 import com.stridelikeaboss.core.network.generated.models.MeGoalDetailResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowRequest
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowTokenRequest
 import com.stridelikeaboss.core.network.generated.models.MeGoalListResponse
 import com.stridelikeaboss.core.network.generated.models.MeMoveToBacklogResponse
 import com.stridelikeaboss.core.network.generated.models.MeProgramDetailResponse
@@ -133,6 +136,17 @@ public class FixtureStrideApi(
     override suspend fun getMyGoal(id: Int): MeGoalDetailResponse = answer("getMyGoal")
 
     override suspend fun getMyGoalAfterGoal(id: Int): MeAfterGoalResponse = answer("getMyGoalAfterGoal")
+
+    override suspend fun followMyGoal(id: Int, request: MeGoalFollowRequest): MeGoalFollowResponse =
+        answer("followMyGoal")
+
+    override suspend fun replaceMyGoalFollowToken(id: Int, request: MeGoalFollowTokenRequest) {
+        call("replaceMyGoalFollowToken")
+    }
+
+    override suspend fun stopFollowingMyGoal(id: Int) {
+        call("stopFollowingMyGoal")
+    }
 
     override suspend fun listMyPrograms(): MeProgramListResponse = answer("listMyPrograms")
 

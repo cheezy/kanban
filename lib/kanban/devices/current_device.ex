@@ -8,7 +8,8 @@ defmodule Kanban.Devices.CurrentDevice do
   A push token belongs to one app install, so it is unique among devices.
   When the app registers a token another of the same person's devices still
   holds, such as the device the same phone was signed in as before, the token
-  moves: the other device's token is cleared and this one gets it, in one
+  moves: the other device's token is cleared, the goals it follows end
+  (`Kanban.Push.GoalProgress`) and this one gets the token, in one
   transaction.
 
   The install that registers a token last gets it, even from another
@@ -43,6 +44,7 @@ defmodule Kanban.Devices.CurrentDevice do
   alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Notifications
+  alias Kanban.Push.GoalProgress
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
 
@@ -151,6 +153,10 @@ defmodule Kanban.Devices.CurrentDevice do
 
     from(d in Device, where: d.id in ^ids)
     |> Repo.update_all(set: [push_token: nil, updated_at: now])
+
+    # Its phone is this device's now, and a Live Activity is reached by its
+    # own token, so clearing the push token alone would not silence it.
+    GoalProgress.end_for_devices(ids, now)
 
     holders
     |> Enum.reject(&(&1.user_id == device.user_id))

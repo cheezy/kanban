@@ -18,7 +18,10 @@ defmodule Kanban.Workspaces.MembershipCascade do
       `Kanban.Boards.MembershipChanges.remove_user_from_board/3` does, and
     * disables the webhook endpoints the user created on the board, unless
       they can still open it as an org-admin
-      (`Kanban.Webhooks.pause_former_member_endpoints/2`).
+      (`Kanban.Webhooks.pause_former_member_endpoints/2`), and
+    * ends the follows the user's devices have on the board's goals, unless
+      they can still open it as an org-admin
+      (`Kanban.Push.GoalProgress.end_for_former_member/3`).
 
   The user's **owner** row is deleted too. `remove_user_from_board/3` refuses
   that, because a board without an owner in a personal workspace would be seen
@@ -33,9 +36,10 @@ defmodule Kanban.Workspaces.MembershipCascade do
 
   `remove_from_organization/2` also deletes the user's `workspace_members`
   rows in every workspace of the Organization, so rejoining it later never
-  brings old access back (design doc §4.4), and disables every webhook
-  endpoint they created on the Organization's boards, an org-admin's
-  included. A removed org-admin also loses
+  brings old access back (design doc §4.4), disables every webhook endpoint
+  they created on the Organization's boards and ends every follow their
+  devices have on those boards' goals, an org-admin's included. A removed
+  org-admin also loses
   derived access to boards they held no row on, so
   `notify_derived_access_ended/2` tells those boards' open pages after commit.
   """
@@ -48,6 +52,7 @@ defmodule Kanban.Workspaces.MembershipCascade do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
   alias Kanban.Boards.MembershipChanges
+  alias Kanban.Push.GoalProgress
   alias Kanban.Repo
   alias Kanban.Tasks.ClaimRelease
   alias Kanban.Tasks.Task
@@ -72,10 +77,12 @@ defmodule Kanban.Workspaces.MembershipCascade do
   def remove(_user_id, []), do: []
 
   def remove(user_id, workspace_ids) when is_integer(user_id) and is_list(workspace_ids) do
+    boards = boards_in(workspace_ids)
     removed = user_id |> lock_rows(workspace_ids) |> delete_rows(user_id)
     revoke_remaining_tokens(user_id, workspace_ids)
-    Webhooks.pause_former_member_endpoints(user_id, boards_in(workspace_ids))
-    ClaimRelease.release(user_id, boards_in(workspace_ids))
+    Webhooks.pause_former_member_endpoints(user_id, boards)
+    GoalProgress.end_for_former_member(user_id, boards)
+    ClaimRelease.release(user_id, boards)
     unassign_open_tasks(user_id, workspace_ids)
     removed
   end
@@ -98,6 +105,7 @@ defmodule Kanban.Workspaces.MembershipCascade do
 
     removed = remove(user_id, workspace_ids)
     Webhooks.pause_creator_endpoints(user_id, boards_in(workspace_ids))
+    GoalProgress.end_on_boards(user_id, boards_in(workspace_ids))
 
     from(m in WorkspaceMember,
       where: m.user_id == ^user_id and m.workspace_id in ^workspace_ids

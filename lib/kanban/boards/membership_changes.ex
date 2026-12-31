@@ -18,7 +18,9 @@ defmodule Kanban.Boards.MembershipChanges do
   Removal revokes the user's API tokens for the board and unassigns them from
   its open tasks in the same transaction. A downgrade to `:read_only` does
   both too, unless the user keeps write access as an org-admin of the
-  board's Organization. Once a write commits, the affected user
+  board's Organization. Removal also disables the webhook endpoints they
+  created there and stops their devices following its goals, unless they can
+  still open the board. Once a write commits, the affected user
   gets a `board_access_changed` notification through
   `Kanban.Notifications.Events.board_access_changed/4`, and
   `{Kanban.Boards, :members_changed, board_id}` is broadcast on the board's
@@ -46,6 +48,7 @@ defmodule Kanban.Boards.MembershipChanges do
   alias Kanban.Boards.OrgBoardMembers
   alias Kanban.Notifications.Events
   alias Kanban.Plans
+  alias Kanban.Push.GoalProgress
   alias Kanban.Repo
   alias Kanban.Tasks.ClaimRelease
   alias Kanban.Tasks.Task
@@ -235,10 +238,11 @@ defmodule Kanban.Boards.MembershipChanges do
 
   @doc """
   Removes a user from a board, revoking their API tokens for it, unassigning
-  them from the board's open tasks and disabling the webhook endpoints they
-  created on it, in one transaction. An
+  them from the board's open tasks, disabling the webhook endpoints they
+  created on it and ending the follows their devices have on its goals
+  (`Kanban.Push.GoalProgress`), in one transaction. An
   org-admin of the board's Organization keeps owner access through their role
-  after losing the row, so their removal does neither, exactly as their
+  after losing the row, so their removal does none of these, exactly as their
   downgrade to `:read_only` does not.
 
   On success the removed user gets a `board_access_changed` notification
@@ -300,14 +304,18 @@ defmodule Kanban.Boards.MembershipChanges do
   # Revoke the removed user's board-scoped API tokens in the same transaction
   # as the membership delete, so a still-valid token cannot outlive the access
   # it depended on (W1430) — unless they keep write access without the row.
-  # The webhook endpoints they created on the board are disabled unless they
-  # can still open it (Kanban.Webhooks).
+  # The webhook endpoints they created on the board are disabled, and the goals
+  # their devices follow there end, unless they can still open it
+  # (Kanban.Webhooks, Kanban.Push.GoalProgress).
   defp removal_multi(board_user, board_id, user_id) do
     Ecto.Multi.new()
     |> Ecto.Multi.delete(:board_user, board_user)
     |> end_write_access_if_lost(board_id, user_id)
     |> Ecto.Multi.run(:pause_endpoints, fn _repo, _changes ->
       {:ok, Webhooks.pause_former_member_endpoints(user_id, [board_id])}
+    end)
+    |> Ecto.Multi.run(:end_goal_follows, fn _repo, _changes ->
+      {:ok, GoalProgress.end_for_former_member(user_id, [board_id])}
     end)
   end
 

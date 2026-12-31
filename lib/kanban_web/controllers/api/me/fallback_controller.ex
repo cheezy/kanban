@@ -70,6 +70,10 @@ defmodule KanbanWeb.API.Me.FallbackController do
       (W3444) or a file its board's plan or storage could not give it (W3445),
       is the status and body `KanbanWeb.API.Me.AttachmentRefusal.answer/1`
       gives it (`MeAttachmentRefusal`), in the device's language.
+    * following a goal's progress (W3446): `:too_many_followed_goals`, a goal
+      past the most one device can follow at once, and `:goal_finished`, a
+      completed goal, are `422 {"error": reason, "message"}`
+      (`MeGoalFollowRefusal`), with the message in the device's language.
     * `{:rate_limited, retry_after_ms}`, the per-device limit of the app's
       approvals, photo uploads and file downloads, is `429 {"error":
       "rate_limited", "message": message}` (`Error`) with a `retry-after`
@@ -82,6 +86,7 @@ defmodule KanbanWeb.API.Me.FallbackController do
   use KanbanWeb, :controller
 
   alias Kanban.Locales
+  alias Kanban.Push.GoalProgress
   alias Kanban.Reviews
   alias Kanban.Reviews.MobileGuard
   alias Kanban.Tasks.Promote
@@ -106,6 +111,9 @@ defmodule KanbanWeb.API.Me.FallbackController do
 
   # The app's task-action refusals that carry only a reason and a message.
   @task_refusals [:not_movable, :no_backlog_column, :move_failed]
+
+  # The refusals of following a goal's progress.
+  @follow_refusals [:too_many_followed_goals, :goal_finished]
 
   def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
     conn
@@ -279,6 +287,14 @@ defmodule KanbanWeb.API.Me.FallbackController do
     |> json(%{error: Atom.to_string(reason), message: task_message(reason)})
   end
 
+  def call(conn, {:error, reason}) when reason in @follow_refusals do
+    message = in_device_locale(conn, fn -> follow_message(reason) end)
+
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{error: Atom.to_string(reason), message: message})
+  end
+
   def call(conn, {:error, :backlog_wip_limit_reached}) do
     conn
     |> put_status(:unprocessable_entity)
@@ -351,6 +367,16 @@ defmodule KanbanWeb.API.Me.FallbackController do
 
   defp task_message(:no_backlog_column), do: "This board has no Backlog column."
   defp task_message(:move_failed), do: "The task could not be moved. Try again."
+
+  defp follow_message(:too_many_followed_goals) do
+    gettext(
+      "This device already follows %{max} goals, which is the most it can. Stop following one to follow this goal.",
+      max: GoalProgress.max_goals()
+    )
+  end
+
+  defp follow_message(:goal_finished),
+    do: gettext("This goal is finished, so there is no progress left to follow.")
 
   # Runs `fun` in the device's language, or in English without a device.
   defp in_device_locale(conn, fun) do

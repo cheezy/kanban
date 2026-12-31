@@ -2,7 +2,8 @@ defmodule KanbanWeb.API.Me.GoalJSON do
   @moduledoc """
   JSON rendering for the app's Goals list and Goal screen (W2762,
   docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §6.18, §6.19, §7.10): `GET
-  /api/me/goals` and `GET /api/me/goals/:id`.
+  /api/me/goals` and `GET /api/me/goals/:id`, and the answer to `POST
+  /api/me/goals/:id/follow` (W3446).
 
   The keys are a contract with every supported app version: add fields, never
   remove or rename one (design §7.2). `priv/openapi/stride-api.json` documents
@@ -12,9 +13,12 @@ defmodule KanbanWeb.API.Me.GoalJSON do
 
   A goal's counts carry the same keys as the Agents goal rows
   (`KanbanWeb.API.Me.AgentJSON.goal/1`). A task names its agent, never a
-  person's email, and carries no description.
+  person's email, and carries no description. A follow never carries its
+  activity token or the environment that belongs to it.
   """
 
+  alias Kanban.Push.GoalProgress
+  alias Kanban.Push.GoalProgressFollower
   alias Kanban.Tasks.Task
 
   @doc "One page of the person's goals."
@@ -40,6 +44,17 @@ defmodule KanbanWeb.API.Me.GoalJSON do
         agents: detail.agents,
         archived_done: detail.archived_done,
         groups: Enum.map(detail.groups, &group/1)
+      }
+    }
+  end
+
+  @doc "The follow a device has on a goal, and when it is over by itself."
+  def follow(%{follower: %GoalProgressFollower{} = follower}) do
+    %{
+      data: %{
+        goal_id: follower.goal_id,
+        started_at: follower.started_at,
+        ends_at: GoalProgress.ends_at(follower)
       }
     }
   end

@@ -3,11 +3,14 @@ defmodule Kanban.Devices.RevocationTest do
 
   import Kanban.AccountsFixtures
   import Kanban.DevicesFixtures
+  import Kanban.GoalProgressFixtures
   import Kanban.TelemetryHelpers
 
   alias Kanban.AuditLog
+  alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Devices.Revocation
+  alias Kanban.Push.GoalProgress
 
   @t0 ~U[2026-11-18 12:00:00Z]
 
@@ -69,6 +72,58 @@ defmodule Kanban.Devices.RevocationTest do
 
     test "revokes nothing for a user with no live device", %{scope: scope} do
       assert Revocation.revoke_all_locked(scope.user, scope.user.id, @t0) == {:ok, []}
+    end
+  end
+
+  describe "the goals a device follows" do
+    test "revoking a device ends its follows", %{scope: scope} do
+      device = device_fixture(scope, %{}, @t0)
+      other = device_fixture(scope, %{name: "Other"}, @t0)
+      first = goal_follow_fixture(scope, device, now: @t0)
+      second = goal_follow_fixture(scope, device, now: @t0)
+      kept = goal_follow_fixture(scope, other, now: @t0)
+      now = DateTime.add(@t0, 60)
+
+      assert {:ok, {:revoked, _}} = Revocation.revoke_locked(device, scope.user.id, now)
+
+      assert %{ended_at: ^now, activity_token: nil, environment: nil} = reload_follow(first)
+      assert %{ended_at: ^now, activity_token: nil} = reload_follow(second)
+      assert %{ended_at: nil} = reload_follow(kept)
+      assert reload_follow(kept).activity_token == kept.activity_token
+    end
+
+    test "signing the device out ends its follows", %{scope: scope} do
+      {device, issued} = device_with_tokens_fixture(scope, %{}, @t0)
+      follow = goal_follow_fixture(scope, device, now: @t0)
+      now = DateTime.add(@t0, 60)
+
+      assert {:ok, _} = Devices.revoke_by_refresh_token(issued.refresh_token, now)
+
+      assert %{ended_at: ^now, activity_token: nil} = reload_follow(follow)
+    end
+
+    test "revoking every device of a person ends all their follows only", %{scope: scope} do
+      first = goal_follow_fixture(scope, device_fixture(scope, %{}, @t0), now: @t0)
+      second = goal_follow_fixture(scope, device_fixture(scope, %{}, @t0), now: @t0)
+      stranger = user_scope_fixture()
+      kept = goal_follow_fixture(stranger, device_fixture(stranger, %{}, @t0), now: @t0)
+
+      assert {:ok, [_, _]} = Revocation.revoke_all_locked(scope.user, nil, @t0)
+
+      assert %{ended_at: @t0, activity_token: nil} = reload_follow(first)
+      assert %{ended_at: @t0, activity_token: nil} = reload_follow(second)
+      assert %{ended_at: nil} = reload_follow(kept)
+    end
+
+    test "a follow that had already ended keeps the time it ended", %{scope: scope} do
+      device = device_fixture(scope, %{}, @t0)
+      follow = goal_follow_fixture(scope, device, now: @t0)
+      stopped = DateTime.add(@t0, 30)
+      :ok = GoalProgress.stop(scope, device, follow.goal_id, stopped)
+
+      assert {:ok, {:revoked, _}} = Revocation.revoke_locked(device, nil, DateTime.add(@t0, 60))
+
+      assert reload_follow(follow).ended_at == stopped
     end
   end
 

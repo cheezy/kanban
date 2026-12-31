@@ -15,6 +15,9 @@ import com.stridelikeaboss.core.network.generated.models.MeCaptureRequest
 import com.stridelikeaboss.core.network.generated.models.MeColumnPageResponse
 import com.stridelikeaboss.core.network.generated.models.MeCommentRequest
 import com.stridelikeaboss.core.network.generated.models.MeGoalDetailResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowRequest
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowTokenRequest
 import com.stridelikeaboss.core.network.generated.models.MeGoalListResponse
 import com.stridelikeaboss.core.network.generated.models.MeMoveToBacklogResponse
 import com.stridelikeaboss.core.network.generated.models.MeProgramDetailResponse
@@ -182,6 +185,18 @@ internal class OkHttpStrideApi(baseUrl: String, client: Call.Factory, private va
 
     override suspend fun getMyGoalAfterGoal(id: Int): MeAfterGoalResponse = call {
         mobile.getMyGoalAfterGoal(id)
+    }
+
+    override suspend fun followMyGoal(id: Int, request: MeGoalFollowRequest): MeGoalFollowResponse = call {
+        mobile.followMyGoal(id, request)
+    }
+
+    override suspend fun replaceMyGoalFollowToken(id: Int, request: MeGoalFollowTokenRequest): Unit = call {
+        mobile.replaceMyGoalFollowToken(id, request)
+    }
+
+    override suspend fun stopFollowingMyGoal(id: Int): Unit = call {
+        mobile.stopFollowingMyGoal(id)
     }
 
     override suspend fun listMyPrograms(): MeProgramListResponse = call {

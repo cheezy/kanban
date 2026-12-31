@@ -28,8 +28,14 @@ defmodule Kanban.Telemetry.Catalog.PushEvents do
   `:nothing_waiting`, `:no_device`, `:switched_off`, `:plan_locked` or
   `:user_inactive`. `outcome` is its only metadata and its tag.
 
-  None is persisted: a signed-in device can cause `settings_changed` at
-  will, and the delivery events are counted live.
+  `goal_followed` is emitted by `Kanban.Push.GoalProgress` (W3446) once each
+  time a device starts following a goal's progress, or follows it again, and
+  never for a refused follow. `via` is `:ios` or `:android`, its only metadata
+  and its tag. It never carries the goal's title or id, the activity token, a
+  user or a device.
+
+  None is persisted: a signed-in device can cause `settings_changed` and
+  `goal_followed` at will, and the delivery events are counted live.
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
   else should call this module.
   """
@@ -98,6 +104,19 @@ defmodule Kanban.Telemetry.Catalog.PushEvents do
       metrics: [counter: :count],
       persist: false,
       tags: [:outcome]
+    },
+    %{
+      name: [:kanban, :push, :goal_followed],
+      kind: :event,
+      domain: :push,
+      measurements: [:count],
+      metadata: [:via],
+      description:
+        "A device started following a goal's progress outside the app, or followed it again. via is :ios or :android. A refused follow emits nothing.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false,
+      tags: [:via]
     }
   ]
 

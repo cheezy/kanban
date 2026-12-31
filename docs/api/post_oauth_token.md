@@ -107,8 +107,9 @@ A refresh is also refused, with `invalid_grant`, when:
 
 A refresh refused because the account is disabled, the person's two-factor
 grace period is over or the refresh token has expired also clears the device's
-push token, so no push reaches an app that signs out on the refusal. The
-device is not revoked, and its refresh token is not used up.
+push token, so no push reaches an app that signs out on the refusal, and ends
+the [goals it follows](me_goals.md#follow-a-goals-progress). The device is not
+revoked, and its refresh token is not used up.
 
 The web exempts a session signed in through the Organization's own single
 sign-on from its two-factor requirement, and a device gets the same exemption

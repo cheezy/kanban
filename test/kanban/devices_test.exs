@@ -3,6 +3,7 @@ defmodule Kanban.DevicesTest do
 
   import Kanban.AccountsFixtures
   import Kanban.DevicesFixtures
+  import Kanban.GoalProgressFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TelemetryHelpers
 
@@ -490,6 +491,48 @@ defmodule Kanban.DevicesTest do
 
       assert is_nil(Repo.get!(Device, disabled.id).push_token)
       assert is_nil(token_row(issued.refresh_token).used_at)
+    end
+
+    # With and without a push token to clear.
+    test "a refused refresh ends the goals the device follows", %{scope: scope} do
+      {expired, idle} = device_with_tokens_fixture(scope, %{push_token: nil}, @t0)
+      follow = goal_follow_fixture(scope, expired, now: @t0)
+
+      assert Devices.rotate_refresh_token(idle.refresh_token, days(30)) ==
+               {:error, :invalid_token}
+
+      ended = days(30)
+      assert %{ended_at: ^ended, activity_token: nil} = reload_follow(follow)
+
+      disabled_scope = user_scope_fixture()
+
+      {disabled, issued} =
+        device_with_tokens_fixture(disabled_scope, %{push_token: "tok-follows"}, @t0)
+
+      disabled_follow = goal_follow_fixture(disabled_scope, disabled, now: @t0)
+      disable(disabled_scope.user)
+
+      assert Devices.rotate_refresh_token(issued.refresh_token, at(1)) ==
+               {:error, :invalid_token}
+
+      ended = at(1)
+      assert %{ended_at: ^ended, activity_token: nil} = reload_follow(disabled_follow)
+    end
+
+    test "a refresh that succeeds, or that another client asked for, keeps the goals it follows",
+         %{scope: scope} do
+      {device, issued} = device_with_tokens_fixture(scope, %{client_id: "stride-ios"}, @t0)
+      follow = goal_follow_fixture(scope, device, now: @t0)
+
+      assert Devices.rotate_refresh_token(issued.refresh_token, at(1),
+               client_id: "stride-android"
+             ) == {:error, :invalid_token}
+
+      assert {:ok, _} = Devices.rotate_refresh_token(issued.refresh_token, at(2))
+
+      stored = reload_follow(follow)
+      assert is_nil(stored.ended_at)
+      assert stored.activity_token == follow.activity_token
     end
 
     test "a refresh that succeeds, or names an unknown or another client's token, keeps the push token",
@@ -991,6 +1034,41 @@ defmodule Kanban.DevicesTest do
                "user_id" => holder_user_id,
                "organization_id" => nil
              }
+    end
+
+    test "a push token that moves ends only the other device's follows", %{scope: scope} do
+      holder_scope = user_scope_fixture()
+      holder = device_fixture(holder_scope, %{push_token: "fixture-push-token-u8"}, @t0)
+      device = device_fixture(scope, %{}, @t0)
+      lost = goal_follow_fixture(holder_scope, holder, now: @t0)
+      kept = goal_follow_fixture(scope, device, now: @t0)
+
+      assert {:ok, _updated} =
+               Devices.update_current(
+                 scope,
+                 device,
+                 %{"push_token" => "fixture-push-token-u8"},
+                 at(30)
+               )
+
+      ended = at(30)
+      assert %{ended_at: ^ended, activity_token: nil} = reload_follow(lost)
+      assert is_nil(reload_follow(kept).ended_at)
+    end
+
+    test "a device's own new push token keeps the goals it follows", %{scope: scope} do
+      device = device_fixture(scope, %{push_token: "fixture-push-token-u9"}, @t0)
+      follow = goal_follow_fixture(scope, device, now: @t0)
+
+      assert {:ok, _updated} =
+               Devices.update_current(
+                 scope,
+                 device,
+                 %{"push_token" => "fixture-push-token-u10"},
+                 at(30)
+               )
+
+      assert is_nil(reload_follow(follow).ended_at)
     end
 
     test "a move between one person's own devices writes no audit event", %{scope: scope} do

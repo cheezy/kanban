@@ -13,6 +13,9 @@ import com.stridelikeaboss.core.network.generated.models.MeCaptureRequest
 import com.stridelikeaboss.core.network.generated.models.MeColumnPageResponse
 import com.stridelikeaboss.core.network.generated.models.MeCommentRequest
 import com.stridelikeaboss.core.network.generated.models.MeGoalDetailResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowRequest
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowTokenRequest
 import com.stridelikeaboss.core.network.generated.models.MeGoalListResponse
 import com.stridelikeaboss.core.network.generated.models.MeMoveToBacklogResponse
 import com.stridelikeaboss.core.network.generated.models.MeProgramDetailResponse
@@ -114,6 +117,14 @@ public interface StrideApi {
     public suspend fun getMyGoal(id: Int): MeGoalDetailResponse
 
     public suspend fun getMyGoalAfterGoal(id: Int): MeAfterGoalResponse
+
+    /** Follows the goal on this device, which the server reaches by the device's own push token. */
+    public suspend fun followMyGoal(id: Int, request: MeGoalFollowRequest = MeGoalFollowRequest()): MeGoalFollowResponse
+
+    /** For an iPhone's Live Activity; an Android device's push token goes through [updateCurrentDevice]. */
+    public suspend fun replaceMyGoalFollowToken(id: Int, request: MeGoalFollowTokenRequest)
+
+    public suspend fun stopFollowingMyGoal(id: Int)
 
     public suspend fun listMyPrograms(): MeProgramListResponse
 

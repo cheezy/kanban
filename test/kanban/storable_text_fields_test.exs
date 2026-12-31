@@ -14,6 +14,7 @@ defmodule Kanban.StorableTextFieldsTest do
   alias Kanban.Labels.Label
   alias Kanban.Messages.Message
   alias Kanban.Organizations.Organization
+  alias Kanban.Push.GoalProgressFollower
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
@@ -45,6 +46,15 @@ defmodule Kanban.StorableTextFieldsTest do
   describe "Column" do
     test "changeset/2 refuses bad bytes in name" do
       assert_refused(:name, &Column.changeset(%Column{}, %{name: &1, position: 0}))
+    end
+  end
+
+  describe "GoalProgressFollower" do
+    test "activity_changeset/2 refuses bad bytes in activity_token" do
+      assert_refused(
+        :activity_token,
+        &GoalProgressFollower.activity_changeset(%GoalProgressFollower{}, %{activity_token: &1})
+      )
     end
   end
 

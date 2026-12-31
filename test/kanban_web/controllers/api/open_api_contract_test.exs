@@ -28,6 +28,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias Kanban.AgentActivity.UserWait
   alias Kanban.ApiTokens
   alias Kanban.Devices.Nonces
+  alias Kanban.Push.GoalProgressFollower
   alias Kanban.Reviews.ApprovalChallenge
   alias Kanban.Reviews.DiffHighlighter
   alias Kanban.Reviews.MobileReview
@@ -2859,6 +2860,95 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         assert error |> rendered.() |> Jason.decode!() == example.(path, status),
                "#{inspect(where)} differs"
       end
+    end
+  end
+
+  describe "following a goal's progress (W3446)" do
+    @follow_path "/api/me/goals/{id}/follow"
+
+    defp follow_content(spec, method, status) do
+      get_in(spec, [
+        "paths",
+        @follow_path,
+        method,
+        "responses",
+        status,
+        "content",
+        "application/json"
+      ])
+    end
+
+    test "the follow schemas list exactly the keys GoalJSON renders, and require them all",
+         %{spec: spec} do
+      follower = %GoalProgressFollower{
+        goal_id: 4790,
+        started_at: ~U[2026-12-31 09:15:00Z],
+        activity_token: "never rendered",
+        environment: :production
+      }
+
+      body = GoalJSON.follow(%{follower: follower})
+      required = spec["components"]["schemas"]["MeGoalFollow"]["required"]
+
+      assert rendered_keys(body) == schema_keys(spec, "MeGoalFollowResponse")
+      assert rendered_keys(body.data) == schema_keys(spec, "MeGoalFollow")
+      assert MapSet.new(required) == schema_keys(spec, "MeGoalFollow")
+
+      assert body |> Jason.encode!() |> Jason.decode!() ==
+               follow_content(spec, "post", "200")["example"]
+    end
+
+    test "the fields, the enums and the token's limit are the ones the server takes",
+         %{spec: spec} do
+      schemas = spec["components"]["schemas"]
+      follow = schemas["MeGoalFollowRequest"]["properties"]
+      replace = schemas["MeGoalFollowTokenRequest"]["properties"]
+      environments = GoalProgressFollower |> Ecto.Enum.dump_values(:environment)
+
+      changeset =
+        GoalProgressFollower.activity_changeset(%GoalProgressFollower{}, %{
+          activity_token: String.duplicate("a", 4097)
+        })
+
+      {_message, opts} = changeset.errors[:activity_token]
+
+      assert Map.keys(follow) == ["activity_token", "environment"]
+      assert Map.keys(replace) == ["activity_token", "environment"]
+      assert follow["environment"]["enum"] == environments ++ [nil]
+      assert replace["environment"]["enum"] == environments
+      assert follow["activity_token"]["maxLength"] == opts[:count]
+      assert replace["activity_token"]["maxLength"] == opts[:count]
+
+      assert schemas["MeGoalFollowRefusal"]["properties"]["error"]["enum"] ==
+               ~w(too_many_followed_goals goal_finished)
+    end
+
+    test "the refusal examples match what the person-API fallback renders", %{spec: spec} do
+      {403, plan} = fallback_body({:plan_required, :mobile_app})
+      {404, not_found} = fallback_body(:not_found)
+      refusals = follow_content(spec, "post", "422")["examples"]
+
+      follower = %GoalProgressFollower{}
+      no_fields = GoalProgressFollower.activity_changeset(follower, %{})
+      no_token = GoalProgressFollower.activity_changeset(follower, %{environment: "sandbox"})
+
+      assert fallback_body(:too_many_followed_goals) ==
+               {422, refusals["tooManyFollowedGoals"]["value"]}
+
+      assert fallback_body(:goal_finished) == {422, refusals["goalFinished"]["value"]}
+
+      assert fallback_body({:in_device_locale, no_fields}) ==
+               {422, refusals["missingToken"]["value"]}
+
+      assert fallback_body({:in_device_locale, no_token}) ==
+               {422, follow_content(spec, "put", "422")["example"]}
+
+      assert follow_content(spec, "post", "403")["example"] == plan
+      assert follow_content(spec, "put", "403")["example"] == plan
+      assert follow_content(spec, "delete", "403")["example"] == plan
+      assert follow_content(spec, "post", "404")["example"] == not_found
+      assert follow_content(spec, "put", "404")["example"] == not_found
+      assert follow_content(spec, "delete", "404")["example"] == not_found
     end
   end
 

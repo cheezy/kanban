@@ -322,7 +322,8 @@ defmodule Kanban.Devices do
   at `now`: its push token and push environment, locale, time zone and app
   version (`Kanban.Devices.Device.update_changeset/3`). A push token another
   device holds moves to this one, even another person's device, which is
-  then audited as `:device_push_token_moved` on that person's account.
+  then audited as `:device_push_token_moved` on that person's account. The
+  goals the other device follows (`Kanban.Push.GoalProgress`) end.
 
   A device revoked while the request was in flight is `{:error, :revoked}`;
   another user's device is `{:error, :not_found}`; invalid attributes are

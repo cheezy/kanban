@@ -13,6 +13,7 @@ import com.stridelikeaboss.core.network.generated.models.MeCaptureRequest
 import com.stridelikeaboss.core.network.generated.models.MeColumnPageResponse
 import com.stridelikeaboss.core.network.generated.models.MeCommentRequest
 import com.stridelikeaboss.core.network.generated.models.MeGoalDetailResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalFollowResponse
 import com.stridelikeaboss.core.network.generated.models.MeGoalListResponse
 import com.stridelikeaboss.core.network.generated.models.MeMoveToBacklogResponse
 import com.stridelikeaboss.core.network.generated.models.MeProgramDetailResponse
@@ -74,6 +75,7 @@ internal object FixtureOperations {
                     createMyReviewApprovalChallenge(1, ApprovalChallengeRequest(reviewFingerprint = "f"))
                 },
             "createMySocketToken" to FixtureCall(MeSocketTokenResponse.serializer()) { createMySocketToken() },
+            "followMyGoal" to FixtureCall(MeGoalFollowResponse.serializer()) { followMyGoal(1) },
             "getMe" to FixtureCall(MeResponse.serializer()) { getMe() },
             "getMyBoardColumn" to FixtureCall(MeColumnPageResponse.serializer()) { getMyBoardColumn(1, "ready") },
             "getMyGoal" to FixtureCall(MeGoalDetailResponse.serializer()) { getMyGoal(1) },

@@ -23671,3 +23671,13 @@ msgstr "在 Jira 中尚未开始的工作，只能通过团队自己的智能体
 #, elixir-autogen, elixir-format
 msgid "Send one file at a time."
 msgstr "请一次发送一个文件。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device already follows %{max} goals, which is the most it can. Stop following one to follow this goal."
+msgstr "此设备已关注 %{max} 个目标，已达上限。请先取消关注一个目标，再关注此目标。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is finished, so there is no progress left to follow."
+msgstr "此目标已完成，没有可关注的进度了。"

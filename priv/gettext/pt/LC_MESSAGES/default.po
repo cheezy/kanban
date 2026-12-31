@@ -23819,3 +23819,13 @@ msgstr "O trabalho que ainda não começou no Jira só é trazido através de um
 #, elixir-autogen, elixir-format
 msgid "Send one file at a time."
 msgstr "Envie um arquivo de cada vez."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device already follows %{max} goals, which is the most it can. Stop following one to follow this goal."
+msgstr "Este dispositivo já acompanha %{max} metas, que é o máximo. Deixe de acompanhar uma para acompanhar esta meta."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is finished, so there is no progress left to follow."
+msgstr "Esta meta está concluída, então não há mais progresso para acompanhar."

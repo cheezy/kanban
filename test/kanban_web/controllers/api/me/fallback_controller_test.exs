@@ -24,6 +24,52 @@ defmodule KanbanWeb.API.Me.FallbackControllerTest do
            }
   end
 
+  describe "the refusals of following a goal (W3446)" do
+    defp follow_refusal(reason, locale) do
+      build_conn()
+      |> Plug.Conn.assign(:current_device, %Kanban.Devices.Device{locale: locale})
+      |> FallbackController.call({:error, reason})
+      |> json_response(422)
+    end
+
+    defp messages(reason) do
+      KanbanWeb.Gettext
+      |> Gettext.known_locales()
+      |> Enum.map(&follow_refusal(reason, &1)["message"])
+    end
+
+    test "a goal past the most a device follows names the limit" do
+      assert follow_refusal(:too_many_followed_goals, "en") == %{
+               "error" => "too_many_followed_goals",
+               "message" =>
+                 "This device already follows 5 goals, which is the most it can. " <>
+                   "Stop following one to follow this goal."
+             }
+    end
+
+    test "a finished goal says so" do
+      assert follow_refusal(:goal_finished, "en") == %{
+               "error" => "goal_finished",
+               "message" => "This goal is finished, so there is no progress left to follow."
+             }
+    end
+
+    test "each shipped locale has its own sentence for both" do
+      limit = messages(:too_many_followed_goals)
+      finished = messages(:goal_finished)
+
+      assert Enum.uniq(limit) == limit
+      assert Enum.uniq(finished) == finished
+      assert Enum.reject(limit, &(&1 =~ "5")) == []
+      assert Enum.filter(limit, &(&1 =~ "%{")) == []
+    end
+
+    test "without a device they are in English", %{conn: conn} do
+      assert %{"message" => "This goal is finished" <> _} =
+               conn |> FallbackController.call({:error, :goal_finished}) |> json_response(422)
+    end
+  end
+
   test "a changeset answers 422 with the messages and no values", %{conn: conn} do
     changeset =
       {%{}, %{time_zone: :string}}

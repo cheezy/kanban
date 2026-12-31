@@ -10,6 +10,8 @@ defmodule Kanban.Workspaces.MembershipCascadeTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.DevicesFixtures
+  import Kanban.GoalProgressFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
   import Kanban.WorkspacesFixtures
@@ -135,6 +137,22 @@ defmodule Kanban.Workspaces.MembershipCascadeTest do
       assert Boards.get_user_access(shared.id, ctx.member.id) == nil
       # The board the member owned stays reachable through the org-admin.
       assert Boards.get_user_access(owned.id, ctx.admin.id) == :owner
+    end
+
+    test "ends the goals the member follows in that workspace, and only there", ctx do
+      here = board_fixture(user_fixture()) |> put_in_workspace(ctx.workspace)
+      there = board_fixture(user_fixture()) |> put_in_workspace(ctx.other_workspace)
+      grant(here, ctx.member, :read_only)
+      grant(there, ctx.member, :read_only)
+      scope = user_scope_fixture(ctx.member)
+      phone = device_fixture(scope)
+      lost = goal_follow_fixture(scope, phone, board: here)
+      kept = goal_follow_fixture(scope, phone, board: there)
+
+      assert {:ok, _} = Workspaces.remove_member(ctx.admin, ctx.workspace, ctx.member)
+
+      assert %{ended_at: %DateTime{}, activity_token: nil} = reload_follow(lost)
+      assert is_nil(reload_follow(kept).ended_at)
     end
 
     test "returns the member's claimed tasks in that workspace to Ready, and only there", ctx do

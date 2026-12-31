@@ -95,9 +95,11 @@ A `time_zone` sent here also becomes the person's
 A push token belongs to one app install, so it is unique among devices. If
 another of the person's own devices still holds the token, for example the
 device the same phone was signed in as before, the token **moves**: it is
-cleared from the other device and set on this one. Two of the person's devices
-registering the same token at the same moment are handled one after the other:
-both answer `200`, and the device that registered last holds the token.
+cleared from the other device and set on this one, and the
+[goals the other device follows](me_goals.md#follow-a-goals-progress) end. Two
+of the person's devices registering the same token at the same moment are
+handled one after the other: both answer `200`, and the device that registered
+last holds the token.
 
 The install that registers a token last gets it, even when another person's
 device holds it. APNs and FCM issue a token to one app install, so the install
@@ -106,7 +108,8 @@ install was signed in as before: a phone handed to someone else without
 signing out, or reset and set up again. Otherwise the first person's pushes,
 with their task titles, would keep reaching a phone they no longer hold. The
 request answers `200`, the other device keeps its sign-in but its push token
-is cleared, so it gets no more pushes, and a `device_push_token_moved` event
+is cleared, so it gets no more pushes, the
+[goals it follows](me_goals.md#follow-a-goals-progress) end, and a `device_push_token_moved` event
 is written to the other person's audit log with their device, never with who
 took the token. That person can sign in on their own phone again to register
 its token.
@@ -125,8 +128,8 @@ Errors:
 ## DELETE /api/me/devices/current
 
 Signs the device making the request out. The device is revoked, its push token
-is cleared, and all of its tokens expire, so every later call with them answers
-`401`. `204 No Content`.
+is cleared, the [goals it follows](me_goals.md#follow-a-goals-progress) end, and all of its
+tokens expire, so every later call with them answers `401`. `204 No Content`.
 
 A repeat sign-out answers `401 {"error": "Invalid access token"}`: the request
 authenticates with the device's own access token, which stopped working when the

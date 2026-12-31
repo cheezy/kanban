@@ -1257,6 +1257,22 @@ event of its own ([push notifications](push-notifications.md)).
   before the run, or one already taken emits nothing.
 - **It is not persisted,** like the delivery events.
 
+W3446 added the event of a device that starts to follow a goal's progress on
+its lock screen or in its notifications
+([the goals API](api/me_goals.md#follow-a-goals-progress)).
+
+| Event | Measurements | Metadata | Emitted by |
+|---|---|---|---|
+| `[:kanban, :push, :goal_followed]` | `count` | `via` | `Kanban.Push.GoalProgress.follow/5`, once for each follow it stored |
+
+- **What it carries.** `via` only, the device's platform, `:ios` or
+  `:android`. It never carries the goal, its title, the activity token, a user
+  or a device.
+- **When it fires.** After the follow is stored, also when the device already
+  followed the goal. A refused follow, a new token and a stop emit nothing.
+- **It is not persisted.** A signed-in device can cause it at will, so it is
+  charted live only.
+
 ### Status events
 
 W2762 added the event the app's status screens emit
@@ -2137,6 +2153,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :push, :failed]` | event | `count` | `platform`, `event_type`, `reason` | A notification push, or the summary sent when quiet hours end (event_type :quiet_hours_summary), to one device was not accepted. reason is a bounded atom such as :unregistered (the token was cleared), :rate_limited, :unavailable, :not_configured or :rejected. |
 | `[:kanban, :push, :held]` | event | `count` | `event_type`, `reason` | A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held a decision push; an update push waits for them to end and emits nothing until it is sent) or :resolved (the decision was no longer open, or the wait, silence or hook failure was over). |
 | `[:kanban, :push, :summarized]` | event | `count` | `outcome` | The summary push for one ended quiet period was taken. outcome is :sent, :failed, :nothing_waiting, :no_device, :switched_off, :plan_locked or :user_inactive. |
+| `[:kanban, :push, :goal_followed]` | event | `count` | `via` | A device started following a goal's progress outside the app, or followed it again. via is :ios or :android. A refused follow emits nothing. |
 
 ### Domain `rate_limit`
 

@@ -19,6 +19,11 @@ struct FixtureAPITests {
 
         _ = try await api.signOutCurrentDevice().noContent
         _ = try await api.revokeMyDevice(path: .init(id: 1)).noContent
+        _ = try await api.replaceMyGoalFollowToken(
+            path: .init(id: 1),
+            body: .json(.init(activityToken: "example-token", environment: .sandbox))
+        ).noContent
+        _ = try await api.stopFollowingMyGoal(path: .init(id: 1)).noContent
     }
 
     @Test("answers the attachment download with a PNG's bytes")

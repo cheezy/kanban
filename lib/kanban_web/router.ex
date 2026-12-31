@@ -458,6 +458,12 @@ defmodule KanbanWeb.Router do
     get "/goals", GoalController, :index
     get "/goals/:id", GoalController, :show
 
+    # Plan-gated (design §10): check_user, then the goal's board to follow it or
+    # replace its token; stopping reads no goal, so it checks no board (W3446).
+    post "/goals/:id/follow", GoalController, :follow
+    put "/goals/:id/follow", GoalController, :replace_follow_token
+    delete "/goals/:id/follow", GoalController, :stop_following
+
     # Plan-gated (design §10): check_user; the targets list leaves out goals on
     # boards outside the plan, and a target is owner only, 404 to anyone else (W2763).
     get "/targets", TargetController, :index

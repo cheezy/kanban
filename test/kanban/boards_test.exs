@@ -4,6 +4,8 @@ defmodule Kanban.BoardsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.DevicesFixtures, only: [device_fixture: 1]
+  import Kanban.GoalProgressFixtures
   import Kanban.LegalHoldsFixtures, only: [held_board_fixture: 2]
   import Kanban.TasksFixtures
   import Kanban.OrganizationsFixtures, only: [organization_fixture: 0]
@@ -860,6 +862,35 @@ defmodule Kanban.BoardsTest do
 
       # Reader no longer sees the board
       assert Boards.list_boards(reader) == []
+    end
+
+    test "ends the goals the removed user follows on that board only" do
+      owner = user_fixture()
+      member = user_fixture()
+      board = board_fixture(owner)
+      other_board = board_fixture(owner)
+      {:ok, _} = Boards.add_user_to_board(board, member, :modify, owner)
+      {:ok, _} = Boards.add_user_to_board(other_board, member, :modify, owner)
+      scope = Scope.for_user(member)
+      phone = device_fixture(scope)
+      lost = goal_follow_fixture(scope, phone, board: board)
+      kept = goal_follow_fixture(scope, phone, board: other_board)
+
+      {:ok, _} = Boards.remove_user_from_board(board, member, owner)
+
+      assert %{ended_at: %DateTime{}, activity_token: nil} = reload_follow(lost)
+      assert is_nil(reload_follow(kept).ended_at)
+    end
+
+    test "a refused removal keeps the goals the owner follows" do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      scope = Scope.for_user(owner)
+      follow = goal_follow_fixture(scope, device_fixture(scope), board: board)
+
+      assert {:error, :owner_required} = Boards.remove_user_from_board(board, owner, owner)
+
+      assert is_nil(reload_follow(follow).ended_at)
     end
 
     test "revokes the removed user's board-scoped API tokens (W1430)" do

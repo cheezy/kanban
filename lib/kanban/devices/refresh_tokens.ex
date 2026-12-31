@@ -9,8 +9,9 @@ defmodule Kanban.Devices.RefreshTokens do
   requirement is refused unless the device carries that Organization's
   single sign-on exemption, read again now (`Kanban.Devices.SsoExemption`).
   A rotation refused for an expired token, a disabled user or that
-  requirement clears the device's push token, since the app signs out on a
-  refused refresh, but leaves the device and its token as they were.
+  requirement clears the device's push token and ends the goals it follows,
+  since the app signs out on a refused refresh, but leaves the device and its
+  refresh token as they were.
 
   Both rotation and revocation lock the token's device row first and the
   token row second, the order `Kanban.Devices.Revocation` uses, so they
@@ -29,6 +30,7 @@ defmodule Kanban.Devices.RefreshTokens do
   alias Kanban.Devices.Revocation
   alias Kanban.Devices.SsoExemption
   alias Kanban.Devices.TokenPairs
+  alias Kanban.Push.GoalProgress
   alias Kanban.Repo
 
   @doc "See `Kanban.Devices.rotate_refresh_token/3`."
@@ -143,13 +145,15 @@ defmodule Kanban.Devices.RefreshTokens do
   end
 
   # The app signs out when its refresh is refused, so the device's push token
-  # is cleared and nothing more is pushed to a phone that shows Sign in. The
-  # device is not revoked and the token is not used up, so a member who turns
-  # two-factor on can still refresh. Returned as {:ok, _} so that
-  # Repo.transact commits the clear.
+  # is cleared, the goals it follows end and nothing more is pushed to a phone
+  # that shows Sign in. The device is not revoked and the token is not used up,
+  # so a member who turns two-factor on can still refresh. Returned as
+  # {:ok, _} so that Repo.transact commits the clear.
   defp refuse(%Device{id: id}, now) do
     from(d in Device, where: d.id == ^id and not is_nil(d.push_token))
     |> Repo.update_all(set: [push_token: nil, updated_at: now])
+
+    GoalProgress.end_for_devices([id], now)
 
     {:ok, :refused}
   end

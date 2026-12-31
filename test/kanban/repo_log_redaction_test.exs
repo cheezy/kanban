@@ -6,6 +6,8 @@ defmodule Kanban.RepoLogRedactionTest do
   import Ecto.Query
   import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
+  import Kanban.DevicesFixtures
+  import Kanban.GoalProgressFixtures
   import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TelemetryHelpers
@@ -14,6 +16,7 @@ defmodule Kanban.RepoLogRedactionTest do
   alias Kanban.AuditStream.Destination
   alias Kanban.Encryption
   alias Kanban.Integrations.SecretBox
+  alias Kanban.Push.GoalProgress
   alias Kanban.Repo.ChangesetRedactor
   alias Kanban.Repo.QueryLogger
   alias Kanban.SSO.SSOConnection
@@ -301,6 +304,49 @@ defmodule Kanban.RepoLogRedactionTest do
 
       # Only those tables: the same text in any other query is logged as is.
       assert QueryLogger.redact_params([matter], [matter]) == [matter]
+    end
+
+    test "redacts the push token of a followed goal's Live Activity" do
+      scope = user_scope_fixture()
+      device = device_fixture(scope)
+      follow = goal_follow_fixture(scope, device)
+      followed = probe("followed")
+      replaced = probe("replaced")
+
+      follow_log =
+        debug_log(fn ->
+          {:ok, _} =
+            GoalProgress.follow(scope, device, follow.goal_id, %{
+              "activity_token" => followed,
+              "environment" => "sandbox"
+            })
+        end)
+
+      replace_log =
+        debug_log(fn ->
+          {:ok, _} =
+            GoalProgress.replace_token(scope, device, follow.goal_id, %{
+              "activity_token" => replaced,
+              "environment" => "sandbox"
+            })
+        end)
+
+      assert follow_log =~ ~s(source="goal_progress_followers")
+      assert follow_log =~ @mark
+      refute follow_log =~ followed
+      assert replace_log =~ ~s(source="goal_progress_followers")
+      assert replace_log =~ @mark
+      refute replace_log =~ replaced
+      refute replace_log =~ followed
+    end
+
+    test "the request log filters the activity token" do
+      params = %{"activity_token" => probe("param"), "environment" => "sandbox"}
+
+      assert Phoenix.Logger.filter_values(params) == %{
+               "activity_token" => "[FILTERED]",
+               "environment" => "sandbox"
+             }
     end
   end
 

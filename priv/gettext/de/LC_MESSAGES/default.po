@@ -23846,3 +23846,13 @@ msgstr "Arbeit, die in Jira noch nicht begonnen wurde, wird nur durch eine Neufa
 #, elixir-autogen, elixir-format
 msgid "Send one file at a time."
 msgstr "Senden Sie jeweils nur eine Datei."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device already follows %{max} goals, which is the most it can. Stop following one to follow this goal."
+msgstr "Dieses Gerät folgt bereits %{max} Zielen, mehr sind nicht möglich. Beenden Sie das Folgen eines Ziels, um diesem zu folgen."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is finished, so there is no progress left to follow."
+msgstr "Dieses Ziel ist abgeschlossen, es gibt also keinen Fortschritt mehr zu verfolgen."

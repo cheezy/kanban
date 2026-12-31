@@ -1,7 +1,7 @@
 defmodule KanbanWeb.API.Me.GoalControllerTest do
   @moduledoc """
-  Tests for `GET /api/me/goals` and `GET /api/me/goals/:id`
-  (`KanbanWeb.API.Me.GoalController`), W2762.
+  Tests for `GET /api/me/goals` and `GET /api/me/goals/:id` (W2762) and for
+  `/api/me/goals/:id/follow` (W3446), all in `KanbanWeb.API.Me.GoalController`.
   """
   # async: false - some tests switch the global :plans_enforced application env on.
   use KanbanWeb.ConnCase, async: false
@@ -19,12 +19,19 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
   alias Kanban.ApiTokens
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Push.GoalProgress
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
 
   @not_found %{"error" => "Not Found"}
   @groups ~w(backlog ready doing review done)
+  @fields_missing %{
+    "errors" => %{
+      "activity_token" => ["can't be blank"],
+      "environment" => ["can't be blank"]
+    }
+  }
 
   setup do
     user = user_fixture()
@@ -40,6 +47,20 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
   defp authed(token), do: put_req_header(build_conn(), "authorization", "Bearer " <> token)
 
   defp api_get(token, path), do: token |> authed() |> get(path)
+
+  defp follow_path(goal), do: "/api/me/goals/#{goal.id}/follow"
+
+  defp activity(token, environment \\ "production"),
+    do: %{"activity_token" => token, "environment" => environment}
+
+  defp live_follows(goal), do: GoalProgress.list_live_followers(goal.id, DateTime.utc_now())
+
+  defp follow_five!(token, column) do
+    for _ <- 1..5 do
+      goal = task_fixture(column, %{type: :goal})
+      token |> authed() |> post(follow_path(goal), activity("held")) |> json_response(200)
+    end
+  end
 
   defp complete!(task) do
     {:ok, task} =
@@ -384,6 +405,235 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
 
       assert conn.status == 200
       assert get_resp_header(conn, "cache-control") == ["private, no-store"]
+    end
+  end
+
+  describe "/api/me/goals/:id/follow" do
+    setup ctx do
+      {_device, android} =
+        device_with_tokens_fixture(ctx.scope, %{client_id: "stride-android", platform: :android})
+
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      %{goal: goal, path: follow_path(goal), android: android.access_token}
+    end
+
+    test "follow, replace and stop over the API", ctx do
+      body = ctx.phone |> authed() |> post(ctx.path, activity("first")) |> json_response(200)
+
+      # Exactly these keys: the token is never among them.
+      assert %{"data" => follow} = body
+      assert Map.keys(body) == ["data"]
+      assert Map.keys(follow) |> Enum.sort() == ["ends_at", "goal_id", "started_at"]
+      assert follow["goal_id"] == ctx.goal.id
+
+      {:ok, started, 0} = DateTime.from_iso8601(follow["started_at"])
+      {:ok, ends, 0} = DateTime.from_iso8601(follow["ends_at"])
+      assert DateTime.diff(ends, started, :hour) == 12
+
+      conn = ctx.phone |> authed() |> put(ctx.path, activity("second"))
+      assert response(conn, 204) == ""
+      assert get_resp_header(conn, "cache-control") == ["private, no-store"]
+      assert [%{activity_token: "second"}] = live_follows(ctx.goal)
+
+      assert ctx.phone |> authed() |> delete(ctx.path) |> response(204) == ""
+      assert live_follows(ctx.goal) == []
+
+      # Stopping again is fine, and there is no token to replace any more.
+      assert ctx.phone |> authed() |> delete(ctx.path) |> response(204) == ""
+
+      assert ctx.phone |> authed() |> put(ctx.path, activity("third")) |> json_response(404) ==
+               @not_found
+    end
+
+    test "an Android device follows with an empty object and stores no token", ctx do
+      assert ctx.android |> authed() |> post(ctx.path, %{}) |> json_response(200)
+      assert [%{activity_token: nil, environment: nil}] = live_follows(ctx.goal)
+
+      assert ctx.android |> authed() |> post(ctx.path, activity("sent")) |> json_response(200)
+      assert [%{activity_token: nil, environment: nil}] = live_follows(ctx.goal)
+
+      assert ctx.android |> authed() |> put(ctx.path, activity("sent")) |> json_response(404) ==
+               @not_found
+    end
+
+    test "an iPhone's missing, unknown and over-long fields answer 422 without the values",
+         ctx do
+      assert ctx.phone |> authed() |> post(ctx.path, %{}) |> json_response(422) ==
+               @fields_missing
+
+      unknown = ctx.phone |> authed() |> post(ctx.path, activity("sent-value", "staging"))
+      assert json_response(unknown, 422) == %{"errors" => %{"environment" => ["is invalid"]}}
+      refute unknown.resp_body =~ "sent-value"
+      refute unknown.resp_body =~ "staging"
+
+      long = String.duplicate("z", 4097)
+
+      assert ctx.phone |> authed() |> post(ctx.path, activity(long)) |> json_response(422) ==
+               %{"errors" => %{"activity_token" => ["should be at most 4096 character(s)"]}}
+
+      assert live_follows(ctx.goal) == []
+    end
+
+    test "a token or an environment of another type answers 422", ctx do
+      nested = %{"activity_token" => %{"a" => "b"}, "environment" => ["production"]}
+
+      assert ctx.phone |> authed() |> post(ctx.path, nested) |> json_response(422) ==
+               %{
+                 "errors" => %{
+                   "activity_token" => ["is invalid"],
+                   "environment" => ["is invalid"]
+                 }
+               }
+    end
+
+    test "a new token that is not valid answers 422 and keeps the old one", ctx do
+      ctx.phone |> authed() |> post(ctx.path, activity("kept")) |> json_response(200)
+
+      assert ctx.phone |> authed() |> put(ctx.path, %{}) |> json_response(422) ==
+               @fields_missing
+
+      assert [%{activity_token: "kept"}] = live_follows(ctx.goal)
+    end
+
+    test "a sixth goal answers 422 too_many_followed_goals", ctx do
+      follow_five!(ctx.phone, ctx.cols["Backlog"])
+
+      assert ctx.phone |> authed() |> post(ctx.path, activity("sixth")) |> json_response(422) ==
+               %{
+                 "error" => "too_many_followed_goals",
+                 "message" =>
+                   "This device already follows 5 goals, which is the most it can. " <>
+                     "Stop following one to follow this goal."
+               }
+
+      assert live_follows(ctx.goal) == []
+    end
+
+    test "a refusal is in the device's language", ctx do
+      {_device, %{access_token: german}} =
+        device_with_tokens_fixture(ctx.scope, %{device_class: :phone, locale: "de-AT"})
+
+      assert %{"errors" => %{"activity_token" => [blank]}} =
+               german |> authed() |> post(ctx.path, activity("")) |> json_response(422)
+
+      refute blank == "can't be blank"
+
+      follow_five!(german, ctx.cols["Backlog"])
+
+      assert %{"error" => "too_many_followed_goals", "message" => message} =
+               german |> authed() |> post(ctx.path, activity("sixth")) |> json_response(422)
+
+      assert message =~ "folgt bereits 5 Zielen"
+    end
+
+    test "a finished goal answers 422 goal_finished, and can still be stopped", ctx do
+      ctx.phone |> authed() |> post(ctx.path, activity("a")) |> json_response(200)
+      complete!(ctx.goal)
+
+      assert ctx.phone |> authed() |> post(ctx.path, activity("b")) |> json_response(422) ==
+               %{
+                 "error" => "goal_finished",
+                 "message" => "This goal is finished, so there is no progress left to follow."
+               }
+
+      assert ctx.phone |> authed() |> delete(ctx.path) |> response(204) == ""
+    end
+
+    test "an archived goal answers 404", ctx do
+      archive!(ctx.goal)
+
+      assert ctx.phone |> authed() |> post(ctx.path, activity("a")) |> json_response(404) ==
+               @not_found
+    end
+
+    test "a goal the person cannot see answers 404, and stopping it 204 as any other", ctx do
+      hidden =
+        task_fixture(columns(ai_optimized_board_fixture(user_fixture()))["Backlog"], %{
+          type: :goal
+        })
+
+      path = follow_path(hidden)
+
+      assert ctx.phone |> authed() |> post(path, activity("a")) |> json_response(404) ==
+               @not_found
+
+      assert ctx.phone |> authed() |> put(path, activity("a")) |> json_response(404) == @not_found
+      assert ctx.phone |> authed() |> delete(path) |> response(204) == ""
+    end
+
+    test "an id that is no number answers 404 on each call", ctx do
+      path = "/api/me/goals/abc/follow"
+
+      assert ctx.phone |> authed() |> post(path, activity("a")) |> json_response(404) ==
+               @not_found
+
+      assert ctx.phone |> authed() |> put(path, activity("a")) |> json_response(404) == @not_found
+      assert ctx.phone |> authed() |> delete(path) |> json_response(404) == @not_found
+    end
+
+    test "a device id in the body is ignored: the request's own device follows and stops", ctx do
+      other = device_fixture(ctx.scope)
+      attrs = "mine" |> activity() |> Map.merge(%{"device_id" => other.id, "user_id" => 0})
+
+      ctx.phone |> authed() |> post(ctx.path, attrs) |> json_response(200)
+      assert [%{device_id: device_id}] = live_follows(ctx.goal)
+      refute device_id == other.id
+
+      {:ok, _} = GoalProgress.follow(ctx.scope, other, ctx.goal.id, activity("other"))
+
+      assert ctx.phone
+             |> authed()
+             |> delete(ctx.path, %{"device_id" => other.id})
+             |> response(204)
+
+      assert [%{device_id: left}] = live_follows(ctx.goal)
+      assert left == other.id
+    end
+
+    test "one device cannot replace the token another device of the person sent", ctx do
+      other = device_fixture(ctx.scope)
+      {:ok, _} = GoalProgress.follow(ctx.scope, other, ctx.goal.id, activity("other"))
+      attrs = "mine" |> activity() |> Map.put("device_id", other.id)
+
+      assert ctx.phone |> authed() |> put(ctx.path, attrs) |> json_response(404) == @not_found
+      assert [%{activity_token: "other"}] = live_follows(ctx.goal)
+    end
+
+    test "each call is served while plans are enforced, the app being open to all", ctx do
+      enforce_plans()
+
+      assert ctx.phone |> authed() |> post(ctx.path, activity("a")) |> json_response(200)
+      assert ctx.phone |> authed() |> put(ctx.path, activity("b")) |> response(204)
+      assert ctx.phone |> authed() |> delete(ctx.path) |> response(204)
+    end
+
+    test "each call refuses a request without a token", ctx do
+      assert build_conn() |> post(ctx.path, activity("a")) |> json_response(401)
+      assert build_conn() |> put(ctx.path, activity("a")) |> json_response(401)
+      assert build_conn() |> delete(ctx.path) |> json_response(401)
+    end
+
+    test "each call refuses an agent API token", ctx do
+      {:ok, {_api_token, agent}} =
+        ApiTokens.create_api_token(ctx.user, ctx.board, %{
+          name: "Agent",
+          agent_model: "claude",
+          agent_version: "v1",
+          agent_purpose: "work"
+        })
+
+      assert agent |> authed() |> post(ctx.path, activity("a")) |> json_response(401)
+      assert agent |> authed() |> put(ctx.path, activity("a")) |> json_response(401)
+      assert agent |> authed() |> delete(ctx.path) |> json_response(401)
+      assert live_follows(ctx.goal) == []
+    end
+
+    test "the answer matches the documented schemas", ctx do
+      spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
+      body = ctx.phone |> authed() |> post(ctx.path, activity("a")) |> json_response(200)
+
+      assert_schema(spec, body, "MeGoalFollowResponse")
+      assert_schema(spec, body["data"], "MeGoalFollow")
     end
   end
 

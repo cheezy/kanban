@@ -5,9 +5,10 @@ defmodule Kanban.Devices.Revocation do
   `Kanban.Devices.revoke_by_refresh_token/3` and refresh-token reuse
   detection.
 
-  Revoking sets the device's `revoked_at`, clears its push token and expires
-  every token it still holds, in the caller's transaction. Once that commits,
-  `announce/2` makes the revocation known, whoever revoked it:
+  Revoking sets the device's `revoked_at`, clears its push token, expires
+  every token it still holds and ends the goals it follows
+  (`Kanban.Push.GoalProgress`), in the caller's transaction. Once that
+  commits, `announce/2` makes the revocation known, whoever revoked it:
 
     * it writes the `:device_revoked` audit row with a `reason`;
     * it emits `[:kanban, :device, :revoked]` with the device's platform and
@@ -39,6 +40,7 @@ defmodule Kanban.Devices.Revocation do
   alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Devices.DeviceToken
+  alias Kanban.Push.GoalProgress
   alias Kanban.Repo
 
   @reasons [:sign_out, :user, :org_admin, :reuse_detected, :password_changed, :account_disabled]
@@ -172,9 +174,9 @@ defmodule Kanban.Devices.Revocation do
   end
 
   @doc """
-  Revokes the device and expires every token it still has live, which
-  covers each of its token families. The caller holds the device's row lock
-  and owns the transaction.
+  Revokes the device, expires every token it still has live, which covers
+  each of its token families, and ends the goals it follows. The caller holds
+  the device's row lock and owns the transaction.
   """
   @spec revoke_and_expire(Device.t(), pos_integer() | nil, DateTime.t()) ::
           {:ok, Device.t()} | {:error, Ecto.Changeset.t()}
@@ -184,6 +186,8 @@ defmodule Kanban.Devices.Revocation do
     with {:ok, revoked} <- Repo.update(changeset) do
       from(t in DeviceToken, where: t.device_id == ^revoked.id and t.expires_at > ^now)
       |> Repo.update_all(set: [expires_at: now])
+
+      GoalProgress.end_for_devices([revoked.id], now)
 
       {:ok, revoked}
     end

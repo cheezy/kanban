@@ -70,6 +70,8 @@ Ready column they stay where they are. They are unassigned from every other
 task that is not archived, finished ones included, the webhook endpoints they
 created on those boards are disabled (see
 [When the person who added an endpoint leaves](webhooks.md#when-the-person-who-added-an-endpoint-leaves)),
+the follows their devices have on those boards' goals end (see
+[When a follow ends by itself](api/me_goals.md#when-a-follow-ends-by-itself)),
 and open invitations sent to them, or sent by them, in the Organization are
 revoked. Their open pages are disconnected so they re-check their access.
 This happens even when the account was already disabled, so the
@@ -142,7 +144,8 @@ and change their members with `PATCH /Groups/:id`:
   their claimed tasks go back to Ready as in
   [Deprovisioning](#deprovisioning), they are unassigned from its tasks that
   are not archived, the webhook endpoints they created on its boards are disabled
-  unless they can still open the board as an org-admin, and open invitations
+  and the follows their devices have on its boards' goals end, both unless they
+  can still open the board as an org-admin, and open invitations
   to that workspace addressed to them are revoked. Workspace owners are never
   removed.
 - `replace` of `members` adds and removes to match the list it sends.

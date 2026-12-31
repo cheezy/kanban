@@ -23668,3 +23668,13 @@ msgstr "Jira で未着手の作業は、Stride インポートプラグインを
 #, elixir-autogen, elixir-format
 msgid "Send one file at a time."
 msgstr "ファイルは 1 つずつ送信してください。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device already follows %{max} goals, which is the most it can. Stop following one to follow this goal."
+msgstr "このデバイスはすでに%{max}件のゴールをフォローしており、これが上限です。このゴールをフォローするには、いずれかのフォローを解除してください。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is finished, so there is no progress left to follow."
+msgstr "このゴールは完了しているため、フォローできる進捗はありません。"

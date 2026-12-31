@@ -63,6 +63,9 @@ token has expired ([the version header](get_me.md#the-version-header)).
 | `GET /api/me/goals/:id/after_goal` | [The Agents tab](me_agents.md) | Yes |
 | `GET /api/me/goals` | [The Goals list and Goal screen](me_goals.md) | Yes |
 | `GET /api/me/goals/:id` | [The Goals list and Goal screen](me_goals.md) | Yes |
+| `POST /api/me/goals/:id/follow` | [Follow a goal's progress](me_goals.md#follow-a-goals-progress) | Yes |
+| `PUT /api/me/goals/:id/follow` | [Follow a goal's progress](me_goals.md#follow-a-goals-progress) | Yes |
+| `DELETE /api/me/goals/:id/follow` | [Follow a goal's progress](me_goals.md#follow-a-goals-progress) | Yes |
 | `GET /api/me/targets` | [The Targets list and Target screen](me_targets.md) | Yes |
 | `GET /api/me/targets/:id` | [The Targets list and Target screen](me_targets.md) | Yes |
 | `GET /api/me/programs` | [The Programs list and Program screen](me_programs.md) | Yes |

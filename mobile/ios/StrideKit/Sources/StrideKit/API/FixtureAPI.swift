@@ -633,7 +633,10 @@ public struct FixtureAPI: ClientTransport {
             Operations.AttachPhotoToMyTask.id,
             Operations.CommentOnMyTask.id:
             .created
-        case Operations.SignOutCurrentDevice.id, Operations.RevokeMyDevice.id:
+        case Operations.SignOutCurrentDevice.id,
+            Operations.RevokeMyDevice.id,
+            Operations.ReplaceMyGoalFollowToken.id,
+            Operations.StopFollowingMyGoal.id:
             .noContent
         default:
             .ok

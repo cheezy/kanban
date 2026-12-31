@@ -261,7 +261,7 @@
       "put": {
         "operationId": "updateCurrentDevice",
         "summary": "Update the device making the request",
-        "description": "Updates the push token, push environment, locale, time zone and app version of the device whose token made the request. A key that is not sent is left as it is, and an empty string clears it, so an empty push_token unregisters the device from pushes. A push token another of the person's devices still holds, such as the device the same phone was signed in as before, moves to this one; one another person's device holds is refused with 422 and moves nothing. A device revoked while the request was in flight answers 401. Takes a device access token only, and is never plan-gated. Human-readable reference: docs/api/me_devices.md.",
+        "description": "Updates the push token, push environment, locale, time zone and app version of the device whose token made the request. A key that is not sent is left as it is, and an empty string clears it, so an empty push_token unregisters the device from pushes. A push token another device still holds, the person's own or someone else's, such as the device the same phone was signed in as before, moves to this one, and the goals the other device follows end. A device revoked while the request was in flight answers 401. Takes a device access token only, and is never plan-gated. Human-readable reference: docs/api/me_devices.md.",
         "tags": [
           "Mobile"
         ],
@@ -3989,6 +3989,388 @@
           },
           "404": {
             "description": "The person holds no access to the goal's board, no goal has this id (a work or defect task's id included), or the id is not a positive integer in the signed 64-bit range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Not Found"
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "426": {
+            "$ref": "#/components/responses/AppUpdateRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/me/goals/{id}/follow": {
+      "post": {
+        "operationId": "followMyGoal",
+        "summary": "Keep a goal's progress outside the app on this device",
+        "description": "Makes the device whose token made the request follow the goal, so its progress can be kept outside the app: a Live Activity on an iPhone, a progress notification on Android. An iPhone sends its Live Activity's own push token in activity_token and the APNs environment it belongs to in environment, both required there. An Android device is reached with its own push token, so it sends an empty object, and either field it sends is dropped. The follow belongs to the requesting device alone: a device id in the body is ignored, and no answer ever carries the token. Following a goal the device already follows keeps the one follow, takes the newer token and starts its 12 hours again. A device follows at most five goals at once. A follow ends by itself after 12 hours, when the goal is finished, archived or deleted, when the device is signed out or revoked, and when the person loses the goal's board. The checks run in this order: the person's plan (403 plan_required), the goal: a goal on a board the person holds access to (404), the board's plan (403 plan_required); then, with the device locked: the device is still signed in (401), the goal is not finished (422 goal_finished), the device follows fewer than five other goals (422 too_many_followed_goals), and the fields are valid (422). Any member of the goal's board, read-only included, may follow it. Takes a device access token only. Human-readable reference: docs/api/me_goals.md.",
+        "tags": [
+          "Mobile"
+        ],
+        "security": [
+          {
+            "deviceAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The goal's id.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/StrideApp"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeGoalFollowRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The device follows the goal. ends_at is when the follow is over if nothing ends it before.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeGoalFollowResponse"
+                },
+                "example": {
+                  "data": {
+                    "goal_id": 4790,
+                    "started_at": "2026-12-31T09:15:00Z",
+                    "ends_at": "2026-12-31T21:15:00Z"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The person's plan, or the board's, does not include the Stride app (plan feature mobile_app). Only answered while paid plans are enforced. The board's plan is checked only once the person is known to see the goal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRequired"
+                },
+                "example": {
+                  "error": "plan_required",
+                  "feature": "mobile_app",
+                  "message": "The Stride app is available to boards in an Organization."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "404": {
+            "description": "The person holds no access to the goal's board, no goal has this id (a work or defect task's id and an archived goal's included), or the id is not a positive integer in the signed 64-bit range. Nothing is followed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Not Found"
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "422": {
+            "description": "The follow is refused and nothing changes: the goal is finished (goal_finished), the device already follows five other goals (too_many_followed_goals), or a field is invalid: an iPhone's activity_token or environment missing or blank, a token over 4096 characters or an unknown environment. The messages are in the device's language and never carry the values sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MeGoalFollowRefusal"
+                    }
+                  ]
+                },
+                "examples": {
+                  "tooManyFollowedGoals": {
+                    "summary": "A sixth goal",
+                    "value": {
+                      "error": "too_many_followed_goals",
+                      "message": "This device already follows 5 goals, which is the most it can. Stop following one to follow this goal."
+                    }
+                  },
+                  "goalFinished": {
+                    "summary": "A finished goal",
+                    "value": {
+                      "error": "goal_finished",
+                      "message": "This goal is finished, so there is no progress left to follow."
+                    }
+                  },
+                  "missingToken": {
+                    "summary": "An iPhone without a token",
+                    "value": {
+                      "errors": {
+                        "activity_token": [
+                          "can't be blank"
+                        ],
+                        "environment": [
+                          "can't be blank"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "426": {
+            "$ref": "#/components/responses/AppUpdateRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceMyGoalFollowToken",
+        "summary": "Replace the push token of a followed goal's Live Activity",
+        "description": "Stores the new push token of the iPhone's Live Activity for a goal the requesting device follows. Apple changes the token while the activity runs, and the app sends each new one. The follow's 12 hours are not started again. A finished goal still takes a token, so its last progress can reach the activity. No answer ever carries the token. The checks run in this order: the person's plan (403 plan_required), the goal: a goal on a board the person holds access to (404), the board's plan (403 plan_required); then, with the device locked: the device is still signed in (401), it is an iPhone that follows the goal and started less than 12 hours ago (404), and the fields are valid (422). After a 404 the app follows the goal again or ends its activity. Takes a device access token only. Human-readable reference: docs/api/me_goals.md.",
+        "tags": [
+          "Mobile"
+        ],
+        "security": [
+          {
+            "deviceAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The goal's id.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/StrideApp"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeGoalFollowTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The new token is stored.",
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The person's plan, or the board's, does not include the Stride app (plan feature mobile_app). Only answered while paid plans are enforced. The board's plan is checked only once the person is known to see the goal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRequired"
+                },
+                "example": {
+                  "error": "plan_required",
+                  "feature": "mobile_app",
+                  "message": "The Stride app is available to boards in an Organization."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "404": {
+            "description": "The requesting device does not follow this goal, the follow has ended or is 12 hours old, or the device is not an iPhone; or the person holds no access to the goal's board, no goal has this id, or the id is not a positive integer in the signed 64-bit range. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Not Found"
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptable"
+          },
+          "422": {
+            "description": "A field is invalid: activity_token or environment missing or blank, a token over 4096 characters or an unknown environment. The token stored before is kept. The body names the fields and their messages, in the device's language, never the values sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                },
+                "example": {
+                  "errors": {
+                    "activity_token": [
+                      "can't be blank"
+                    ]
+                  }
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "426": {
+            "$ref": "#/components/responses/AppUpdateRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "stopFollowingMyGoal",
+        "summary": "Stop keeping a goal's progress outside the app",
+        "description": "Ends the requesting device's follow of the goal and clears the activity token stored for it. A follow that has already ended, and a goal that is gone, that the person can no longer see or that this device never followed, answer the same 204, so stopping twice is fine and the answer never tells whether a goal exists. Another device's follow of the goal goes on. The checks run in this order: the person's plan (403 plan_required), then the id (404). Takes a device access token only. Human-readable reference: docs/api/me_goals.md.",
+        "tags": [
+          "Mobile"
+        ],
+        "security": [
+          {
+            "deviceAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The goal's id.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/StrideApp"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The device does not follow the goal.",
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The person's plan does not include the Stride app (plan feature mobile_app). Only answered while paid plans are enforced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRequired"
+                },
+                "example": {
+                  "error": "plan_required",
+                  "feature": "mobile_app",
+                  "message": "The Stride app is available to boards in an Organization."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
+          "404": {
+            "description": "The id is not a positive integer in the signed 64-bit range.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8691,6 +9073,112 @@
             "type": "string",
             "format": "date-time",
             "description": "When the task entered its column: the time of its latest move row when that row moved it into its current column, as every move does, every agent-workflow move included (a claim, an unclaim, a claim release, a completion, the auto-move to Done and a review). Otherwise (a task moved before agent moves were recorded, or a renamed column) the later of that row and the agent workflow's stamp for its current column (claimed_at in Doing, review_requested_at in Review, completed_at in Done), else when the task was created."
+          }
+        }
+      },
+      "MeGoalFollowRequest": {
+        "type": "object",
+        "description": "What a device sends to follow a goal. An iPhone sends both fields; an Android device sends an empty object. Other keys are ignored.",
+        "properties": {
+          "activity_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "description": "The push token of the iPhone's Live Activity, not the device's own. Required from an iPhone, dropped from an Android device."
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sandbox",
+              "production",
+              null
+            ],
+            "description": "The APNs environment the token belongs to. Required from an iPhone, dropped from an Android device."
+          }
+        }
+      },
+      "MeGoalFollowTokenRequest": {
+        "type": "object",
+        "description": "The new push token of an iPhone's Live Activity. Other keys are ignored.",
+        "required": [
+          "activity_token",
+          "environment"
+        ],
+        "properties": {
+          "activity_token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "The Live Activity's new push token."
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "production"
+            ],
+            "description": "The APNs environment the token belongs to."
+          }
+        }
+      },
+      "MeGoalFollowResponse": {
+        "type": "object",
+        "description": "POST /api/me/goals/{id}/follow.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MeGoalFollow"
+          }
+        }
+      },
+      "MeGoalFollow": {
+        "type": "object",
+        "description": "The requesting device's follow of a goal. It never carries the activity token.",
+        "required": [
+          "goal_id",
+          "started_at",
+          "ends_at"
+        ],
+        "properties": {
+          "goal_id": {
+            "type": "integer"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the device last started following the goal."
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the follow is over if nothing ends it before: 12 hours after started_at."
+          }
+        }
+      },
+      "MeGoalFollowRefusal": {
+        "type": "object",
+        "description": "A follow refused as a whole: nothing changes. The message is in the device's language.",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "too_many_followed_goals",
+              "goal_finished"
+            ]
+          },
+          "message": {
+            "type": "string"
           }
         }
       },

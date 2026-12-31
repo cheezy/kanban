@@ -23796,3 +23796,13 @@ msgstr "Le travail non commencé dans Jira n'est repris que par une réécriture
 #, elixir-autogen, elixir-format
 msgid "Send one file at a time."
 msgstr "Envoyez un seul fichier à la fois."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device already follows %{max} goals, which is the most it can. Stop following one to follow this goal."
+msgstr "Cet appareil suit déjà %{max} objectifs, le maximum possible. Arrêtez d'en suivre un pour suivre cet objectif."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This goal is finished, so there is no progress left to follow."
+msgstr "Cet objectif est terminé, il n'y a donc plus de progression à suivre."
