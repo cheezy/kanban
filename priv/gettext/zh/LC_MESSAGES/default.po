@@ -23677,3 +23677,13 @@ msgstr "撤销 Jira 导入被拒绝"
 #, elixir-autogen, elixir-format
 msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
 msgstr "由于此导入的某个看板当时处于法律保留状态，撤销操作已于 %{time} 被拒绝。没有取消或删除任何内容。法律保留解除后，即可撤销导入。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "此工作区一次只有一个导入从 Jira 获取数据。轮到此导入时，它会自动继续。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "排队中"

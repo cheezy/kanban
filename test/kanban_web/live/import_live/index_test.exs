@@ -95,6 +95,9 @@ defmodule KanbanWeb.ImportLive.IndexTest do
       Repo.delete!(ctx.admin_membership)
 
       assert {:error, {:redirect, %{to: "/boards"}}} = render_hook(view, "new_import", %{})
+
+      assert [event] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+      assert %{"action" => "start_run", "surface" => "live_view"} = event.metadata
     end
   end
 

@@ -232,14 +232,10 @@ defmodule Kanban.Imports.RestrictedOptIn do
   defp tell_pages(error), do: error
 
   defp rights(scope, run, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :choose_paths,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      {:ok, {fresh.user, workspace}}
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, fresh, workspace} <- Imports.recheck(scope, run.workspace_id, :choose_paths, opts),
+         do: {:ok, {fresh.user, workspace}}
   end
 
   # Counts and ids only: no key and no title of a restricted issue. A choice

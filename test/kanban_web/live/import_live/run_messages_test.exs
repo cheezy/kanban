@@ -14,6 +14,33 @@ defmodule KanbanWeb.ImportLive.RunMessagesTest do
     assert RunMessages.status_label(:undone) == "Undone"
   end
 
+  test "a fetching run that waits for another fetch is queued, and says why" do
+    queued = %{status: :fetching, progress: %{"phase" => "queued"}}
+
+    assert RunMessages.state_label(queued) == "Queued"
+    assert RunMessages.queued_message(queued) =~ "Only one import at a time fetches from Jira"
+
+    # Any other run is named by its status and waits for nothing.
+    for status <- Run.statuses() do
+      run = %{status: status, progress: %{"phase" => "issues"}}
+
+      assert RunMessages.state_label(run) == RunMessages.status_label(status)
+      assert RunMessages.queued_message(run) == nil
+    end
+  end
+
+  test "the queued texts are translated in every locale but English" do
+    queued = %{status: :fetching, progress: %{"phase" => "queued"}}
+    texts = fn -> {RunMessages.state_label(queued), RunMessages.queued_message(queued)} end
+    {label, message} = texts.()
+
+    for locale <- Gettext.known_locales(KanbanWeb.Gettext) -- ["en"] do
+      {translated, why} = Gettext.with_locale(KanbanWeb.Gettext, locale, texts)
+      assert translated != label
+      assert why != message
+    end
+  end
+
   test "error_message/1 says why for each code, and something for an unknown one" do
     messages = Enum.map(@codes, &RunMessages.error_message/1)
     unknown = RunMessages.error_message("something_else")

@@ -23674,3 +23674,13 @@ msgstr "Jira インポートの取り消しを拒否"
 #, elixir-autogen, elixir-format
 msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
 msgstr "このインポートのボードにリーガルホールドがかかっていたため、%{time} に取り消しが拒否されました。中止または削除されたものはありません。リーガルホールドが解除されれば、インポートを取り消せます。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "このワークスペースでは、Jira からデータを取得するインポートは一度に 1 つだけです。順番が来ると、このインポートは自動的に続行されます。"
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "順番待ち"

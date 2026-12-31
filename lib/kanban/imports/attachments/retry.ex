@@ -13,7 +13,7 @@ defmodule Kanban.Imports.Attachments.Retry do
   when the staged data is purged before the job comes to it.
 
   The person's account and org-admin role are re-read first
-  (`Kanban.Imports.reload/2` and `authorize/4`, as the `:import` action);
+  (`Kanban.Imports.recheck/4`, as the `:import` action);
   `created_by_id` on the run grants them nothing. The job itself acts with
   the rights of the run's creator and the run's connection, as the first copy
   did, so when that person may no longer import, or the connection or its
@@ -84,10 +84,9 @@ defmodule Kanban.Imports.Attachments.Retry do
   end
 
   defp rights(scope, run, opts) do
-    surface = Keyword.get(opts, :surface, :context)
+    opts = Keyword.put(opts, :run_id, run.id)
 
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <- Imports.authorize(fresh, workspace, :import, surface: surface, run_id: run.id),
+    with {:ok, _fresh, workspace} <- Imports.recheck(scope, run.workspace_id, :import, opts),
          do: not_archived(workspace)
   end
 

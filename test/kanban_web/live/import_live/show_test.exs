@@ -130,6 +130,30 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert staged_count(ctx.run) == 0
     end
 
+    test "a run waiting for another fetch says Queued until its own goes on", ctx do
+      view = open_page(ctx)
+      refute has_element?(view, "#import-run-queued")
+
+      progress = %{"phase" => "queued", "done" => 4, "total" => 12, "pages" => 1}
+      ctx.run |> update_run(progress: progress) |> Fetch.broadcast()
+
+      assert has_element?(view, "#import-run-state[data-status=fetching]", "Queued")
+      assert has_element?(view, "#import-run-queued", "Only one import at a time fetches")
+      # The time Fetch was pressed is not when this fetch ran.
+      refute has_element?(view, "#import-run-started")
+      assert has_element?(view, "#import-run-count", "4 of about 12 issues fetched")
+      assert has_element?(view, "#cancel-import")
+
+      # The same after a reload: the wait is read from the run.
+      assert has_element?(open_page(ctx), "#import-run-state", "Queued")
+
+      ctx.run |> update_run(progress: %{progress | "phase" => "issues"}) |> Fetch.broadcast()
+
+      assert has_element?(view, "#import-run-state", "Fetching from Jira")
+      refute has_element?(view, "#import-run-queued")
+      assert has_element?(view, "#import-run-started")
+    end
+
     test "the run moving to fetched is shown live", ctx do
       view = open_page(ctx)
 

@@ -14,8 +14,7 @@ defmodule Kanban.Imports.Rewrites do
 
   `leave_rewrite_in_jira/5` leaves a `pending` or `drafted` rewrite's epic in
   Jira. It re-reads the caller's org-admin role at call time
-  (`Kanban.Imports.reload/2`, then `Kanban.Imports.authorize/4` as
-  `:sign_off`, the action `Kanban.Imports.Rewrite.edge/2` names for the move),
+  (`Kanban.Imports.recheck/4` as `:sign_off`, the action `Kanban.Imports.Rewrite.edge/2` names for the move),
   so `created_by_id` on the run grants nothing and someone demoted since the
   page opened is refused with an `import_action_refused` audit row. The move
   is the compare-and-set of `Kanban.Imports.Queries.transition_rewrite/3`,
@@ -267,14 +266,10 @@ defmodule Kanban.Imports.Rewrites do
   end
 
   defp rights(scope, run, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :sign_off,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      {:ok, fresh.user, workspace}
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, fresh, workspace} <- Imports.recheck(scope, run.workspace_id, :sign_off, opts),
+         do: {:ok, fresh.user, workspace}
   end
 
   # Audit telemetry waits for the commit, so a rolled-back move emits nothing.

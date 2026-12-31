@@ -23763,3 +23763,13 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
 msgstr ""
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr ""

@@ -10,8 +10,7 @@ defmodule Kanban.Imports.Undo do
   confirmation asks for the name of the first board listed (`confirm_name`).
 
   `undo/3` re-reads the person's account and role first
-  (`Kanban.Imports.reload/2` and `authorize/4`, as the `:undo` action),
-  outside any transaction, so a refusal's audit row is kept. Who may undo is
+  (`Kanban.Imports.recheck/4`, as the `:undo` action), outside any transaction, so a refusal's audit row is kept. Who may undo is
   an org-admin of the destination workspace's Organization, whoever owns the
   boards now: `Kanban.Boards.delete_board/2` refuses anyone but the owner, so
   undo deletes the boards itself. Then, in one transaction, it:
@@ -198,14 +197,10 @@ defmodule Kanban.Imports.Undo do
   end
 
   defp rights(scope, run, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :undo,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      {:ok, fresh.user, workspace}
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, fresh, workspace} <- Imports.recheck(scope, run.workspace_id, :undo, opts),
+         do: {:ok, fresh.user, workspace}
   end
 
   defp build_preview(run) do

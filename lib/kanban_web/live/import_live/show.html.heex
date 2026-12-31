@@ -28,11 +28,19 @@
         data-status={@run.status}
         style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
       >
-        {status_label(@run.status)}
+        {state_label(@run)}
       </p>
 
       <p
-        :if={@run.last_fetched_at}
+        :if={queued_message(@run)}
+        id="import-run-queued"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {queued_message(@run)}
+      </p>
+
+      <p
+        :if={@run.last_fetched_at && !queued_message(@run)}
         id="import-run-started"
         style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
       >

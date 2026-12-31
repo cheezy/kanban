@@ -27,8 +27,8 @@ defmodule Kanban.Imports.Paths do
   issues with no epic; a Jira key never holds a colon, so the two never
   collide. `undo_leave/4` puts a row back. Both are allowed only while the
   run is `fetched` (Import has not been pressed), and re-read the caller's
-  org-admin role at call time (`Kanban.Imports.reload/2`, then
-  `Kanban.Imports.authorize/4` as `:choose_paths`), so `created_by_id` on
+  org-admin role at call time (`Kanban.Imports.recheck/4` as
+  `:choose_paths`), so `created_by_id` on
   the run grants nothing and someone demoted since the page opened is
   refused with an `import_action_refused` audit row. The run's other open pages
   are told of each choice (`Kanban.Imports.Fetch.broadcast/1`).
@@ -366,14 +366,11 @@ defmodule Kanban.Imports.Paths do
   @spec authorize_choice(Scope.t() | nil, Run.t(), keyword()) ::
           {:ok, User.t()} | {:error, Imports.run_error()}
   def authorize_choice(scope, %Run{} = run, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :choose_paths,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      {:ok, fresh.user}
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, fresh, _workspace} <-
+           Imports.recheck(scope, run.workspace_id, :choose_paths, opts),
+         do: {:ok, fresh.user}
   end
 
   @doc """

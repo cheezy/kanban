@@ -8,8 +8,8 @@ defmodule Kanban.Imports.Scoping do
 
   Every function but `max_issues/0` takes the caller's scope and the run, and
   re-reads the person's account and role for the run's workspace first
-  (`Kanban.Imports.reload/2`, then `authorize/4` for `:start_run`, with the
-  run's id on a refusal's audit row). The run's connection is then loaded with
+  (`Kanban.Imports.recheck/4` for `:start_run`, with the run's id on a
+  refusal's audit row). The run's connection is then loaded with
   its token, which never leaves the call. Jira and client errors come back as
   `{:source, reason}`.
 
@@ -273,14 +273,10 @@ defmodule Kanban.Imports.Scoping do
 
   # The role is checked as :start_run: the run's draft is still being set up.
   defp with_rights(scope, run, opts, fun) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :start_run,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      fun.(workspace)
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, _fresh, workspace} <- Imports.recheck(scope, run.workspace_id, :start_run, opts),
+         do: fun.(workspace)
   end
 
   defp run_connection(_workspace, %Run{connection_id: nil}), do: {:error, :connection_not_found}

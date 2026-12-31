@@ -23847,3 +23847,13 @@ msgstr "Se rechazó deshacer una importación de Jira"
 #, elixir-autogen, elixir-format
 msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
 msgstr "Se rechazó deshacer la importación el %{time} porque uno de sus tableros estaba bajo una retención legal. No se canceló ni se eliminó nada. Una vez liberada la retención, la importación se puede deshacer."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "En este espacio de trabajo solo una importación a la vez obtiene datos de Jira. Esta continuará por sí sola cuando llegue su turno."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "En cola"

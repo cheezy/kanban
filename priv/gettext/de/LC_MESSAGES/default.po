@@ -23852,3 +23852,13 @@ msgstr "Rückgängigmachen eines Jira-Imports abgelehnt"
 #, elixir-autogen, elixir-format
 msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
 msgstr "Das Rückgängigmachen wurde am %{time} abgelehnt, weil ein Board dieses Imports einer rechtlichen Aufbewahrungspflicht unterlag. Es wurde nichts abgebrochen oder gelöscht. Sobald die Aufbewahrungspflicht aufgehoben ist, kann der Import rückgängig gemacht werden."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "In diesem Workspace ruft immer nur ein Import gleichzeitig Daten aus Jira ab. Dieser läuft von selbst weiter, sobald er an der Reihe ist."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "In der Warteschlange"

@@ -5,6 +5,7 @@ defmodule KanbanWeb.ImportLive.RunMessages do
   """
   use Gettext, backend: KanbanWeb.Gettext
 
+  alias Kanban.Imports.FetchTurn
   alias Kanban.Imports.Undo.Refusal
   alias KanbanWeb.LocalTime
 
@@ -76,6 +77,24 @@ defmodule KanbanWeb.ImportLive.RunMessages do
   @spec rewrite_gone() :: String.t()
   def rewrite_gone do
     gettext("This rewrite no longer exists. Its board was deleted, or the import was undone.")
+  end
+
+  @doc """
+  What the page says a run is doing: its status, or **Queued** while its fetch
+  waits for another one of the workspace (`Kanban.Imports.FetchTurn`).
+  """
+  @spec state_label(%{status: atom(), progress: map() | nil}) :: String.t()
+  def state_label(%{status: status} = run),
+    do: if(FetchTurn.queued?(run), do: gettext("Queued"), else: status_label(status))
+
+  @doc "Why a queued run waits, or nil when it does not."
+  @spec queued_message(%{status: atom(), progress: map() | nil}) :: String.t() | nil
+  def queued_message(run) do
+    if FetchTurn.queued?(run) do
+      gettext(
+        "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+      )
+    end
   end
 
   @doc "The name of a run's status."

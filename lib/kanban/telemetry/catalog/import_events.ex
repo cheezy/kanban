@@ -7,9 +7,10 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
   `Kanban.Imports.Workers.FetchWorker`. Its stop event measures the issues
   and comments staged, the requests sent to Jira and the `429`s met, and
   carries the `source` (`:jira_cloud`), the `run_id` and the `outcome`:
-  `:fetched`, `:failed`, `:cancelled`, `:snoozed`, `:retry` or `:skipped`
-  (the run was no longer fetching). It never carries a site, an account, an
-  issue key, a title, a field name or a value. `source` and `outcome` are its
+  `:fetched`, `:failed`, `:cancelled`, `:snoozed` (Jira answered `429`),
+  `:queued` (another fetch of the workspace was running or had waited longer),
+  `:retry` or `:skipped` (the run was no longer fetching). It never carries a
+  site, an account, an issue key, a title, a field name or a value. `source` and `outcome` are its
   tags, never the run id. It is not persisted: it is counted live.
 
   `[:kanban, :import, :write]` is the span of one attempt of
@@ -64,7 +65,7 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
       measurements: [:items, :comments, :api_calls, :rate_limited],
       metadata: [:source, :run_id, :outcome],
       description:
-        "One attempt of the Jira import fetch job. items and comments count what it staged, api_calls the requests it sent and rate_limited the 429s it met; outcome is :fetched, :failed, :cancelled, :snoozed, :retry or :skipped.",
+        "One attempt of the Jira import fetch job. items and comments count what it staged, api_calls the requests it sent and rate_limited the 429s it met; outcome is :fetched, :failed, :cancelled, :snoozed (a 429), :queued (another fetch of the workspace was running or had waited longer), :retry or :skipped.",
       legacy: false,
       metrics: [summary: :duration],
       persist: false,

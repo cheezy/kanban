@@ -5,8 +5,8 @@ defmodule Kanban.Imports.Importing do
 
   `start_import/3` is what the Preview page calls, through the
   `Kanban.Imports` delegate of the same name. It re-reads the person's
-  account and role first (`Kanban.Imports.reload/2` and `authorize/4`, as
-  the `:import` action), outside any transaction, so a refusal's audit row
+  account and role first (`Kanban.Imports.recheck/4`, as the `:import`
+  action), outside any transaction, so a refusal's audit row
   is kept. Then, in one transaction, it locks the run, builds the plan again
   on the server (`Kanban.Imports.Planner.plan/2`; a disabled button is only a
   hint to the browser), moves the run from `fetched` to `importing` with one
@@ -138,14 +138,10 @@ defmodule Kanban.Imports.Importing do
   defp fetched(_run), do: {:error, :invalid_transition}
 
   defp rights(scope, run, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
-         :ok <-
-           Imports.authorize(fresh, workspace, :import,
-             surface: Keyword.get(opts, :surface, :context),
-             run_id: run.id
-           ) do
-      {:ok, workspace}
-    end
+    opts = Keyword.put(opts, :run_id, run.id)
+
+    with {:ok, _fresh, workspace} <- Imports.recheck(scope, run.workspace_id, :import, opts),
+         do: {:ok, workspace}
   end
 
   # The plan is built under the run's lock, so a Leave in Jira saved on
@@ -299,11 +295,9 @@ defmodule Kanban.Imports.Importing do
   defp check_rights(%Run{} = run) do
     creator = Scope.for_user(%User{id: run.created_by_id})
 
-    with {:ok, scope, workspace} <- Imports.reload(creator, run.workspace_id),
-         :ok <- Imports.authorize(scope, workspace, :import, surface: :oban, run_id: run.id) do
-      {:ok, run, scope.user}
-    else
-      _refused -> {:fail, run, "not_allowed"}
+    case Imports.recheck(creator, run.workspace_id, :import, surface: :oban, run_id: run.id) do
+      {:ok, scope, _workspace} -> {:ok, run, scope.user}
+      {:error, _refused} -> {:fail, run, "not_allowed"}
     end
   end
 

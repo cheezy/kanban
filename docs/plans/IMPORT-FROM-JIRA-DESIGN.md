@@ -2087,6 +2087,10 @@ returns epics, and `fetch_page` returns already-normalised items.
 - honours `429` by snoozing the job (`{:snooze, seconds}`) for `Retry-After`
   seconds; without `Retry-After` it snoozes until `X-RateLimit-Reset`, or 60
   seconds when that is missing too; it never sleeps in the worker,
+- runs alone in its workspace: before its first request a job asks, under an
+  advisory lock on the workspace, whether another fetch of the workspace is
+  running or has waited longer, and if so snoozes for 30 seconds, as often as
+  it takes, while the run page says **Queued** (`Kanban.Imports.FetchTurn`),
 - updates `import_runs.progress` (`fetched`, `total`) for the progress bar,
   broadcast on `"import_run:#{id}"`.
 

@@ -10,7 +10,8 @@ defmodule Kanban.Imports do
   `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
   `Kanban.Imports.Review`, `Kanban.Imports.Rebuild`,
   `Kanban.Imports.Attachments.Retry`, `Kanban.Imports.Undo`). Each action
-  that starts or advances an import checks `authorize/4` first: the
+  that starts or advances an import calls `recheck/4` first, which reads the
+  person and the workspace again (`Kanban.Imports.Rights`) and checks the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
   (`Kanban.Imports.Policy`). Rendering decisions use the side-effect-free
@@ -19,7 +20,6 @@ defmodule Kanban.Imports do
   """
 
   alias Ecto.Changeset
-  alias Kanban.Accounts
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
@@ -45,6 +45,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrites
+  alias Kanban.Imports.Rights
   alias Kanban.Imports.Run
   alias Kanban.Imports.Scoping
   alias Kanban.Imports.SourceLink
@@ -52,7 +53,6 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.TaskLink.Display
   alias Kanban.Imports.Undo
-  alias Kanban.Organizations
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces
@@ -296,30 +296,15 @@ defmodule Kanban.Imports do
     with {:ok, run} <- get_run(scope, run_id), do: Fetch.subscribe(run.id)
   end
 
-  @doc """
-  Re-reads the scope's user and `workspace_id` from the database for an
-  action, so the decision uses the current account and role, not the ones
-  captured when the page mounted. Returns `{:ok, scope, workspace}`,
-  `{:error, :user_unavailable}` when the user is gone or disabled (or there is
-  no user), or `{:error, :workspace_unreachable}` when the workspace is no
-  longer reachable for them.
-  """
+  @doc "See `Kanban.Imports.Rights.reload/2`."
   @spec reload(Scope.t() | nil, integer()) ::
-          {:ok, Scope.t(), Workspace.t()}
-          | {:error, :user_unavailable | :workspace_unreachable}
-  def reload(%Scope{user: %User{id: user_id}}, workspace_id) when is_integer(workspace_id) do
-    with {:ok, user} <- enabled_user(user_id),
-         {:ok, workspace} <- reachable_workspace(workspace_id, user) do
-      scope =
-        user
-        |> Scope.for_user()
-        |> Scope.put_organization_membership(Organizations.get_membership(user))
+          {:ok, Scope.t(), Workspace.t()} | {:error, Rights.unavailable()}
+  defdelegate reload(scope, workspace_id), to: Rights
 
-      {:ok, scope, workspace}
-    end
-  end
-
-  def reload(_scope, _workspace_id), do: {:error, :user_unavailable}
+  @doc "See `Kanban.Imports.Rights.recheck/4`."
+  @spec recheck(Scope.t() | nil, integer(), Policy.action(), keyword()) ::
+          {:ok, Scope.t(), Workspace.t()} | {:error, Rights.unavailable() | Policy.refusal()}
+  defdelegate recheck(scope, workspace_id, action, opts \\ []), to: Rights
 
   @doc """
   The Jira connections saved in `workspace`, oldest first, without their
@@ -340,9 +325,8 @@ defmodule Kanban.Imports do
   the scope's destination workspace, and writes the
   `import_connection_created` audit event.
 
-  The caller's org-admin role is read again first (`reload/2`, then
-  `authorize/4` with `:manage_connection`), so someone demoted since the
-  page opened is refused. Returns `{:ok, connection}` with `api_token`
+  The caller's org-admin role is read again first (`recheck/4` with
+  `:manage_connection`), so someone demoted since the page opened is refused. Returns `{:ok, connection}` with `api_token`
   cleared and `token_saved: true`, so the token never leaves this module,
   `{:error, changeset}` for invalid attrs, or `{:error, reason}`
   (`t:connection_error/0`). Options: `:surface` for the plan gate's
@@ -421,8 +405,8 @@ defmodule Kanban.Imports do
   the connection `attrs` names (`connection_id`) with the run's `scope` and
   `options` maps.
 
-  The caller's org-admin role is read again first (`reload/2`, then
-  `authorize/4` with `:start_run`). The run records the caller as its
+  The caller's org-admin role is read again first (`recheck/4` with
+  `:start_run`). The run records the caller as its
   creator, which grants nothing. Returns `{:ok, run}`, `{:error, changeset}`
   (a connection that is not the workspace's, or invalid attrs),
   `{:error, :workspace_archived}`, or a refusal (`t:run_error/0`). Options:
@@ -431,7 +415,7 @@ defmodule Kanban.Imports do
   @spec create_run(Scope.t() | nil, map(), keyword()) ::
           {:ok, Run.t()} | {:error, Changeset.t() | run_error()}
   def create_run(scope, attrs, opts \\ []) when is_map(attrs) do
-    with_rights(reload_destination(scope), :start_run, opts, fn actor, workspace ->
+    with_destination_rights(scope, :start_run, opts, fn actor, workspace ->
       Queries.insert_run(workspace, actor, attrs)
     end)
   end
@@ -471,7 +455,7 @@ defmodule Kanban.Imports do
   def transition_run(scope, %Run{} = run, to, opts \\ []) do
     case Run.edge(run.status, to) do
       {:ok, action} ->
-        with_rights(reload(scope, run.workspace_id), action, [run_id: run.id] ++ opts, fn _, _ ->
+        with_rights(scope, run.workspace_id, action, [run_id: run.id] ++ opts, fn _, _ ->
           Queries.transition_run(run, to)
         end)
 
@@ -522,35 +506,25 @@ defmodule Kanban.Imports do
     end
   end
 
-  # Re-reads the actor and the destination workspace, then checks the role
-  # for :manage_connection, before running `fun` with the fresh actor and
-  # workspace. The workspace id comes from the caller's scope; the reloaded
-  # scope carries none.
+  # The workspace id comes from the caller's scope; the scope read again
+  # carries none.
   defp with_connection_rights(scope, opts, fun),
-    do: with_rights(reload_destination(scope), :manage_connection, opts, fun)
+    do: with_destination_rights(scope, :manage_connection, opts, fun)
 
-  # Checks the role for `action` on the freshly reloaded actor and workspace,
-  # then runs `fun` with them. `:run_id` in `opts` goes on a refusal's audit
-  # row.
-  defp with_rights(reloaded, action, opts, fun) do
-    with {:ok, fresh_scope, workspace} <- reloaded,
-         :ok <-
-           authorize(fresh_scope, workspace, action,
-             surface: surface(opts),
-             run_id: Keyword.get(opts, :run_id)
-           ) do
-      fun.(fresh_scope.user, workspace)
-    end
-  end
-
-  defp reload_destination(scope) do
+  defp with_destination_rights(scope, action, opts, fun) do
     case destination_workspace(scope) do
-      %Workspace{id: workspace_id} -> reload(scope, workspace_id)
+      %Workspace{id: workspace_id} -> with_rights(scope, workspace_id, action, opts, fun)
       nil -> {:error, :workspace_unreachable}
     end
   end
 
-  defp surface(opts), do: Keyword.get(opts, :surface, :context)
+  # Re-reads the actor and the workspace and checks the role for `action`,
+  # then runs `fun` with them as they are now. `:run_id` in `opts` goes on a
+  # refusal's audit row.
+  defp with_rights(scope, workspace_id, action, opts, fun) do
+    with {:ok, fresh_scope, workspace} <- recheck(scope, workspace_id, action, opts),
+         do: fun.(fresh_scope.user, workspace)
+  end
 
   defp connection_to_test(%Workspace{} = workspace, attrs) when is_map(attrs) do
     %Connection{workspace_id: workspace.id}
@@ -582,18 +556,4 @@ defmodule Kanban.Imports do
 
   # Audit telemetry waits for the commit, so a rolled-back write emits nothing.
   defp in_transaction(fun), do: AfterCommit.after_commit(fn -> Repo.transact(fun) end)
-
-  defp enabled_user(user_id) do
-    case Accounts.get_user(user_id) do
-      %User{disabled_at: nil} = user -> {:ok, user}
-      _gone_or_disabled -> {:error, :user_unavailable}
-    end
-  end
-
-  defp reachable_workspace(workspace_id, user) do
-    case Workspaces.get_workspace(workspace_id, user) do
-      %Workspace{} = workspace -> {:ok, workspace}
-      _unreachable -> {:error, :workspace_unreachable}
-    end
-  end
 end

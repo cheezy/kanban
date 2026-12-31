@@ -23802,3 +23802,13 @@ msgstr "Annulation d’une importation Jira refusée"
 #, elixir-autogen, elixir-format
 msgid "Undo was refused on %{time} because a board of this import was under a legal hold. Nothing was cancelled or deleted. Once the hold is released, the import can be undone."
 msgstr "L’annulation a été refusée le %{time}, car un tableau de cette importation était soumis à une conservation légale. Rien n’a été interrompu ni supprimé. Une fois la conservation levée, l’importation peut être annulée."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Only one import at a time fetches from Jira in this workspace. This one continues by itself when its turn comes."
+msgstr "Dans cet espace de travail, une seule importation à la fois récupère des données depuis Jira. Celle-ci reprendra d’elle-même quand son tour viendra."
+
+#: lib/kanban_web/live/import_live/run_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "En file d’attente"

@@ -247,6 +247,14 @@ Choose **Save and fetch**. The run page shows the fetch as it goes; when it
 ends, everything chosen has been fetched and the run is ready for the next
 step.
 
+One fetch runs in a workspace at a time, so that two imports of the workspace
+never fetch their issues from your Jira at once. While another import of the
+workspace is being fetched, the run page says **Queued**, and the run goes on by
+itself within about a minute of its turn coming. Runs that wait go one after
+another, in the order they began to wait. If a server stops in the middle of a
+fetch, the next run may wait up to half an hour; cancel the run that stopped to
+let it go on sooner. Fetches in different workspaces do not wait for each other.
+
 ### 4. Rewrite or import
 
 The **Rewrite or import** page lists each epic, and each project's issues
