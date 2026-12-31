@@ -298,6 +298,12 @@ defmodule KanbanWeb.ResourcesLive.HowTos.OrgAdmin do
             content:
               "Under **Notification privacy**, tick **Hide task titles in push notifications** and click **Save security policy**. Push notifications to your members then show the task identifier and what happened, but no task, goal or target title, so none appears on a locked phone. It is off unless you turn it on.",
             image: nil
+          },
+          %{
+            title: "Limiting Approvals in the App",
+            content:
+              "Under **Mobile approvals**, enter the most changed files and changed lines a phone and a tablet may approve in the Stride app on your Organization's boards, and click **Save security policy**. A larger change can still be approved on the web.\n\nAn empty field keeps Stride's rule: 10 files and 500 lines on a phone, and no limit on a tablet. Zero stops every approval on that kind of device. A phone limit above 10 files or 500 lines counts only on a phone that Apple or Google confirmed, so any other phone keeps Stride's limit.",
+            image: nil
           }
         ]
       },

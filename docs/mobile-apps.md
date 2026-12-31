@@ -140,7 +140,8 @@ decides this on the server, not in the app
 These are the limits where an Organization has set none. An Organization can
 set its own for its boards, for phones and for tablets, down to not letting one
 of them approve at all. It can also let phones approve larger changes, which
-counts only on a phone whose app has proved that it is the real Stride app
+counts only on a phone whose app has proved that it is the real Stride app. An
+org-admin sets the limits on the Organization's security page
 ([Approval limits](organization-security-policies.md#approval-limits)). A board
 that belongs to no Organization keeps the limits above.
 

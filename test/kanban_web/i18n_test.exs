@@ -40,6 +40,59 @@ defmodule KanbanWeb.I18nTest do
     end
   end
 
+  # The texts of the Mobile approvals card on /org/security (W3452).
+  describe "the Mobile approvals card" do
+    @card_texts [
+      "Mobile approvals",
+      "The largest change that can be approved in the Stride app on your Organization's boards, in changed files and in changed lines (added plus deleted). A larger change can still be approved on the web.",
+      "Phone",
+      "Tablet",
+      "Changed files (%{min} to %{max})",
+      "Changed lines (%{min} to %{max})",
+      "Stride's limit: %{limit}",
+      "No limit",
+      "An empty field keeps Stride's rule: %{files} files and %{lines} lines on a phone, and no limit on a tablet.",
+      "Zero, for files or for lines, stops every approval on that kind of device.",
+      "A phone limit above %{files} files or %{lines} lines counts only on a phone that Apple or Google confirmed. Any other phone keeps Stride's limit. A lower limit counts on every phone.",
+      "While your Organization refuses all code diffs, Stride has no lines to count, so set the limits of files."
+    ]
+
+    defp card_messages(locale) do
+      for %Message.Singular{msgctxt: nil, msgid: msgid} = message <- messages(locale, "default"),
+          text = joined_text(msgid),
+          text in @card_texts,
+          do: {text, message}
+    end
+
+    # A translation may be the same word as the English, such as Tablet in German
+    # and Portuguese, so what is refused is an empty text and one nobody checked.
+    test "every new text is translated in seven languages" do
+      missing =
+        for locale <- ["en" | @locales],
+            found = locale |> card_messages() |> Map.new(),
+            text <- @card_texts,
+            message = Map.get(found, text),
+            message == nil or Message.has_flag?(message, "fuzzy") or
+              (locale != "en" and blank?(message.msgstr)),
+            do: {locale, text}
+
+      assert missing == []
+    end
+
+    test "each translation keeps the numbers of its text" do
+      wrong =
+        for locale <- @locales,
+            {text, message} <- card_messages(locale),
+            interpolations(joined_text(message.msgstr)) != interpolations(text),
+            do: {locale, text}
+
+      assert wrong == []
+    end
+
+    defp interpolations(text),
+      do: ~r/%\{\w+\}/ |> Regex.scan(text) |> List.flatten() |> Enum.sort()
+  end
+
   describe "priv/gettext brace placeholders" do
     # W2535: KanbanWeb.HitMeComponents.hitme_highlight/1 fills `{name}`
     # placeholders after Gettext returns, so a translation that drops or renames

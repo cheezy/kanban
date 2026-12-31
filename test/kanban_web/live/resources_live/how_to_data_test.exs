@@ -2697,6 +2697,22 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       refute File.read!("lib/kanban_web/live/org_live/security.ex") =~ "show_hide_titles?"
     end
 
+    test "the approval limits in the security policy guide match the code" do
+      security = org_admin_content(["organization-security-policy"])
+      files = Kanban.Reviews.MobileGuard.max_files()
+      lines = Kanban.Reviews.MobileGuard.max_changed_lines()
+
+      assert security =~ "Under **Mobile approvals**, enter the most changed files"
+
+      assert security =~
+               "keeps Stride's rule: #{files} files and #{lines} lines on a phone, and no limit on a tablet"
+
+      assert security =~ "A phone limit above #{files} files or #{lines} lines counts only"
+
+      assert File.read!("lib/kanban_web/live/org_live/security.html.heex") =~
+               ~s(title={gettext("Mobile approvals"\)})
+    end
+
     test "the single sign-on and SCIM facts match the code" do
       sso = org_admin_content(["setting-up-single-sign-on"])
       scim = org_admin_content(["provisioning-users-with-scim"])

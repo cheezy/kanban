@@ -24,7 +24,7 @@ defmodule KanbanWeb.OrgLive.ArchivedRetentionCard do
   """
   use KanbanWeb, :html
 
-  import Phoenix.LiveView, only: [put_flash: 3]
+  import Phoenix.LiveView, only: [clear_flash: 1, put_flash: 3]
   import KanbanWeb.OrgLive.OrgAdminCheck, only: [refuse: 1]
   import KanbanWeb.UserLive.SettingsComponents, only: [settings_card: 1]
 
@@ -76,10 +76,12 @@ defmodule KanbanWeb.OrgLive.ArchivedRetentionCard do
 
   @doc """
   Saves `params` at once when the period is no shorter, or opens the
-  confirmation for a shorter one.
+  confirmation for a shorter one. The message about an earlier save is cleared,
+  so it never stands beside a refused one.
   """
   @spec save(Socket.t(), Kanban.Accounts.User.t(), map()) :: {:noreply, Socket.t()}
   def save(socket, actor, params) do
+    socket = clear_flash(socket)
     params = params(params)
 
     case SecurityPolicies.preview_archived_task_retention(actor, params) do

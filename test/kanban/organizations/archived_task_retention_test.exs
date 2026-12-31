@@ -652,9 +652,10 @@ end
 
 defmodule Kanban.Organizations.ArchivedTaskRetentionLockTest do
   @moduledoc """
-  Shows that a retention save waits on the lock a concurrent save holds,
-  using a second, real Postgres session, both when the policy row exists and
-  when the first save must insert it. Modelled on
+  Shows that a retention save, and a first save of the policy form, wait on
+  the lock a concurrent save holds, using a second, real Postgres session,
+  both when the policy row exists and when the first save must insert it.
+  Modelled on
   `Kanban.Organizations.OrgAdminLockTest`: the fixtures are committed for
   real, so this module is not async, and `on_exit` deletes them. The save
   under test runs inside a transaction the test rolls back, so it commits no
@@ -725,6 +726,65 @@ defmodule Kanban.Organizations.ArchivedTaskRetentionLockTest do
       ])
 
     assert_saw_the_competitors_save(ctx, competitor)
+  end
+
+  # Before W3452 the policy form's own first save did not wait: it met the
+  # unique index and was dropped with no message on the page.
+  test "two concurrent first saves of the policy form keep both changes", ctx do
+    competitor = hold(first_policy_save(ctx.organization.id, 5))
+
+    assert {:ok, policy} =
+             save_waiting_for(competitor, fn ->
+               SecurityPolicies.update_policy(ctx.admin, %{"phone_max_lines" => "100"})
+             end)
+
+    assert {policy.phone_max_files, policy.phone_max_lines} == {5, 100}
+    assert policy.updated_by_id == ctx.admin.id
+  end
+
+  test "the later of two concurrent first saves of one limit wins", ctx do
+    competitor = hold(first_policy_save(ctx.organization.id, 5))
+
+    assert {:ok, policy} =
+             save_waiting_for(competitor, fn ->
+               SecurityPolicies.update_policy(ctx.admin, %{"phone_max_files" => "0"})
+             end)
+
+    assert policy.phone_max_files == 0
+  end
+
+  test "a refused first save of the policy form still names its own field", ctx do
+    competitor = hold(first_policy_save(ctx.organization.id, 5))
+
+    assert {:error, %Ecto.Changeset{errors: errors}} =
+             save_waiting_for(competitor, fn ->
+               SecurityPolicies.update_policy(ctx.admin, %{"phone_max_files" => "-1"})
+             end)
+
+    assert Keyword.keys(errors) == [:phone_max_files]
+  end
+
+  # The other org-admin's first save, as the policy form makes it: it locks the
+  # Organization and inserts the row.
+  defp first_policy_save(organization_id, phone_max_files) do
+    [
+      {"SELECT id FROM organizations WHERE id = $1 FOR UPDATE", [organization_id]},
+      {"""
+       INSERT INTO organization_security_policies
+         (organization_id, phone_max_files, inserted_at, updated_at)
+       VALUES ($1, $2, now(), now())
+       """, [organization_id, phone_max_files]}
+    ]
+  end
+
+  # What `save` returns after it waited for the competitor, rolled back.
+  defp save_waiting_for(competitor, save) do
+    {elapsed_ms, {:error, result}} =
+      timed(fn -> Repo.transaction(fn -> Repo.rollback(save.()) end) end)
+
+    assert {:ok, :committed} = Task.await(competitor)
+    assert elapsed_ms >= @hold_ms - 50
+    result
   end
 
   # The save waits for the competitor, then reads its committed 30 days: so

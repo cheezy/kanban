@@ -25,6 +25,14 @@ defmodule KanbanWeb.OrgLive.Security do
   stops Stride storing code diffs for the Organization's boards and clears
   the ones already stored (`Kanban.Organizations.CodeDiffPolicy`).
 
+  The Mobile approvals card (W3452) has the four approval limits, files and
+  lines for phones and for tablets. The changeset casts only
+  `SecurityPolicy.editable_fields/0`, so no other param is read, and refuses a
+  value that is not a whole number in its range beside the field. A blank one,
+  which a crafted value that is not a string also becomes, stores no limit of
+  the Organization's own. `Kanban.Reviews.MobileLimits` works out which limits
+  count for a device.
+
   The Archived task retention card (W2871) sits below the policy form with a
   form of its own (D12); its markup, confirmation and event bodies live in
   `KanbanWeb.OrgLive.ArchivedRetentionCard`. Its events go through
@@ -47,6 +55,7 @@ defmodule KanbanWeb.OrgLive.Security do
   alias Kanban.LegalHolds
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Organizations.SecurityPolicy
+  alias Kanban.Reviews.MobileGuard
   alias KanbanWeb.LocalTime
   alias KanbanWeb.OrgLive.ArchivedRetentionCard
   alias KanbanWeb.OrgLive.FormParams
@@ -143,8 +152,9 @@ defmodule KanbanWeb.OrgLive.Security do
      socket |> assign_policy(policy) |> put_flash(:info, gettext("Security policy saved."))}
   end
 
+  # A message about the save before this one would read as if this one was saved.
   defp policy_saved({:error, %Ecto.Changeset{} = changeset}, socket),
-    do: {:noreply, assign(socket, :form, to_form(changeset))}
+    do: {:noreply, socket |> clear_flash() |> assign(:form, to_form(changeset))}
 
   defp policy_saved({:error, :unauthorized}, socket), do: {:noreply, refuse(socket)}
 
@@ -154,8 +164,57 @@ defmodule KanbanWeb.OrgLive.Security do
     |> assign(:form, policy |> SecurityPolicies.change_policy() |> to_form())
   end
 
+  attr :id, :string, required: true
+  attr :legend, :string, required: true
+  attr :files, Phoenix.HTML.FormField, required: true
+  attr :lines, Phoenix.HTML.FormField, required: true
+  attr :files_placeholder, :string, required: true
+  attr :lines_placeholder, :string, required: true
+
+  # The two limits of one kind of device. Each fieldset may shrink (min-w-0), and
+  # the two fields stack on a narrow screen, where long labels would overflow.
+  defp approval_limits(assigns) do
+    ~H"""
+    <fieldset id={@id} class="min-w-0" aria-describedby="mobile-approval-help">
+      <legend class="mb-1 text-sm font-semibold" style="color: var(--ink);">{@legend}</legend>
+      <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+        <.input
+          field={@files}
+          type="number"
+          min={files_range().first}
+          max={files_range().last}
+          placeholder={@files_placeholder}
+          label={
+            gettext("Changed files (%{min} to %{max})",
+              min: files_range().first,
+              max: files_range().last
+            )
+          }
+        />
+        <.input
+          field={@lines}
+          type="number"
+          min={lines_range().first}
+          max={lines_range().last}
+          placeholder={@lines_placeholder}
+          label={
+            gettext("Changed lines (%{min} to %{max})",
+              min: lines_range().first,
+              max: lines_range().last
+            )
+          }
+        />
+      </div>
+    </fieldset>
+    """
+  end
+
   defp format_time(%DateTime{} = at), do: LocalTime.format(at, :datetime)
 
   defp grace_range, do: SecurityPolicy.grace_days_range()
   defp retention_range, do: SecurityPolicy.retention_days_range()
+  defp files_range, do: SecurityPolicy.mobile_max_files_range()
+  defp lines_range, do: SecurityPolicy.mobile_max_lines_range()
+  defp stride_max_files, do: MobileGuard.max_files()
+  defp stride_max_lines, do: MobileGuard.max_changed_lines()
 end

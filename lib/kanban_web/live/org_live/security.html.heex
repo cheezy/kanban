@@ -117,6 +117,65 @@
       </.settings_card>
 
       <.settings_card
+        id="mobile-approval-policy"
+        title={gettext("Mobile approvals")}
+        hint={
+          gettext(
+            "The largest change that can be approved in the Stride app on your Organization's boards, in changed files and in changed lines (added plus deleted). A larger change can still be approved on the web."
+          )
+        }
+      >
+        <div class="flex flex-col gap-3">
+          <.approval_limits
+            id="mobile-approval-phone"
+            legend={gettext("Phone")}
+            files={@form[:phone_max_files]}
+            lines={@form[:phone_max_lines]}
+            files_placeholder={gettext("Stride's limit: %{limit}", limit: stride_max_files())}
+            lines_placeholder={gettext("Stride's limit: %{limit}", limit: stride_max_lines())}
+          />
+          <.approval_limits
+            id="mobile-approval-tablet"
+            legend={gettext("Tablet")}
+            files={@form[:tablet_max_files]}
+            lines={@form[:tablet_max_lines]}
+            files_placeholder={gettext("No limit")}
+            lines_placeholder={gettext("No limit")}
+          />
+          <ul
+            id="mobile-approval-help"
+            class="m-0 flex list-disc flex-col gap-1 pl-4"
+            style="font-size: 12px; color: var(--ink-2); line-height: 1.5;"
+          >
+            <li id="mobile-approval-empty">
+              {gettext(
+                "An empty field keeps Stride's rule: %{files} files and %{lines} lines on a phone, and no limit on a tablet.",
+                files: stride_max_files(),
+                lines: stride_max_lines()
+              )}
+            </li>
+            <li id="mobile-approval-zero">
+              {gettext(
+                "Zero, for files or for lines, stops every approval on that kind of device."
+              )}
+            </li>
+            <li id="mobile-approval-raised">
+              {gettext(
+                "A phone limit above %{files} files or %{lines} lines counts only on a phone that Apple or Google confirmed. Any other phone keeps Stride's limit. A lower limit counts on every phone.",
+                files: stride_max_files(),
+                lines: stride_max_lines()
+              )}
+            </li>
+            <li id="mobile-approval-no-diffs">
+              {gettext(
+                "While your Organization refuses all code diffs, Stride has no lines to count, so set the limits of files."
+              )}
+            </li>
+          </ul>
+        </div>
+      </.settings_card>
+
+      <.settings_card
         id="notification-privacy-policy"
         title={gettext("Notification privacy")}
         hint={

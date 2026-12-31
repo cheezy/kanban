@@ -15282,6 +15282,7 @@ msgid "No phones or tablets are signed in to your account."
 msgstr "あなたのアカウントにサインインしているスマートフォンやタブレットはありません。"
 
 #: lib/kanban_web/components/device_list.ex
+#: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Phone"
 msgstr "スマートフォン"
@@ -15303,6 +15304,7 @@ msgid "Revoke this device? It is signed out of Stride and must sign in again."
 msgstr "このデバイスを取り消しますか？Stride からサインアウトされ、再度サインインが必要になります。"
 
 #: lib/kanban_web/components/device_list.ex
+#: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Tablet"
 msgstr "タブレット"
@@ -23704,3 +23706,53 @@ msgstr "このサーバーではこのデバイスを確認できません。"
 msgctxt "audit action"
 msgid "App approval refused by the size limit"
 msgstr "アプリ承認: サイズ上限により拒否されました"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "A phone limit above %{files} files or %{lines} lines counts only on a phone that Apple or Google confirmed. Any other phone keeps Stride's limit. A lower limit counts on every phone."
+msgstr "%{files} ファイルまたは %{lines} 行を超えるスマートフォンの上限は、Apple または Google が確認したスマートフォンでのみ有効です。それ以外のスマートフォンでは Stride の上限のままです。それより低い上限は、すべてのスマートフォンで有効です。"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "An empty field keeps Stride's rule: %{files} files and %{lines} lines on a phone, and no limit on a tablet."
+msgstr "空欄の場合は Stride のルールのままです。スマートフォンでは %{files} ファイルと %{lines} 行まで、タブレットでは上限なしです。"
+
+#: lib/kanban_web/live/org_live/security.ex
+#, elixir-autogen, elixir-format
+msgid "Changed files (%{min} to %{max})"
+msgstr "変更ファイル数（%{min}〜%{max}）"
+
+#: lib/kanban_web/live/org_live/security.ex
+#, elixir-autogen, elixir-format
+msgid "Changed lines (%{min} to %{max})"
+msgstr "変更行数（%{min}〜%{max}）"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mobile approvals"
+msgstr "モバイルでの承認"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "No limit"
+msgstr "上限なし"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Stride's limit: %{limit}"
+msgstr "Stride の上限：%{limit}"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "The largest change that can be approved in the Stride app on your Organization's boards, in changed files and in changed lines (added plus deleted). A larger change can still be approved on the web."
+msgstr "組織のボードで、Stride アプリから承認できる最大の変更です。変更されたファイル数と変更された行数（追加と削除の合計）で指定します。これより大きな変更も、ウェブでは承認できます。"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "While your Organization refuses all code diffs, Stride has no lines to count, so set the limits of files."
+msgstr "組織がすべてのコード差分を拒否している間、Stride には数える行がありません。ファイル数の上限を設定してください。"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Zero, for files or for lines, stops every approval on that kind of device."
+msgstr "ファイル数または行数を 0 にすると、その種類のデバイスでは一切承認できなくなります。"

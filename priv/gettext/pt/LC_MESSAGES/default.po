@@ -15340,12 +15340,13 @@ msgstr "Visto pela última vez"
 #: lib/kanban_web/live/user_live/devices_component.ex
 #, elixir-autogen, elixir-format
 msgid "No phones or tablets are signed in to your account."
-msgstr "Não há telemóveis nem tablets com sessão iniciada na sua conta."
+msgstr "Não há telefones nem tablets com sessão iniciada na sua conta."
 
 #: lib/kanban_web/components/device_list.ex
+#: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Phone"
-msgstr "Telemóvel"
+msgstr "Telefone"
 
 #: lib/kanban_web/live/org_live/console.html.heex
 #, elixir-autogen, elixir-format
@@ -15364,6 +15365,7 @@ msgid "Revoke this device? It is signed out of Stride and must sign in again."
 msgstr "Revogar este dispositivo? Termina a sessão no Stride e terá de iniciar sessão novamente."
 
 #: lib/kanban_web/components/device_list.ex
+#: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Tablet"
 msgstr "Tablet"
@@ -15371,12 +15373,12 @@ msgstr "Tablet"
 #: lib/kanban_web/live/user_live/settings.ex
 #, elixir-autogen, elixir-format
 msgid "The phones and tablets signed in to your account. Revoke one you no longer use or have lost: it is signed out at once."
-msgstr "Os telemóveis e tablets com sessão iniciada na sua conta. Revogue um que já não use ou tenha perdido: a sessão termina de imediato."
+msgstr "Os telefones e tablets com sessão iniciada na sua conta. Revogue um que já não use ou tenha perdido: a sessão termina de imediato."
 
 #: lib/kanban_web/live/org_live/console.html.heex
 #, elixir-autogen, elixir-format
 msgid "This member has no phones or tablets signed in."
-msgstr "Este membro não tem telemóveis nem tablets com sessão iniciada."
+msgstr "Este membro não tem telefones nem tablets com sessão iniciada."
 
 #: lib/kanban_web/components/device_list.ex
 #, elixir-autogen, elixir-format
@@ -15386,7 +15388,7 @@ msgstr "iOS"
 #: lib/kanban_web/live/user_live/settings_components.ex
 #, elixir-autogen, elixir-format
 msgid "phones · tablets"
-msgstr "telemóveis · tablets"
+msgstr "telefones · tablets"
 
 #: lib/kanban_web/live/org_live/console_member_devices.ex
 #: lib/kanban_web/live/user_live/devices_component.ex
@@ -23855,3 +23857,53 @@ msgstr "Este servidor não consegue verificar este dispositivo."
 msgctxt "audit action"
 msgid "App approval refused by the size limit"
 msgstr "Aprovação no app: recusada pelo limite de tamanho"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "A phone limit above %{files} files or %{lines} lines counts only on a phone that Apple or Google confirmed. Any other phone keeps Stride's limit. A lower limit counts on every phone."
+msgstr "Um limite para telefones acima de %{files} arquivos ou %{lines} linhas só vale em um telefone que a Apple ou o Google confirmou. Qualquer outro telefone mantém o limite do Stride. Um limite menor vale em todos os telefones."
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "An empty field keeps Stride's rule: %{files} files and %{lines} lines on a phone, and no limit on a tablet."
+msgstr "Um campo vazio mantém a regra do Stride: %{files} arquivos e %{lines} linhas em um telefone, e nenhum limite em um tablet."
+
+#: lib/kanban_web/live/org_live/security.ex
+#, elixir-autogen, elixir-format
+msgid "Changed files (%{min} to %{max})"
+msgstr "Arquivos alterados (de %{min} a %{max})"
+
+#: lib/kanban_web/live/org_live/security.ex
+#, elixir-autogen, elixir-format
+msgid "Changed lines (%{min} to %{max})"
+msgstr "Linhas alteradas (de %{min} a %{max})"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mobile approvals"
+msgstr "Aprovações móveis"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "No limit"
+msgstr "Sem limite"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Stride's limit: %{limit}"
+msgstr "Limite do Stride: %{limit}"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "The largest change that can be approved in the Stride app on your Organization's boards, in changed files and in changed lines (added plus deleted). A larger change can still be approved on the web."
+msgstr "A maior alteração que pode ser aprovada no app Stride nos quadros da sua organização, em arquivos alterados e em linhas alteradas (adicionadas mais excluídas). Uma alteração maior ainda pode ser aprovada na web."
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "While your Organization refuses all code diffs, Stride has no lines to count, so set the limits of files."
+msgstr "Enquanto a sua organização recusar todos os diffs de código, o Stride não tem linhas para contar; defina então os limites de arquivos."
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Zero, for files or for lines, stops every approval on that kind of device."
+msgstr "Zero, em arquivos ou em linhas, impede qualquer aprovação nesse tipo de dispositivo."

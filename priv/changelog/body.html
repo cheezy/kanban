@@ -19,6 +19,16 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>Set the approval limits on your Organization's security page.</strong>
+              The security page has a new card, <strong>Mobile approvals</strong>, where
+              an org-admin sets how many changed files and changed lines a phone and a
+              tablet may approve in the Stride app. An empty field keeps Stride's rule,
+              and zero stops every approval on that kind of device. The card says when a
+              phone limit above Stride's counts. A value that is not a whole number in
+              the allowed range is refused beside its field. The audit log records the
+              old and the new values. The card is translated in all seven languages.
+            </li>
+            <li>
               <strong>An Organization can set the size of change a phone and a tablet may approve.</strong>
               For version 1.1 of the apps, an Organization has a limit of files and of
               lines for phones and for tablets, and the server applies them to the
@@ -30,7 +40,7 @@
               approval is made, so a limit lowered while a review is open on a phone
               refuses it. The app is told the limits and who set each, and the audit
               log records them with each approval made in the app and with each refused
-              one. The settings for them on the security page come next.
+              one.
             </li>
             <li>
               <strong>An Android device can prove it runs the real Stride app.</strong>
@@ -987,6 +997,16 @@
             class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
             style="color: var(--ink-2);"
           >
+            <li>
+              <strong>The security page says when a save was refused.</strong>
+              On the Organization's security page (<code>/org/security</code>),
+              "Security policy saved." from an earlier save stayed for a few
+              seconds when the next save was refused, as if that one was saved
+              too. It now goes at once. And when two org-admins saved an
+              Organization's first security policy at the same moment, one of
+              the saves was dropped with no message. Both are now saved, one
+              after the other.
+            </li>
             <li>
               <strong>A goal's page shows the goal's files.</strong> Files
               attached to a goal showed only in its edit form, so a member with

@@ -196,7 +196,7 @@ defmodule Kanban.Organizations.SecurityPolicies do
 
   defp save_policy(organization_id, actor, attrs) do
     Repo.transact(fn ->
-      policy = locked_policy(organization_id)
+      policy = lock_policy(organization_id)
       old = Map.take(policy, SecurityPolicy.editable_fields())
       changeset = SecurityPolicy.changeset(policy, attrs, DateTime.utc_now())
 
@@ -271,7 +271,25 @@ defmodule Kanban.Organizations.SecurityPolicies do
     :ok
   end
 
-  # Shared with Kanban.Organizations.ArchivedTaskRetention.
+  # The policy row, locked for a save. With no row yet, FOR UPDATE locks
+  # nothing, so the Organization row is locked instead and the policy read
+  # again: a concurrent first save waits here and then sees the row the other
+  # one committed, rather than both inserting. Shared with
+  # Kanban.Organizations.ArchivedTaskRetention. Must run inside a transaction.
+  @doc false
+  @spec lock_policy(pos_integer()) :: SecurityPolicy.t()
+  def lock_policy(organization_id) do
+    case locked_policy(organization_id) do
+      %SecurityPolicy{id: nil} ->
+        CodeDiffPolicy.lock_organization(organization_id)
+        locked_policy(organization_id)
+
+      policy ->
+        policy
+    end
+  end
+
+  # Shared with Kanban.Organizations.ArchivedTaskRetention.NightlyApply.
   @doc false
   @spec locked_policy(pos_integer()) :: SecurityPolicy.t()
   def locked_policy(organization_id) do

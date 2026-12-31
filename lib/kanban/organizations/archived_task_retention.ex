@@ -72,7 +72,6 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
   alias Kanban.Notifications
   alias Kanban.Notifications.LegalHoldAlerts
   alias Kanban.Organizations.ArchivedTaskCutoffs
-  alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Organizations.SecurityPolicy
   alias Kanban.Repo
@@ -166,7 +165,7 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
       ctx = context(actor, organization_id, now)
 
       in_transaction(fn ->
-        policy = lock_policy(organization_id)
+        policy = SecurityPolicies.lock_policy(organization_id)
         changeset = SecurityPolicy.archived_task_retention_changeset(policy, attrs)
 
         if changeset.valid?,
@@ -191,7 +190,7 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
       ctx = context(actor, organization_id, DateTime.utc_now())
 
       in_transaction(fn ->
-        policy = lock_policy(organization_id)
+        policy = SecurityPolicies.lock_policy(organization_id)
         cancel_pending(policy, pending(policy), ctx)
       end)
     end
@@ -357,21 +356,6 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
 
   # Telemetry from the audit events is held until the transaction commits.
   defp in_transaction(fun), do: AfterCommit.after_commit(fn -> Repo.transact(fun) end)
-
-  # The policy row, locked. With no row yet, FOR UPDATE locks nothing, so the
-  # Organization row is locked instead and the policy read again: a
-  # concurrent first save waits here and then sees the row the other one
-  # committed, rather than both inserting.
-  defp lock_policy(organization_id) do
-    case SecurityPolicies.locked_policy(organization_id) do
-      %SecurityPolicy{id: nil} ->
-        CodeDiffPolicy.lock_organization(organization_id)
-        SecurityPolicies.locked_policy(organization_id)
-
-      policy ->
-        policy
-    end
-  end
 
   defp write(changeset, ctx) do
     changeset

@@ -30,10 +30,10 @@ an Organization to access this page." and the refusal is recorded as a
 `permission_denied` audit event. The role is checked again on every change and
 save, so an org-admin demoted while the page is open cannot save.
 
-The page has four cards, **Two-factor authentication**, **Audit log
-retention**, **Code diffs** and **Notification privacy**, saved together with
-**Save security policy**. Below them, the **Archived task retention** card is
-a form of its own, saved with **Save archived task retention**; see
+The page has five cards, **Two-factor authentication**, **Audit log
+retention**, **Code diffs**, **Mobile approvals** and **Notification privacy**,
+saved together with **Save security policy**. Below them, the **Archived task
+retention** card is a form of its own, saved with **Save archived task retention**; see
 [Archived task retention](#archived-task-retention).
 
 | Setting | Allowed values | Default |
@@ -65,6 +65,13 @@ policy saved.", but the stored policy keeps its `updated_by_id` and
 when. No audit event or telemetry is recorded. An Organization with no saved
 policy gets no row from a save that keeps every default.
 
+**Save security policy** sends every field on its five cards. When two
+org-admins have the page open, the later save wins, and it also puts back the
+fields the other one changed after this page was opened. The audit log has both
+saves, each with the values it replaced. Two saves at the same moment are made
+one after the other, also when they are the Organization's first. A refused
+save shows why beside the field, and the message of an earlier save goes.
+
 Every org-admin sees the **Notification privacy** card. Until the Stride app
 shipped it was behind the `:mobile_app_preview` feature flag, which W2913
 removed ([The mobile app preview](feature-flags.md#the-mobile-app-preview)).
@@ -84,8 +91,10 @@ describes.
 
 An Organization can set the largest change a phone and a tablet may approve in
 the Stride app, in changed files and in changed lines (added plus deleted). The
-server keeps and applies the four values. The page does not show them yet: the
-card for them comes with W3452.
+server keeps and applies the four values. An org-admin sets them on the **Mobile
+approvals** card, with **Changed files** and **Changed lines** for a phone and
+for a tablet. A field takes a whole number from 0 to its largest value; anything
+else is refused beside the field, and no card of the form is saved.
 
 - **They follow the board.** A review follows the limits of the Organization
   its task's board belongs to, whoever reviews it. A board that moves to

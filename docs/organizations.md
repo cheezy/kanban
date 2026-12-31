@@ -448,8 +448,9 @@ These have their own guides:
 - [SCIM Provisioning](scim-provisioning.md): create, update and deprovision
   members from your identity provider.
 - [Organization Security Policies](organization-security-policies.md):
-  require two-factor authentication for members, and set how long audit events
-  and archived tasks are kept.
+  require two-factor authentication for members, set how long audit events
+  and archived tasks are kept, and limit the changes a phone or a tablet may
+  approve.
 
 ## When someone deletes their account
 
