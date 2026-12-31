@@ -26,7 +26,9 @@ defmodule Kanban.Push.PayloadBuilder do
   512 bytes, an identifier at most 64 graphemes and 128 bytes. The cut falls
   between whole graphemes, so it never splits a character or leaves a broken
   UTF-8 sequence; a grapheme bigger than the cap is dropped whole. Invalid
-  UTF-8 is replaced with U+FFFD before anything else.
+  UTF-8 is replaced with U+FFFD before anything else. A notification's push shows
+  a cut title without a mark; `cut_title/1`, for a goal's progress
+  (`Kanban.Push.ProgressPayload`), ends one with an ellipsis.
 
   An `agent_waiting`, `agent_silent` or `agent_hook_failed` push has no body at
   all: its title names the task by its identifier and says what the agent waits
@@ -79,6 +81,7 @@ defmodule Kanban.Push.PayloadBuilder do
   @title_max_bytes 512
   @identifier_max 64
   @identifier_max_bytes 128
+  @ellipsis "…"
 
   # Format characters one_line/1 keeps: see the comment there.
   @kept_format "\\x{200C}\\x{200D}\\x{0600}-\\x{0605}\\x{06DD}\\x{070F}\\x{0890}\\x{0891}" <>
@@ -236,6 +239,34 @@ defmodule Kanban.Push.PayloadBuilder do
 
   def target_id(%Notification{}), do: nil
 
+  @doc """
+  `title` made safe and capped as a push's title is (see the moduledoc), with
+  an ellipsis at the end when it was cut. The ellipsis counts toward both caps.
+  `nil` when nothing visible is left.
+  """
+  @spec cut_title(String.t()) :: String.t() | nil
+  def cut_title(title) when is_binary(title) do
+    case one_line(title) do
+      nil -> nil
+      line -> mark_cut(line, cut(line, @title_max, @title_max_bytes))
+    end
+  end
+
+  defp mark_cut(line, line), do: line
+
+  # Cut again, to leave room for the ellipsis.
+  defp mark_cut(line, _cut) do
+    case cut(line, @title_max - 1, @title_max_bytes - byte_size(@ellipsis)) do
+      nil -> nil
+      kept -> kept <> @ellipsis
+    end
+  end
+
+  @doc "`identifier` made safe and capped as a push's is; `nil` when nothing visible is left."
+  @spec cut_identifier(String.t()) :: String.t() | nil
+  def cut_identifier(identifier) when is_binary(identifier),
+    do: capped(identifier, @identifier_max, @identifier_max_bytes)
+
   defp subject_id(%Notification{event_type: :target_status_changed} = n), do: target_id(n)
   defp subject_id(%Notification{task_id: task_id}), do: task_id
 
@@ -356,7 +387,7 @@ defmodule Kanban.Push.PayloadBuilder do
   # A task without an identifier is named by its id, which reads the same in
   # every locale's sentence.
   defp identifier(%{subject: %{identifier: id}}, n) when is_binary(id),
-    do: capped(id, @identifier_max, @identifier_max_bytes) || fallback_identifier(n)
+    do: cut_identifier(id) || fallback_identifier(n)
 
   defp identifier(_context, n), do: fallback_identifier(n)
 
@@ -375,15 +406,16 @@ defmodule Kanban.Push.PayloadBuilder do
 
   defp capped(text, max_graphemes, max_bytes) do
     case one_line(text) do
-      nil ->
-        nil
-
-      line ->
-        line
-        |> take_graphemes(max_graphemes, max_bytes)
-        |> String.trim_trailing()
-        |> visible_line()
+      nil -> nil
+      line -> cut(line, max_graphemes, max_bytes)
     end
+  end
+
+  defp cut(line, max_graphemes, max_bytes) do
+    line
+    |> take_graphemes(max_graphemes, max_bytes)
+    |> String.trim_trailing()
+    |> visible_line()
   end
 
   # The longest run of whole graphemes within both caps. Never binary_part:

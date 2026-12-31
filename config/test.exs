@@ -183,8 +183,10 @@ config :kanban, :app_links,
   ]
 
 # Native push (W2770): both platforms go to Mox doubles defined in
-# test/test_helper.exs, and no APNs or FCM credentials are ever configured, so
+# test/test_helper.exs, and no APNs or FCM credentials are configured, so
 # Kanban.Push.Supervisor starts no dispatcher and no test sends a real push.
+# Kanban.Push.AdapterProgressSendTest sets stand-in credentials while it runs,
+# with dispatchers that answer in the test.
 config :kanban, Kanban.Push, adapters: [ios: Kanban.Push.APNsMock, android: Kanban.Push.FCMMock]
 
 # Feature flags (W2907): no ETS cache in tests. The cache is one table shared

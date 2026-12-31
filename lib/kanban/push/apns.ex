@@ -1,8 +1,8 @@
 defmodule Kanban.Push.APNs do
   @moduledoc """
-  Sends iOS pushes through Apple Push Notification service with token-based
-  (`.p8`) auth, via Pigeon (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md
-  §7.8, §15.2).
+  Sends iOS pushes, and the messages that update a goal's Live Activity, through
+  Apple Push Notification service with token-based (`.p8`) auth, via Pigeon
+  (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.8, §15.2).
 
   Credentials come only from runtime config, which config/runtime.exs sets
   from the `APNS_*` environment variables in production:
@@ -13,10 +13,12 @@ defmodule Kanban.Push.APNs do
         team_id: "<team id>",
         topic: "<app bundle id>"
 
-  With any of them missing, `send/2` returns `{:error, :not_configured}`
-  without touching Pigeon, and `Kanban.Push.Supervisor` starts no APNs
-  connection. A device's `push_environment` picks the APNs endpoint:
-  `:sandbox` goes to `Kanban.Push.APNs.SandboxDispatcher`, `:production` to
+  With any of them missing, `send/2` and `send_progress/2` return
+  `{:error, :not_configured}` without touching Pigeon, and
+  `Kanban.Push.Supervisor` starts no APNs connection. A device's
+  `push_environment` picks the APNs endpoint of a push, and a follow's own
+  `environment` that of a Live Activity's message: `:sandbox` goes to
+  `Kanban.Push.APNs.SandboxDispatcher`, `:production` to
   `Kanban.Push.APNs.ProductionDispatcher`.
   """
 
@@ -26,7 +28,9 @@ defmodule Kanban.Push.APNs do
   alias Kanban.Push.Adapter
   alias Kanban.Push.APNs.ProductionDispatcher
   alias Kanban.Push.APNs.SandboxDispatcher
+  alias Kanban.Push.GoalProgressFollower
   alias Kanban.Push.Payload
+  alias Kanban.Push.ProgressPayload
   alias Pigeon.APNS.Notification
 
   @typedoc "The configured credentials, or `{:error, :not_configured}`."
@@ -42,6 +46,12 @@ defmodule Kanban.Push.APNs do
     too_many_requests: {:error, :rate_limited}
   }
 
+  # What APNs answers when a Live Activity's token no longer reaches it.
+  # BadDeviceToken is also the answer for a sandbox token sent to production.
+  @dead_activity_token [:expired_token, :bad_device_token, :device_token_not_for_topic]
+
+  @live_activity_topic ".push-type.liveactivity"
+
   @impl Adapter
   def send(%Device{} = device, %Payload{} = payload) do
     with {:ok, config} <- config(),
@@ -49,8 +59,20 @@ defmodule Kanban.Push.APNs do
          {:ok, dispatcher} <- dispatcher_for(device.push_environment) do
       device
       |> build_notification(payload, config[:topic])
-      |> dispatcher.push()
+      |> deliver(dispatcher)
       |> map_response()
+    end
+  end
+
+  @impl Adapter
+  def send_progress(%GoalProgressFollower{} = follower, %ProgressPayload{} = payload) do
+    with {:ok, config} <- config(),
+         {:ok, _token} <- Adapter.progress_token(follower),
+         {:ok, dispatcher} <- dispatcher_for(follower.environment) do
+      follower
+      |> build_progress_notification(payload, config[:topic])
+      |> deliver(dispatcher)
+      |> map_progress_response()
     end
   end
 
@@ -69,7 +91,7 @@ defmodule Kanban.Push.APNs do
     end
   end
 
-  @doc "The dispatcher for a device's `push_environment`."
+  @doc "The dispatcher for a device's `push_environment` or a follow's `environment`."
   @spec dispatcher_for(atom()) :: {:ok, module()} | {:error, :no_push_environment}
   def dispatcher_for(:sandbox), do: {:ok, SandboxDispatcher}
   def dispatcher_for(:production), do: {:ok, ProductionDispatcher}
@@ -93,12 +115,84 @@ defmodule Kanban.Push.APNs do
     |> Notification.put_custom(custom_data(payload))
   end
 
+  @doc """
+  The Live Activity message for `payload`: push type `liveactivity`, sent to the
+  follow's activity token under the app's `topic` with
+  `#{@live_activity_topic}` after it.
+
+  `aps` holds the time as `timestamp`, the `event` (`update` or `end`), the state
+  (`Kanban.Push.ProgressPayload.state/1`) as `content-state` and, on an end, when
+  to remove the activity as `dismissal-date`. It never has an alert, a sound or a
+  badge, and no collapse id is sent: the activity shows only its newest state.
+
+  An update has priority 5, which Apple does not count toward the activity's
+  hourly budget; the one end has priority 10, so it arrives at once.
+  """
+  @spec build_progress_notification(GoalProgressFollower.t(), ProgressPayload.t(), String.t()) ::
+          Notification.t()
+  def build_progress_notification(
+        %GoalProgressFollower{activity_token: token},
+        %ProgressPayload{} = payload,
+        topic
+      ) do
+    at = DateTime.to_unix(payload.at)
+
+    %Notification{
+      device_token: token,
+      topic: topic <> @live_activity_topic,
+      push_type: "liveactivity",
+      priority: progress_priority(payload.event),
+      expiration: at + ProgressPayload.ttl_seconds(),
+      payload: %{
+        "aps" =>
+          put_dismissal(
+            %{
+              "timestamp" => at,
+              "event" => Atom.to_string(payload.event),
+              "content-state" => ProgressPayload.state(payload)
+            },
+            payload
+          )
+      }
+    }
+  end
+
   @doc "Maps the notification Pigeon answered with to an adapter result."
   @spec map_response(Notification.t() | term()) :: Adapter.result()
   def map_response(%Notification{response: response}) when is_atom(response) and response != nil,
     do: Map.get(@results, response, {:error, response})
 
   def map_response(_other), do: {:error, :unknown_error}
+
+  @doc """
+  `map_response/1` for a Live Activity's message, where every answer that says
+  the activity's token is no longer good is `:unregistered`:
+  `BadDeviceToken`, which is also the answer for a sandbox token sent to
+  production, `ExpiredToken` and `DeviceTokenNotForTopic`.
+  """
+  @spec map_progress_response(Notification.t() | term()) :: Adapter.result()
+  def map_progress_response(%Notification{response: response})
+      when response in @dead_activity_token,
+      do: :unregistered
+
+  def map_progress_response(other), do: map_response(other)
+
+  # Pigeon puts the token in the request path, and logs a path the HTTP client
+  # refuses. A token that cannot be in one never reaches Pigeon; it gets the
+  # answer APNs would give it.
+  defp deliver(%Notification{device_token: token} = notification, dispatcher) do
+    if token =~ ~r/\A[A-Za-z0-9_-]+\z/,
+      do: dispatcher.push(notification),
+      else: %{notification | response: :bad_device_token}
+  end
+
+  defp progress_priority(:update), do: 5
+  defp progress_priority(:end), do: 10
+
+  defp put_dismissal(aps, %ProgressPayload{event: :end, dismiss_at: %DateTime{} = dismiss_at}),
+    do: Map.put(aps, "dismissal-date", DateTime.to_unix(dismiss_at))
+
+  defp put_dismissal(aps, %ProgressPayload{event: :update}), do: aps
 
   defp alert(%Payload{title: title, body: body}) do
     for {key, value} <- [{"title", title}, {"body", body}],

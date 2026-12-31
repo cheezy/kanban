@@ -1,15 +1,17 @@
 defmodule Kanban.Push.AndroidMessageDocsTest do
   @moduledoc """
-  Keeps the data keys listed under "The Android message" in
-  `docs/push-notifications.md` in step with what `Kanban.Push.FCM` sends, since
-  that page is the contract the Android app is built from.
+  Keeps the data keys listed under "The Android message" and "A goal's progress"
+  in `docs/push-notifications.md` in step with what `Kanban.Push.FCM` sends,
+  since that page is the contract the Android app is built from.
   """
   use ExUnit.Case, async: true
 
   alias Kanban.Devices.Device
   alias Kanban.Notifications.Notification
   alias Kanban.Push.FCM
+  alias Kanban.Push.GoalProgressFollower
   alias Kanban.Push.PayloadBuilder
+  alias Kanban.Push.ProgressPayload
 
   @update_events [
     :task_reviewed,
@@ -22,17 +24,21 @@ defmodule Kanban.Push.AndroidMessageDocsTest do
   ]
 
   setup_all do
+    %{
+      keys: documented_keys("The Android message"),
+      progress_keys: documented_keys("A goal's progress")
+    }
+  end
+
+  defp documented_keys(heading) do
     [_before, rest] =
-      "docs/push-notifications.md" |> File.read!() |> String.split("\n### The Android message\n")
+      "docs/push-notifications.md" |> File.read!() |> String.split("\n### #{heading}\n")
 
     [section | _after] = String.split(rest, "\n### ", parts: 2)
 
-    keys =
-      for "| `" <> _cells = row <- String.split(section, "\n"),
-          [_line, key] <- Regex.scan(~r/`([a-z_]+)`/, row |> String.split("|") |> Enum.at(1)),
-          do: key
-
-    %{keys: keys}
+    for "| `" <> _cells = row <- String.split(section, "\n"),
+        [_line, key] <- Regex.scan(~r/`([a-z_]+)`/, row |> String.split("|") |> Enum.at(1)),
+        do: key
   end
 
   defp sent_keys(payload) do
@@ -76,5 +82,19 @@ defmodule Kanban.Push.AndroidMessageDocsTest do
   test "each data key is documented once", %{keys: keys} do
     assert keys != []
     assert keys == Enum.uniq(keys)
+  end
+
+  test "the documented keys of a goal's progress are the ones it carries, each once", ctx do
+    goal = %{id: 4812, identifier: "G679", title: "Ship it", status: :open}
+    counts = %{total: 9, completed: 4, doing: 3, review: 2, blocked: 1}
+    device = %Device{platform: :android, push_token: "t"}
+
+    message =
+      FCM.build_progress_notification(
+        %GoalProgressFollower{device: device},
+        ProgressPayload.update(goal, counts, hide_titles: false)
+      )
+
+    assert Enum.sort(ctx.progress_keys) == message.data |> Map.keys() |> Enum.sort()
   end
 end

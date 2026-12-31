@@ -7,8 +7,9 @@ Apple and Google in development and tests. The design behind it is in
 [Native Mobile Apps, Phase 1](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md),
 sections 7.8 and 15.2.
 
-This page covers the senders, the push worker that decides which
-notifications push, and quiet hours with the summary push that follows them.
+This page covers the senders, the message that carries a followed goal's
+progress, the push worker that decides which notifications push, and quiet hours
+with the summary push that follows them.
 Each person's settings are described in
 [GET and PUT /api/me/notification_settings](api/me_notification_settings.md).
 
@@ -19,22 +20,24 @@ removed ([The mobile app preview](feature-flags.md#the-mobile-app-preview)).
 
 ## The senders
 
-Stride sends one push to one device through the `Kanban.Push.Adapter`
-behaviour. Its one callback is `send(device, payload)`. There is one adapter
-per platform, and both use the [Pigeon](https://hex.pm/packages/pigeon)
-library:
+Stride sends one message to one device through the `Kanban.Push.Adapter`
+behaviour. It has two callbacks: `send(device, payload)` for a push, and
+`send_progress(follower, payload)` for the progress of a goal the device follows
+([A goal's progress](#a-goals-progress)). There is one adapter per platform, and
+both use the [Pigeon](https://hex.pm/packages/pigeon) library:
 
 | Platform | Adapter | Service | Auth |
 |---|---|---|---|
 | iOS, iPadOS | `Kanban.Push.APNs` | Apple Push Notification service | Token-based, with a `.p8` auth key |
 | Android | `Kanban.Push.FCM` | Firebase Cloud Messaging HTTP v1 | A Google service account |
 
-`Kanban.Push.send/2` looks at the device's platform and calls the adapter
-configured for it under `config :kanban, Kanban.Push, adapters:`. The payload
-is a `Kanban.Push.Payload`: a collapse id, an optional title, body and badge,
-and string data for the app.
+`Kanban.Push.send/2` and `Kanban.Push.send_progress/2` look at the device's
+platform and call the adapter configured for it under
+`config :kanban, Kanban.Push, adapters:`. A push's payload is a
+`Kanban.Push.Payload`: a collapse id, an optional title, body and badge, and
+string data for the app.
 
-The collapse id is the decision id for a decision event, such as
+A push's collapse id is the decision id for a decision event, such as
 `review:task:4812`, or `event_type:subject_id` for an update, such as
 `goal_completed:977`. APNs sends it as the `apns-collapse-id` header. FCM sends
 it as the `collapse_key` and as `collapse_id` in the data, which the Android app
@@ -52,7 +55,9 @@ notification itself (decided on 2026-12-22). The message has no `notification`
 block, neither at the top nor under `android`. Android shows a message with such
 a block by itself while the app is in the background and never calls the app's
 `onMessageReceived`, so the app's channel for the event, its count and its
-private lock-screen version would not apply.
+private lock-screen version would not apply. A goal's progress is data-only too,
+with keys of its own, which [A goal's progress](#a-goals-progress) lists; the
+rest of this section is about pushes.
 
 The app draws each one in core:push's `PushNotifier`
 ([Android Push Registration](android-push-registration.md#a-push-that-arrives)).
@@ -93,21 +98,101 @@ requires, and a key with nothing to say is left out:
   device whose person muted most channels.
 - **Channels.** The server names no channel. The app picks one from `kind`.
 
+### A goal's progress
+
+A device can follow a goal and show its progress outside the app
+([Follow a goal's progress](api/me_goals.md#follow-a-goals-progress)): an iPhone
+in a Live Activity, an Android device in one notification that updates in place.
+`Kanban.Push.send_progress/2` sends one message about it to one follower. Nothing
+in Stride calls it yet: the worker that notices a change and sends comes in a
+later change.
+
+The message is a `Kanban.Push.ProgressPayload`. `update/3` builds one for a goal
+that goes on, and `finish/3` the last one of a follow. An iPhone gets the values
+as numbers, text and booleans, Android gets every one as a string:
+
+| Key | Value |
+|---|---|
+| `goal_id` | The goal's id |
+| `identifier` | The goal's identifier, such as `G679`, or `#` and its id when it has none |
+| `title` | The goal's title. Left out when the Organization hides titles |
+| `total` | The goal's tasks, counted as on the app's Goals list |
+| `completed`, `doing`, `review`, `blocked` | How many of them are done, in progress, in review and blocked |
+| `finished` | Whether the goal is finished. It is `false` for a goal with no tasks, so `0` of `0` never reads as done, and for an open goal whose follow ends for another reason |
+| `at` | When the counts were read, in whole seconds since 1970 (UNIX time) |
+| `kind` | Android only: always `goal_progress` |
+| `event` | `update` or `end`. For an iPhone it is beside the state, not in it |
+| `collapse_id` | Android only: `goal_progress:<goal id>`, for the notification's tag |
+
+- **What it may carry.** The message passes through Apple and Google, so it holds
+  the counts, the ids and the goal's title only, never a task's title or a note.
+- **Hidden titles.** The setting is applied when the message is built, so build it
+  right before it is sent. The caller has to say whether titles are hidden, and
+  leaving that out raises an error instead of sending the title.
+- **A long title.** The title and the identifier are made safe and capped as in
+  [What a push shows](#the-push-worker), and a title that was cut ends with `…`.
+  The longest title a goal can have stays well under the 4 KB both services
+  accept.
+- **Reading `at` in Swift.** ActivityKit decodes the state with the default JSON
+  settings, which read a `Date` as seconds since 2001. Declare `at` as an `Int`
+  and make the date from it with `Date(timeIntervalSince1970:)`.
+
+**On Android** the message goes to the device's push token, data-only. The
+collapse id is also the `collapse_key`, so FCM keeps only the newest message
+about a goal for a device that is offline. FCM keeps at most four collapse keys
+for one device, and pushes use them too, so once messages with more than four
+different ones wait for a device, it can miss a goal's last message or a push.
+FCM drops a message after 12 hours (`ttl`). An update has normal priority, so it
+can wait until a sleeping device wakes, and the end has the priority `high`. An
+app that does not know `goal_progress` must not show it as a push, since it can
+have a `title`.
+
+**A dead token.** `:unregistered` names the token the message was sent to. For
+Android that is the device's own push token. For an iPhone it is the activity's:
+end that follow, and never clear the device's push token for it. Apple says a Live
+Activity's token is dead in four ways, and all four are `:unregistered` here:
+`410 Unregistered`, `410 ExpiredToken`, `400 BadDeviceToken` (also the answer for a
+sandbox token sent to production) and `400 DeviceTokenNotForTopic`. A wrong
+`APNS_TOPIC` gives the last one for every activity, so look at that variable when
+all of them end at once. Every other answer means what it means for a push.
+
+### The Live Activity message
+
+A goal's progress goes to an iPhone as an ActivityKit push: to the Live
+Activity's own token, through the APNs endpoint of the follow's own environment.
+The device's push token and its `push_environment` are not used.
+
+| Header or field | Value |
+|---|---|
+| `apns-push-type` | `liveactivity` |
+| `apns-topic` | The app's bundle id with `.push-type.liveactivity` after it |
+| `apns-priority` | `5` for an update, which does not count toward the activity's hourly budget, and `10` for the end, so it arrives at once |
+| `apns-expiration` | 12 hours after `at`, as long as a follow lasts |
+| `aps.timestamp` | The same time as `at` |
+| `aps.event` | `update` or `end` |
+| `aps.content-state` | The keys of [A goal's progress](#a-goals-progress), without `event` and the two that only Android gets |
+| `aps.dismissal-date` | On an end only: when the activity leaves the lock screen. Four hours after `at` unless the caller gives another time, and at once for a time that has passed |
+
+It has no alert, sound or badge, so an update changes the activity and alerts
+nobody, and no `apns-collapse-id`.
+
 ### Results
 
 | Result | Meaning |
 |---|---|
 | `:ok` | The service accepted the push |
-| `:unregistered` | APNs answered `410 Unregistered` or FCM answered `UNREGISTERED`: the token is dead, and the caller clears the device's push token |
+| `:unregistered` | APNs answered `410 Unregistered` or FCM answered `UNREGISTERED`: the token is dead, and the caller clears the device's push token. For a Live Activity it is the activity's token that is dead, after any of the four answers in [A goal's progress](#a-goals-progress), and the device's push token is kept |
 | `{:error, :not_configured}` | No credentials are set for this platform, so nothing was sent |
-| `{:error, :no_push_token}` | The device has no push token |
-| `{:error, :no_push_environment}` | An iOS device has no `push_environment`, so the APNs endpoint is unknown |
+| `{:error, :no_push_token}` | The device has no push token, or an iPhone's follow has no activity token |
+| `{:error, :no_push_environment}` | An iOS device has no `push_environment`, or an iPhone's follow no environment, so the APNs endpoint is unknown |
 | `{:error, :unsupported_platform}` | No adapter is configured for the device's platform |
 | `{:error, :rate_limited}` | APNs answered `429 TooManyRequests` or FCM answered `QUOTA_EXCEEDED` |
 | `{:error, reason}` | Any other answer, as the atom Pigeon gives it, such as `:expired_provider_token`, `:bad_device_token` or `:timeout` |
 
-Only the `:unregistered` result clears a token. A malformed token
-(`:bad_device_token`) is reported as an error and the token is kept.
+Only the `:unregistered` result clears a token. For a push, a malformed token
+(`:bad_device_token`) is reported as an error and the token is kept. A token with
+anything but letters, digits, `-` and `_` gets that answer from
+`Kanban.Push.APNs` itself and is never sent, because Pigeon would log it.
 
 ## The push worker
 
@@ -355,7 +440,7 @@ prints its value:
 | `APNS_KEY` | iOS | The contents of the APNs `.p8` auth key file. A value pasted on one line may use `\n` for each line break |
 | `APNS_KEY_ID` | iOS | The 10-character key id of that key |
 | `APNS_TEAM_ID` | iOS | The 10-character Apple team id |
-| `APNS_TOPIC` | iOS | The iOS app's bundle id |
+| `APNS_TOPIC` | iOS | The iOS app's bundle id. A Live Activity's topic is made from it |
 | `FCM_PROJECT_ID` | Android | The Firebase project id |
 | `FCM_SERVICE_ACCOUNT_JSON` | Android | The JSON key file of a service account that may send FCM messages for that project |
 
@@ -380,7 +465,8 @@ Each iOS device records its environment in `push_environment`: `sandbox` or
 nothing chooses by it. With APNs configured, Stride runs
 one connection to each endpoint: `Kanban.Push.APNs.SandboxDispatcher` and
 `Kanban.Push.APNs.ProductionDispatcher`. It sends each push through the one
-that matches the device. One `.p8` key works for both endpoints.
+that matches the device, and each Live Activity message through the one that
+matches the follow's own environment. One `.p8` key works for both endpoints.
 
 ## What starts at boot
 
@@ -406,6 +492,13 @@ are configured. `Kanban.Push.Supervisor`'s
 own child specs never hold a credential: each child reads the credentials when
 it starts.
 
+The device's token and the message stay out of the log too. A Pigeon worker that
+crashes has the notification it was sending printed in its crash report, so both
+notification structs show only their response when inspected
+(`lib/kanban/push/notification_inspect.ex`). And Pigeon logs a request path that
+is refused, which has the token in it, so `Kanban.Push.APNs` never hands it a
+token that cannot be in a path.
+
 ## Development and tests
 
 Development and tests never contact APNs or FCM:
@@ -418,7 +511,10 @@ Development and tests never contact APNs or FCM:
   `Kanban.Push.APNsMock` and `Kanban.Push.FCMMock`, defined in
   `test/test_helper.exs`. A test that needs a push result sets one with
   `Mox.expect/3`. Mapping an APNs or FCM answer is a pure function
-  (`map_response/1` on each adapter) and is tested without a network.
+  (`map_response/1` on each adapter, and `map_progress_response/1` for a Live
+  Activity) and is tested without a network. The tests that send through the real
+  adapters, `Kanban.Push.AdapterProgressSendTest`, set stand-in credentials and
+  start dispatchers that answer in the test itself.
   `test/kanban/push/runtime_config_test.exs` evaluates the production block of
   `config/runtime.exs` on its own, with generated keys.
 
