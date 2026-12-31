@@ -8,19 +8,49 @@ defmodule Kanban.Targets.StatusWatermark do
   target's status with `Kanban.Targets.list_targets_with_status/2`; only the
   sweeper reads `last_notified_status`.
 
+  ## When the owner's time zone changes
+
+  A status is worked out in its owner's time zone, so a change of zone alone can
+  lift one: a target missed in Auckland is not missed yet in Vancouver, where it
+  is still the day before. It would then slip again hours later, and the owner
+  would be told twice about one slip. So the watermark also holds the zone
+  (`status_time_zone`, empty for UTC) and the target date (`status_target_date`)
+  its status was worked out with:
+
+    * `zone_to_recheck/3` names the zone to work the status out in once more,
+      when a status got better, the zone is another one and the target date is
+      the same;
+    * `still_stands?/2` says whether the recorded alert still holds there. If it
+      does, only the zone moved, and the sweeper leaves the watermark alone. If
+      it does not, the work changed, and the new status is recorded;
+    * `confirm?/2` and `confirm_observed_status/2` move an alert to the owner's
+      zone and the current target date once the status is the same there.
+
+  A target date that moved is a new promise, so a status that changes with it is
+  always recorded. The rule can only fire after a change of zone: with the zone
+  unchanged there is nothing to recheck.
+
   Exposed through the `Kanban.Targets` facade via `defdelegate` for
-  `list_active_target_owners/0` and `record_observed_status/3`.
+  `list_active_target_owners/0`, `record_observed_status/3` and
+  `confirm_observed_status/2`.
   """
 
   import Ecto.Query, warn: false
 
   alias Kanban.Accounts.User
+  alias Kanban.Programs.Program
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.Status
   alias Kanban.Targets.TargetTelemetry
 
   @alert_statuses [:at_risk, :missed]
+
+  # How bad each stored status is. A complete target is finished in every time
+  # zone, so a move into or out of :complete is never a change of zone.
+  @severity %{"on_track" => 0, "at_risk" => 1, "missed" => 2}
+
+  @utc "Etc/UTC"
 
   @doc """
   Decides what the sweeper does when a target's derived status is `current`
@@ -44,6 +74,70 @@ defmodule Kanban.Targets.StatusWatermark do
   end
 
   @doc """
+  The time zone to work `record`'s status out in once more, before the better
+  status `current`, worked out in `zone`, is believed. It is the zone the recorded
+  status was worked out in. Returns `nil` when there is nothing to recheck: the
+  status is no better, the zone is the same, or the target date moved.
+  """
+  @spec zone_to_recheck(DeliveryTarget.t() | Program.t(), Status.status(), String.t()) ::
+          String.t() | nil
+  def zone_to_recheck(record, current, zone) do
+    recorded_in = recorded_zone(record)
+
+    if recorded_in != zone and same_target_date?(record) and better?(current, record),
+      do: recorded_in,
+      else: nil
+  end
+
+  @doc """
+  Whether the status recorded on `record` still holds, given `status`, its
+  status now in the zone `zone_to_recheck/3` returned. A worse one counts too.
+  """
+  @spec still_stands?(DeliveryTarget.t() | Program.t(), Status.status()) :: boolean()
+  def still_stands?(record, status), do: not better?(status, record)
+
+  @doc """
+  Whether an unchanged status still has to be confirmed with
+  `confirm_observed_status/2`: it is an alert, recorded in another zone than
+  `zone` or for another target date.
+  """
+  @spec confirm?(DeliveryTarget.t() | Program.t(), String.t()) :: boolean()
+  def confirm?(record, zone) do
+    record.last_notified_status in Enum.map(@alert_statuses, &Atom.to_string/1) and
+      (recorded_zone(record) != zone or record.status_target_date != record.target_date)
+  end
+
+  @doc """
+  The four watermark fields for `status`, worked out for `record` at
+  `observed_at`, a moment in its owner's time zone. The moment itself is given in
+  UTC, so no local time reaches the database or a message.
+  """
+  @spec watermark(DeliveryTarget.t() | Program.t(), Status.status(), DateTime.t()) :: map()
+  def watermark(record, status, %DateTime{} = observed_at) do
+    %{
+      last_notified_status: Atom.to_string(status),
+      status_changed_at: observed_at |> DateTime.shift_zone!(@utc) |> DateTime.truncate(:second),
+      status_time_zone: observed_at.time_zone,
+      status_target_date: record.target_date
+    }
+  end
+
+  defp better?(status, record) do
+    with {:ok, now} <- Map.fetch(@severity, Atom.to_string(status)),
+         {:ok, recorded} <- Map.fetch(@severity, record.last_notified_status) do
+      now < recorded
+    else
+      :error -> false
+    end
+  end
+
+  defp recorded_zone(record), do: record.status_time_zone || @utc
+
+  # An alert recorded before the date was stored counts as the same date.
+  defp same_target_date?(%{status_target_date: nil}), do: true
+  defp same_target_date?(record), do: record.status_target_date == record.target_date
+
+  @doc """
   Returns the owners of every active (unarchived) delivery target, ordered
   by id. Reads across all users without a scope, so it is for the sweeper
   only.
@@ -62,7 +156,9 @@ defmodule Kanban.Targets.StatusWatermark do
   end
 
   @doc """
-  Records `status` as `target`'s watermark, changed at `observed_at`.
+  Records `status` as `target`'s watermark, changed at `observed_at`, the moment
+  the status was worked out at in its owner's time zone. The moment is stored in
+  UTC, beside that zone and the target date.
 
   The write only lands if the stored watermark still equals the one on
   `target`, so when two sweeps overlap only one of them records (and
@@ -73,10 +169,7 @@ defmodule Kanban.Targets.StatusWatermark do
   def record_observed_status(%DeliveryTarget{} = target, status, %DateTime{} = observed_at)
       when is_atom(status) do
     target
-    |> DeliveryTarget.status_changeset(%{
-      last_notified_status: Atom.to_string(status),
-      status_changed_at: DateTime.truncate(observed_at, :second)
-    })
+    |> DeliveryTarget.status_changeset(watermark(target, status, observed_at))
     |> Ecto.Changeset.apply_action(:update)
     |> case do
       {:ok, updated} ->
@@ -89,6 +182,26 @@ defmodule Kanban.Targets.StatusWatermark do
     end
   end
 
+  @doc """
+  Records that `target`'s watermark also holds at `observed_at`, in that moment's
+  time zone and for the current target date. The status and when it changed stay
+  as they are, and nothing is emitted: the status did not change. Returns
+  `{:error, :stale}` when the stored status is no longer the one on `target`.
+  """
+  @spec confirm_observed_status(DeliveryTarget.t(), DateTime.t()) :: :ok | {:error, :stale}
+  def confirm_observed_status(%DeliveryTarget{} = target, %DateTime{} = observed_at) do
+    DeliveryTarget
+    |> where([dt], dt.id == ^target.id)
+    |> where_watermark(target.last_notified_status)
+    |> Repo.update_all(
+      set: [status_time_zone: observed_at.time_zone, status_target_date: target.target_date]
+    )
+    |> case do
+      {1, _} -> :ok
+      {0, _} -> {:error, :stale}
+    end
+  end
+
   # update_all also leaves updated_at alone: this is not an edit of the target.
   defp compare_and_set(%DeliveryTarget{id: id, last_notified_status: previous}, updated) do
     DeliveryTarget
@@ -98,7 +211,9 @@ defmodule Kanban.Targets.StatusWatermark do
     |> Repo.update_all(
       set: [
         last_notified_status: updated.last_notified_status,
-        status_changed_at: updated.status_changed_at
+        status_changed_at: updated.status_changed_at,
+        status_time_zone: updated.status_time_zone,
+        status_target_date: updated.status_target_date
       ]
     )
     |> case do

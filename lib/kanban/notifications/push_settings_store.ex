@@ -6,7 +6,8 @@ defmodule Kanban.Notifications.PushSettingsStore do
   `notification_preferences`. `Kanban.Notifications` delegates here; the data
   and validation rules are in `Kanban.Notifications.PushSettings`.
 
-  Every function acts on the scope's user only.
+  Every function that takes a scope acts on that user only. `time_zones/1` and
+  the summary functions below take no scope and are for background workers.
 
     * `get/1` returns the settings, falling back to the defaults for a person
       with no row and for event types with no saved preference. It writes
@@ -138,6 +139,21 @@ defmodule Kanban.Notifications.PushSettingsStore do
   end
 
   def ensure_for_device({:error, _reason} = error), do: error
+
+  @doc """
+  The stored time zone of each user in `user_ids`, by user id, in one query. A
+  user with no settings row, or whose row has no zone, is left out. It reads the
+  zone and no other setting, and takes no scope, so it is for
+  `Kanban.Notifications.TargetStatusWorker` only.
+  """
+  @spec time_zones([pos_integer()]) :: %{pos_integer() => String.t()}
+  def time_zones(user_ids) when is_list(user_ids) do
+    PushSettings
+    |> where([s], s.user_id in ^user_ids and not is_nil(s.time_zone))
+    |> select([s], {s.user_id, s.time_zone})
+    |> Repo.all()
+    |> Map.new()
+  end
 
   @doc """
   The settings rows the summary worker looks at, at `now`: quiet hours on,

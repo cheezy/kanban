@@ -21,8 +21,12 @@ defmodule Kanban.Targets.DeliveryTarget do
   `last_notified_status` and `status_changed_at` are NOT a stored status: they
   are the watermark `Kanban.Notifications.TargetStatusWorker` uses to notice a
   change and notify the owner once. They lag the derived status by up to an
-  hour, are computed against UTC rather than a viewer's timezone, and no read
-  path may display or trust them. Only `status_changeset/2` writes them.
+  hour, are computed in the owner's stored time zone rather than a viewer's, and
+  no read path may display or trust them. `status_time_zone` and
+  `status_target_date` are the zone and the target date that status was worked
+  out with, so the worker can tell a change of zone from a change of the target;
+  an empty zone means UTC. The zone is the owner's, so it is redacted when a
+  target is inspected. Only `status_changeset/2` casts the four.
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -39,6 +43,8 @@ defmodule Kanban.Targets.DeliveryTarget do
     field :archived_at, :utc_datetime_usec
     field :last_notified_status, :string
     field :status_changed_at, :utc_datetime
+    field :status_time_zone, :string, redact: true
+    field :status_target_date, :date
 
     belongs_to :owner, Kanban.Accounts.User
     belongs_to :program, Kanban.Programs.Program
@@ -86,15 +92,21 @@ defmodule Kanban.Targets.DeliveryTarget do
   end
 
   @doc """
-  Records the status the target-status sweeper observed and when it changed.
+  Records the status the target-status sweeper observed, when it changed, and
+  the time zone and target date it was worked out with.
 
   Server-set only: built by `Kanban.Targets.StatusWatermark`, never from
-  request params, and the only changeset that casts these two fields.
+  request params, and the only changeset that casts these four fields.
   `changeset/2` (the target form) and `archive_changeset/2` ignore them.
   """
   def status_changeset(delivery_target, attrs) do
     delivery_target
-    |> cast(attrs, [:last_notified_status, :status_changed_at])
+    |> cast(attrs, [
+      :last_notified_status,
+      :status_changed_at,
+      :status_time_zone,
+      :status_target_date
+    ])
     |> validate_required([:last_notified_status, :status_changed_at])
     |> validate_inclusion(:last_notified_status, @statuses)
   end

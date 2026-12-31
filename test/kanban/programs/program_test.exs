@@ -165,12 +165,26 @@ defmodule Kanban.Programs.ProgramTest do
         Program.status_changeset(%Program{}, %{
           last_notified_status: "at_risk",
           status_changed_at: @observed,
+          status_time_zone: "Asia/Tokyo",
+          status_target_date: ~D[2026-07-21],
           name: "Renamed",
           archived_at: DateTime.utc_now()
         })
 
       assert changeset.changes |> Map.keys() |> Enum.sort() ==
-               [:last_notified_status, :status_changed_at]
+               [:last_notified_status, :status_changed_at, :status_target_date, :status_time_zone]
+    end
+
+    test "only the status changeset casts the zone and the target date" do
+      attrs =
+        Map.merge(@valid, %{status_time_zone: "Asia/Tokyo", status_target_date: ~D[2026-07-21]})
+
+      form = Program.changeset(%Program{}, attrs)
+      archive = Program.archive_changeset(%Program{}, attrs)
+
+      refute Map.has_key?(form.changes, :status_time_zone)
+      refute Map.has_key?(form.changes, :status_target_date)
+      assert archive.changes == %{}
     end
   end
 

@@ -414,6 +414,12 @@ defmodule Kanban.Programs do
   """
   defdelegate record_observed_status(program, status, observed_at), to: StatusWatermark
 
+  @doc """
+  Confirms the recorded status in the status sweeper's current zone. See
+  `Kanban.Programs.StatusWatermark.confirm_observed_status/2`.
+  """
+  defdelegate confirm_observed_status(program, observed_at), to: StatusWatermark
+
   defp scope_user(%Scope{user: %{id: _} = user}), do: user
   defp scope_user(_), do: nil
 end

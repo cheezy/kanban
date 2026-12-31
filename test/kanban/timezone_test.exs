@@ -68,6 +68,35 @@ defmodule Kanban.TimezoneTest do
     end
   end
 
+  describe "local_time/2" do
+    @moment ~U[2026-07-21 12:01:00Z]
+
+    test "is the same instant on the zone's wall clock" do
+      local = Timezone.local_time(@moment, "Pacific/Auckland")
+
+      assert DateTime.compare(local, @moment) == :eq
+      assert local.time_zone == "Pacific/Auckland"
+      assert DateTime.to_naive(local) == ~N[2026-07-22 00:01:00]
+    end
+
+    test "uses the offset in force at that moment, on both sides of a clock change" do
+      # Auckland goes from UTC+12 to UTC+13 at 14:00 UTC on 2026-09-26.
+      before = Timezone.local_time(~U[2026-09-26 13:59:00Z], "Pacific/Auckland")
+      later = Timezone.local_time(~U[2026-09-26 14:00:00Z], "Pacific/Auckland")
+
+      assert DateTime.to_naive(before) == ~N[2026-09-27 01:59:00]
+      assert DateTime.to_naive(later) == ~N[2026-09-27 03:00:00]
+    end
+
+    test "returns the moment unchanged for an unknown zone" do
+      assert Timezone.local_time(@moment, "Mars/Olympus") == @moment
+    end
+
+    test "returns the moment unchanged for an empty zone" do
+      assert Timezone.local_time(@moment, "") == @moment
+    end
+  end
+
   describe "local_date/2" do
     test "shifts a UTC timestamp west of UTC into the previous local day" do
       # 05:30 UTC is 23:30 the previous day in Edmonton (MDT, UTC-6) in June.

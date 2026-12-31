@@ -15,10 +15,10 @@ defmodule Kanban.Programs.Program do
   `archived_at` is the archive flag: `nil` means active, a timestamp means
   archived.
 
-  `last_notified_status` and `status_changed_at` are NOT a stored status: like
-  the same pair on `Kanban.Targets.DeliveryTarget`, they are a notification
-  watermark, and no read path may display or trust them. Only
-  `status_changeset/2` writes them.
+  `last_notified_status`, `status_changed_at`, `status_time_zone` and
+  `status_target_date` are NOT a stored status: like the same four on
+  `Kanban.Targets.DeliveryTarget`, they are a notification watermark, and no
+  read path may display or trust them. Only `status_changeset/2` casts them.
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -35,6 +35,8 @@ defmodule Kanban.Programs.Program do
     field :archived_at, :utc_datetime_usec
     field :last_notified_status, :string
     field :status_changed_at, :utc_datetime
+    field :status_time_zone, :string, redact: true
+    field :status_target_date, :date
 
     belongs_to :owner, Kanban.Accounts.User
 
@@ -74,15 +76,21 @@ defmodule Kanban.Programs.Program do
   end
 
   @doc """
-  Records the status a sweeper observed and when it changed.
+  Records the status a sweeper observed, when it changed, and the time zone and
+  target date it was worked out with.
 
   Server-set only, never built from request params, and the only changeset
-  that casts these two fields. `changeset/2` and `archive_changeset/2` ignore
+  that casts these four fields. `changeset/2` and `archive_changeset/2` ignore
   them.
   """
   def status_changeset(program, attrs) do
     program
-    |> cast(attrs, [:last_notified_status, :status_changed_at])
+    |> cast(attrs, [
+      :last_notified_status,
+      :status_changed_at,
+      :status_time_zone,
+      :status_target_date
+    ])
     |> validate_required([:last_notified_status, :status_changed_at])
     |> validate_inclusion(:last_notified_status, @statuses)
   end

@@ -97,6 +97,8 @@ are enforced, a person whose plan does not include the Stride app gets the
   that changes zone, does not move it. It is `null` until a device or a
   change gives one. A device's own `time_zone`
   ([device routes](me_devices.md)) is a different setting.
+  The hourly check of targets and programs uses this zone too, for
+  [the day a status is judged on](../dates-and-times.md#the-day-a-status-is-judged-on).
 - **What quiet hours do.** Decision pushes due inside them are held, and one
   summary push follows when they end if decisions are still waiting. Update
   pushes due inside them are sent one by one once they end. Changing quiet

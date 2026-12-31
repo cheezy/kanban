@@ -164,7 +164,7 @@ read the operator section of Audit Log Streaming, under Organization admins.
 - [Documentation Example Enum Contract](doc-example-enum-contract.md) — Rules for enum values in the JSON examples of the API docs and guides.
 - [Dark Mode Contract](dark-mode-contract.md) — Theme tokens, prohibited patterns and the dark-mode scanner.
 - [Local Dates and Times](local-time.md) — How every page formats an absolute date or time in the viewer's zone and language, and how to add a style or locale.
-- [Dates and Times](dates-and-times.md) — The rule that every shown date or time goes through `KanbanWeb.LocalTime`, the guard test that enforces it, and its allow-list.
+- [Dates and Times](dates-and-times.md) — The rule that every shown date or time goes through `KanbanWeb.LocalTime`, the guard test that enforces it, its allow-list, and the day an owner's targets and programs are judged on.
 - [Search and Social Tags](seo.md) — How a page sets its title, description and noindex, how canonical, robots.txt and its AI crawler policy, the sitemap and llms.txt work, the Open Graph image, and how structured data is escaped.
 - [Analytics](analytics.md) — How Umami analytics is configured, which pages load the tracker, the CSP it widens, the events it sends, how to add one, and the dashboard funnel and goal setup.
 - [Google Ads Conversion Tracking](google-ads.md) — The consent-gated Google Ads tag on the four landing pages: its configuration and flag, the ad final URL rule, the CSP, Consent Mode v2, the sign-up conversion, what is never sent to Google, and how to verify, roll out and roll back.

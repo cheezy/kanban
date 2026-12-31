@@ -603,6 +603,12 @@ defmodule Kanban.Targets do
   """
   defdelegate record_observed_status(target, status, observed_at), to: StatusWatermark
 
+  @doc """
+  Confirms the recorded status in the target-status sweeper's current zone. See
+  `Kanban.Targets.StatusWatermark.confirm_observed_status/2`.
+  """
+  defdelegate confirm_observed_status(target, observed_at), to: StatusWatermark
+
   @doc "Makes a target depend on another. See `Kanban.Targets.Dependencies.add_dependency/3`."
   defdelegate add_dependency(scope, dependent, predecessor_id), to: Dependencies
 

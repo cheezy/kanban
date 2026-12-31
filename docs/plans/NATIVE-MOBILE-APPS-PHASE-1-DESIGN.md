@@ -879,7 +879,7 @@ The web review could use the same highlighter later. That's a separate task, not
 - **The modes are presets for the switches.** Settings in the apps shows nine switches ([§6.12](#612-settings)), all but `agent_hook_failed` and `agent_silent`, and choosing a mode sets them to its defaults. The web shows all eleven. A mode saved by an app leaves the two it does not know as they are. Each switch can then be changed on its own, and the worker reads only the switches.
   - **"Decisions only"** turns on the four decision events and turns off the updates.
   - **"Every event"** turns them all on.
-- **Two time zones, two jobs.** Quiet hours use only `user_push_settings.time_zone`. A device's own `time_zone` (`user_devices`, [§8](#8-database-changes)) is used only to anchor target status for that device ([§6.16](#616-targets-status-at-a-glance)).
+- **Two time zones, two jobs.** Quiet hours use only `user_push_settings.time_zone`, and so does the hourly check behind the target status push (W3453). A device's own `time_zone` (`user_devices`, [§8](#8-database-changes)) is used only to anchor target status for that device ([§6.16](#616-targets-status-at-a-glance)).
 - **Quiet hours.** Decision pushes are held. When quiet hours end, the person gets **one** summary push if anything is still waiting, for example "3 things waited overnight", rather than a burst. Update pushes due inside quiet hours are sent one by one once they end (decided 2026-11-30). A small Oban cron job (every 15 minutes) sends the summaries. Held pushes are never dropped ([decision 5](#24-decisions-needed), decided).
 - **The endpoints:** `GET/PUT /api/me/notification_settings`, which read and write the mode, the eleven switches, quiet hours and the time zone. The web preferences page `/users/notifications` (`router.ex:425`) gets a Push column and the quiet-hours setting, so the two never disagree.
 
@@ -1515,10 +1515,10 @@ What is left for 1.1 is to show these itself: the signal light and its colours, 
   - pushes are collapsed per decision;
   - quiet hours end with a single summary;
   - resolved decisions aren't pushed.
-- **A target's status push runs on UTC.** `TargetStatusWorker` derives status against UTC, because no user time zone is stored today (`lib/kanban/notifications/target_status_worker.ex:26-29`, `:106-107`). The status screens use the device's local time ([§6.16](#616-targets-status-at-a-glance)). So near the local day boundary, a `target_status_changed` push can arrive hours before or after the badge on the phone changes. The mitigations:
+- **A target's status push runs on its owner's day, not the phone's.** `TargetStatusWorker` derives status in the owner's `user_push_settings.time_zone`, and in UTC when there is none (W3453; until then it was UTC for everyone). The status screens use the device's local time ([§6.16](#616-targets-status-at-a-glance)). So while the phone is in another zone than the settings, a `target_status_changed` push can arrive hours before or after the badge on the phone changes. The mitigations:
   - the push is an update event, off by default and on only in "Every event" or by its own switch ([§7.9](#79-notification-settings-for-push));
   - the push opens the Target, which derives the status fresh in local time, so the person sees the current status, not the push's;
-  - once `user_push_settings` exists, its `time_zone` gives the worker an owner's zone to anchor on. Moving the worker onto it is a small follow-up, outside Phase 1.
+  - a change of zone alone never sends a second push about the same slip ([the day a status is judged on](../dates-and-times.md#the-day-a-status-is-judged-on)).
 - **Two clients to maintain.** Every API change, string and policy now has two more consumers. Contract-first changes, generated clients, generated tokens and strings, and the staleness tests keep that cost down.
 - **Old app versions.** A store release can't be rolled back like a deploy. The API stays additive, and the minimum version is a last resort.
 - **App store review** slows fixes compared with the web. Keep logic on the server where it's cheap, such as the guard, the ranking and the push text.

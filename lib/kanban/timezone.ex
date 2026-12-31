@@ -51,6 +51,21 @@ defmodule Kanban.Timezone do
   end
 
   @doc """
+  The UTC timestamp `dt` as the wall clock in `timezone` reads it: the same
+  instant, carrying that zone. It reads no clock, so a caller that was given its
+  "now" uses this rather than `local_now/1`.
+
+  Returns `dt` unchanged when the zone is unknown or empty.
+  """
+  @spec local_time(DateTime.t(), String.t()) :: DateTime.t()
+  def local_time(%DateTime{} = dt, timezone) do
+    case DateTime.shift_zone(dt, timezone) do
+      {:ok, shifted} -> shifted
+      {:error, _reason} -> dt
+    end
+  end
+
+  @doc """
   The local calendar date of a stored UTC timestamp `dt` in `timezone`, so a
   counter's day boundary matches the user's wall clock.
 
@@ -58,10 +73,9 @@ defmodule Kanban.Timezone do
   """
   @spec local_date(DateTime.t(), String.t()) :: Date.t()
   def local_date(%DateTime{} = dt, timezone) do
-    case DateTime.shift_zone(dt, timezone) do
-      {:ok, shifted} -> DateTime.to_date(shifted)
-      {:error, _reason} -> DateTime.to_date(dt)
-    end
+    dt
+    |> local_time(timezone)
+    |> DateTime.to_date()
   end
 
   @doc """

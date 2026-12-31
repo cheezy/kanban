@@ -188,9 +188,12 @@ plans are enforced, only an owner with paid access, such as an Organization
 member, is told; anyone else still sees the badge change but gets no email or
 notification.
 
-The hourly check works in UTC, while the boards page uses your browser's time
-zone, so near midnight the email can arrive a few hours before or after the
-badge you see changes.
+The hourly check uses the day in the time zone of your push settings, on your
+[notification preferences](push-notifications.md#quiet-hours), or in UTC when
+you have none, while the boards page uses your browser's time zone. So when the
+two differ, the email can arrive a few hours before or after the badge you see
+changes. Changing the time zone does not send the same slip twice; see
+[the day a status is judged on](dates-and-times.md#the-day-a-status-is-judged-on).
 
 ## The API
 

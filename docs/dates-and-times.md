@@ -83,6 +83,36 @@ database rejects falls back to UTC.
 [Where the zone comes from](local-time.md#where-the-zone-comes-from) has the
 detail.
 
+## The day a status is judged on
+
+The hourly status sweep, `Kanban.Notifications.TargetStatusWorker`, has no
+viewer, so it does not use the zone above. It judges each owner's targets and
+programs on that owner's day:
+
+- The zone is the one in the owner's push settings,
+  `user_push_settings.time_zone`. Their first device sets it, or they choose it
+  on the [notification preferences](push-notifications.md#quiet-hours).
+- An owner with no push settings, no zone or a zone the tz database does not
+  know is judged in UTC.
+- `Kanban.Timezone.local_time/2` gives the sweep's moment on that clock. The
+  moment is stored and sent in UTC.
+
+A change of zone never sends the same slip twice. After a move to a zone where
+the status is already worse, such as from Vancouver to Auckland when the target
+date is over there, the next sweep sends that status like any other. A move the
+other way can make a status look better: a target missed in Auckland can still
+be due today in Vancouver, for some hours after its owner's zone changes. The
+sweep then works the status out once more in the zone the recorded status came
+from. When the status is no better there, only the zone moved, and the recorded
+status stays until the owner's own day catches up. When the work, the forecast
+or the target date changed it, the new status is recorded, and a later slip
+sends a message again.
+`Kanban.Targets.StatusWatermark` holds the rule and the columns it uses,
+`status_time_zone` and `status_target_date`.
+
+The web and the apps still show a status in the zone of the browser or the
+device, so a badge can differ from a message while the two zones differ.
+
 ## What the guard test scans
 
 The test reads every `.ex` and `.heex` file under `lib/kanban_web`. It fails

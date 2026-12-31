@@ -84,6 +84,24 @@ defmodule Kanban.Programs.StatusWatermarkTest do
       assert recorded.status_changed_at == @observed
     end
 
+    test "stores a local moment in UTC, with its zone and the target date", %{program: program} do
+      local = DateTime.shift_zone!(@observed, "Pacific/Auckland")
+
+      {:ok, recorded} = Programs.record_observed_status(program, :missed, local)
+
+      assert recorded.status_changed_at == @observed
+      assert recorded.status_time_zone == "Pacific/Auckland"
+      assert recorded.status_target_date == program.target_date
+    end
+
+    test "keeps the zone out of an inspected program", %{program: program} do
+      local = DateTime.shift_zone!(@observed, "Pacific/Auckland")
+
+      {:ok, recorded} = Programs.record_observed_status(program, :missed, local)
+
+      refute inspect(recorded) =~ "Auckland"
+    end
+
     test "is stale when the stored watermark changed underneath", %{program: program} do
       {:ok, _} = Programs.record_observed_status(program, :at_risk, @observed)
 
@@ -115,6 +133,34 @@ defmodule Kanban.Programs.StatusWatermarkTest do
                Programs.record_observed_status(program, :late, @observed)
 
       assert Repo.get!(Program, program.id).last_notified_status == nil
+    end
+  end
+
+  describe "confirm_observed_status/2" do
+    setup do
+      program = program_fixture(user_fixture())
+      {:ok, recorded} = Programs.record_observed_status(program, :missed, @observed)
+      %{program: recorded, later: DateTime.shift_zone!(@observed, "Asia/Tokyo")}
+    end
+
+    test "stores the zone and the target date, and changes nothing else", ctx do
+      moved = %{ctx.program | target_date: ~D[2026-06-01]}
+
+      assert :ok = Programs.confirm_observed_status(moved, ctx.later)
+
+      stored = Repo.get!(Program, ctx.program.id)
+      assert stored.status_time_zone == "Asia/Tokyo"
+      assert stored.status_target_date == ~D[2026-06-01]
+      assert stored.last_notified_status == "missed"
+      assert stored.status_changed_at == @observed
+      assert stored.updated_at == ctx.program.updated_at
+    end
+
+    test "is stale when the stored status changed underneath", ctx do
+      {:ok, _} = Programs.record_observed_status(ctx.program, :on_track, @observed)
+
+      assert {:error, :stale} = Programs.confirm_observed_status(ctx.program, ctx.later)
+      assert Repo.get!(Program, ctx.program.id).status_time_zone == "Etc/UTC"
     end
   end
 end

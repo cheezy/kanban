@@ -39,6 +39,8 @@ defmodule Kanban.Notifications.PushSettings do
   `time_zone` is the only zone quiet hours use. It is taken from the first
   device that registers, or set by a settings change; a later device never
   moves it. It is `nil` until one of those gives it a value.
+  `Kanban.Notifications.TargetStatusWorker` also judges the person's targets and
+  programs on the day in this zone, and in UTC while it is `nil`.
   """
   use Ecto.Schema
   import Ecto.Changeset

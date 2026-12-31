@@ -406,7 +406,9 @@ A person can turn on quiet hours, 22:00 to 07:00 unless they choose other
 times (design section 7.9 and decision 5). They are read in the time zone in
 the person's push settings, `user_push_settings.time_zone`, and never in a
 device's zone, so someone travelling with the phone keeps the quiet hours of
-the zone they set until they change it (`Kanban.Push.QuietHours`).
+the zone they set until they change it (`Kanban.Push.QuietHours`). The hourly
+check behind the target status push uses the same zone, for
+[the day a status is judged on](dates-and-times.md#the-day-a-status-is-judged-on).
 
 - **What counts as inside.** A quiet period starts the first time the clock in
   that zone reads the start time and ends the first time after it that the

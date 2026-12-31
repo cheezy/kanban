@@ -12,6 +12,7 @@ defmodule Kanban.Notifications.PushSettingsTest do
   alias Kanban.Notifications
   alias Kanban.Notifications.Preference
   alias Kanban.Notifications.PushSettings
+  alias Kanban.Notifications.PushSettingsStore
   alias Kanban.Repo
 
   @decisions ~w(review_requested task_unclaimed claim_expired after_goal_failed)a
@@ -436,6 +437,39 @@ defmodule Kanban.Notifications.PushSettingsTest do
                Kanban.Devices.create_device(ctx.scope, %{platform: :symbian}, DateTime.utc_now())
 
       assert row(ctx.user) == nil
+    end
+  end
+
+  describe "time_zones/1" do
+    test "maps each user asked for to their stored zone", ctx do
+      other = user_fixture()
+      put_settings!(ctx.scope, %{"time_zone" => "Asia/Tokyo"})
+      put_settings!(user_scope_fixture(other), %{"time_zone" => "Europe/Paris"})
+
+      assert PushSettingsStore.time_zones([ctx.user.id, other.id]) ==
+               %{ctx.user.id => "Asia/Tokyo", other.id => "Europe/Paris"}
+    end
+
+    test "leaves out a user who was not asked for", ctx do
+      other = user_fixture()
+      put_settings!(ctx.scope, %{"time_zone" => "Asia/Tokyo"})
+      put_settings!(user_scope_fixture(other), %{"time_zone" => "Europe/Paris"})
+
+      assert PushSettingsStore.time_zones([other.id]) == %{other.id => "Europe/Paris"}
+    end
+
+    test "leaves out a user with no settings and one with no zone", ctx do
+      no_zone = user_fixture()
+      put_settings!(user_scope_fixture(no_zone), %{"mode" => "every"})
+      assert %PushSettings{time_zone: nil} = row(no_zone)
+
+      assert PushSettingsStore.time_zones([ctx.user.id, no_zone.id]) == %{}
+    end
+
+    test "is empty for no users", ctx do
+      put_settings!(ctx.scope, %{"time_zone" => "Asia/Tokyo"})
+
+      assert PushSettingsStore.time_zones([]) == %{}
     end
   end
 end

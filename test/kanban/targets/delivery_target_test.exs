@@ -199,6 +199,35 @@ defmodule Kanban.Targets.DeliveryTargetTest do
       assert get_change(changeset, :archived_at) == nil
     end
 
+    test "casts the zone and the target date a status was worked out with" do
+      changeset =
+        DeliveryTarget.status_changeset(%DeliveryTarget{}, %{
+          last_notified_status: "at_risk",
+          status_changed_at: @observed,
+          status_time_zone: "Asia/Tokyo",
+          status_target_date: ~D[2026-07-21]
+        })
+
+      assert changeset.valid?
+      assert get_change(changeset, :status_time_zone) == "Asia/Tokyo"
+      assert get_change(changeset, :status_target_date) == ~D[2026-07-21]
+    end
+
+    test "only the status changeset casts the zone and the target date" do
+      attrs = %{
+        name: "Q3 launch",
+        target_date: ~D[2026-09-30],
+        status_time_zone: "Asia/Tokyo",
+        status_target_date: ~D[2026-07-21]
+      }
+
+      form = DeliveryTarget.changeset(%DeliveryTarget{}, attrs)
+      archive = DeliveryTarget.archive_changeset(%DeliveryTarget{}, attrs)
+
+      assert Map.keys(form.changes) == [:name, :target_date]
+      assert archive.changes == %{}
+    end
+
     test "requires both fields and a known status" do
       assert %{last_notified_status: ["can't be blank"], status_changed_at: ["can't be blank"]} =
                %DeliveryTarget{} |> DeliveryTarget.status_changeset(%{}) |> errors_on()
