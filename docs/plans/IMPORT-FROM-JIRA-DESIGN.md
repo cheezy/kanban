@@ -3040,9 +3040,8 @@ everything else in this design, is an **Organization plan feature**
     `:plans_enforced` on). Nothing changes for a run, because its workspace
     belongs to an Organization. No run into a personal workspace can be open;
     if one were, every action on it would be refused before and after, **Undo
-    import** included. Only the job that copies the files of a rewrite already
-    signed off checks no role: while plans are not enforced it would finish
-    its copies.
+    import** included, and the job that copies the files of a signed-off
+    rewrite would copy none.
   - **The destination workspace is archived.** Archiving refuses a workspace
     that still has boards, so this reaches only a run that has not written
     one. The run is refused from then on, and archiving deletes the
