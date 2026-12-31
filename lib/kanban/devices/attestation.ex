@@ -6,14 +6,14 @@ defmodule Kanban.Devices.Attestation do
   Three columns of `user_devices` are shared by every check:
 
     * `attestation_kind`: `:app_attest`, Apple's App Attest
-      (`Kanban.Devices.AppAttest`), or `:play_integrity`, Google's, which is not
-      built yet;
+      (`Kanban.Devices.AppAttest`), or `:play_integrity`, Google's Play Integrity
+      (`Kanban.Devices.PlayIntegrity`);
     * `attestation_checked_at`: when it passed;
     * `attestation_environment`: `:production`, or `:development` for a build run
       from a developer's machine.
 
   Apple's key and counter are in columns of their own (`app_attest_key_id`,
-  `app_attest_public_key`, `app_attest_counter`), and another check adds its own.
+  `app_attest_public_key`, `app_attest_counter`). Google's check has none.
 
   A device that never sent a check, and one whose check failed, has nil in all of
   them and works as before: nothing about signing in or approving reads this. Ask
@@ -21,8 +21,10 @@ defmodule Kanban.Devices.Attestation do
   """
 
   import Ecto.Changeset
+  import Ecto.Query, only: [from: 2]
 
   alias Kanban.Devices.Device
+  alias Kanban.Repo
 
   @type kind :: :app_attest | :play_integrity
   @type environment :: :production | :development
@@ -74,6 +76,40 @@ defmodule Kanban.Devices.Attestation do
       updated_at: at
     )
     |> unique_constraint(:app_attest_key_id)
+  end
+
+  @doc "`:ok` for a device that passed no check yet. It passes one once per sign-in."
+  @spec unchecked(Device.t()) :: :ok | {:error, :already_attested}
+  def unchecked(%Device{attestation_kind: nil}), do: :ok
+  def unchecked(%Device{}), do: {:error, :already_attested}
+
+  @doc """
+  Stores that `device` passed the check `kind`, with the values of
+  `passed_changeset/5`.
+
+  The row is locked and read again, so of two proofs of one device the second
+  finds the first and is `{:error, :already_attested}`, and a device revoked
+  meanwhile is `{:error, :revoked}`. An error changeset is an Apple key another
+  device already has.
+  """
+  @spec keep(Device.t(), kind(), environment(), keyword(), DateTime.t()) ::
+          {:ok, Device.t()} | {:error, :already_attested | :revoked | Ecto.Changeset.t()}
+  def keep(%Device{id: id}, kind, environment, own_fields, %DateTime{} = now) do
+    Repo.transact(fn ->
+      with {:ok, device} <- lock(id),
+           :ok <- unchecked(device) do
+        device |> passed_changeset(kind, environment, own_fields, now) |> Repo.update()
+      end
+    end)
+  end
+
+  defp lock(id) do
+    query = from(d in Device, where: d.id == ^id, lock: "FOR UPDATE")
+
+    case Repo.one(query) do
+      %Device{revoked_at: nil} = device -> {:ok, device}
+      _gone_or_revoked -> {:error, :revoked}
+    end
   end
 
   @doc "The changes that take a device's check away, whichever kind it was."

@@ -148,10 +148,10 @@ public interface StrideApi {
 
     public suspend fun updateCurrentDevice(request: UserDeviceUpdate): UserDeviceResponse
 
-    /** For an iPhone's App Attest. */
+    /** The one-time challenge a Play Integrity token is asked for with, as its nonce. */
     public suspend fun createMyDeviceAttestationChallenge(): DeviceAttestationChallengeResponse
 
-    /** For an iPhone's App Attest: the server takes only Apple's statement. */
+    /** From Android the request carries the challenge and Google Play's `integrityToken`. */
     public suspend fun attestMyDevice(request: DeviceAttestationRequest): UserDeviceResponse
 
     public suspend fun revokeMyDevice(id: Int)

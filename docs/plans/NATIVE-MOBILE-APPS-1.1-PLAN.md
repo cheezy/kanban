@@ -71,9 +71,9 @@ Today a phone may approve at most 10 files and 500 lines, and a tablet any size.
 
 A failed or missing check takes nothing away: the device keeps 10 files and 500 lines, or the Organization's lower limit. The server decides at approval time, and the app only explains the limit (W3466, W3483). The boards show whether the Organization set the limit and which part of it is set (files, lines or both). W3451 sends both with the review answer and with a refusal.
 
-The server side of Apple's check is built (W3449) and described in [the device routes](../api/me_devices.md#check-a-device). Nothing reads its result until W3451.
+The server side of Apple's check (W3449) and of Google's (W3450) is built and described in [the device routes](../api/me_devices.md#check-a-device). Nothing reads the result until W3451.
 
-Both checks need a step in the store accounts that only the user can do: switching App Attest on for the app in Apple's developer account, and linking Play Integrity in Play Console.
+Both checks need a step in the store accounts that only the user can do: switching App Attest on for the app in Apple's developer account, and linking Play Integrity in Play Console ([the steps](../android-release.md#7-turn-on-play-integrity)).
 
 This area stays in 1.1 and is built last ([decision 5](#101-confirmed)).
 

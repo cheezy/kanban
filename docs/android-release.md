@@ -202,6 +202,7 @@ the app, and pushes reach it.
 | `STRIDE_ANDROID_CERT_FINGERPRINTS` | The app signing certificate's SHA-256 fingerprint |
 | `FCM_PROJECT_ID` | The Firebase project id the release build uses |
 | `FCM_SERVICE_ACCOUNT_JSON` | The JSON key of a service account in that project that may send messages |
+| `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON` | The JSON key of the service account that checks devices. Set it in [step 7](#7-turn-on-play-integrity); without it that check is off |
 
 **Where the fingerprint is.** After the first bundle is uploaded, the Play
 Console shows it under **Protected with Play**, **Play Store protection**,
@@ -212,7 +213,8 @@ for older versions. Set the fingerprint of each, with a comma between them. Set
 the first two variables together: with only one of them the server does not
 start.
 [Universal Links and App Links](universal-links.md#environment-variables) has
-the format, and [Push Notifications](push-notifications.md) the last two.
+the format, and [Push Notifications](push-notifications.md) the two `FCM_`
+variables.
 
 **The Firebase key.** Move the downloaded file to the folder of the other keys
 at once, and set the secret from the file, so that the key itself is never
@@ -231,6 +233,64 @@ rm ~/stride-android-keys/firebase-service-account.json
 
 Without the fingerprint the installed app cannot take the sign-in callback, so
 set it before anyone tests signing in.
+
+### 7. Turn on Play Integrity
+
+From version 1.1, an Android device can prove that it runs the real Stride app,
+with Google's Play Integrity
+([the device routes](api/me_devices.md#check-a-device)). The server asks Google,
+and needs a service account for it. Until you do these steps the check is off,
+the app is told so, and signing in and approving work as before.
+
+1. Finish [step 6](#6-set-up-the-server) first. The check compares the app with
+   `STRIDE_ANDROID_PACKAGE` and `STRIDE_ANDROID_CERT_FINGERPRINTS`, and the
+   server does not start with a service account and without those two.
+2. In the Play Console, open the app, then **Protected with Play**, **Play
+   Integrity API**, **Get started**, and choose **Link Cloud project**. Pick a
+   Google Cloud project of yours. Google then turns the API on in that project.
+   Leave the response encryption managed by Google.
+3. In the [Google Cloud console](https://console.cloud.google.com), open **that
+   same project**. Under **IAM and admin**, **Service accounts**, create an
+   account only for this, such as `stride-play-integrity`. Give it **no role**:
+   Google's setup steps ask for none, and the server asks only for the right to
+   use Play Integrity. Do not reuse the account that uploads releases or the one
+   that sends pushes.
+4. Under its **Keys**, add a JSON key. Move the downloaded file at once, set the
+   secret from it, and delete it:
+
+   ```bash
+   mv ~/Downloads/<the downloaded file>.json ~/stride-android-keys/play-integrity-service-account.json
+   chmod 600 ~/stride-android-keys/play-integrity-service-account.json
+   fly secrets set -a <the production app> \
+     PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON="$(cat ~/stride-android-keys/play-integrity-service-account.json)"
+   rm ~/stride-android-keys/play-integrity-service-account.json
+   ```
+
+To turn the check off again, run `fly secrets unset` with that name. Devices
+that passed keep their check.
+
+**What the log says.** A device that is refused writes
+`Play Integrity refused:` and the reason, such as `app`, `certificate` or
+`device`. When Google gives no answer about a device, the line is
+`Play Integrity unavailable:` and one of these:
+
+| Reason | What to do |
+|---|---|
+| `decode_status_401`, `decode_status_403`, `decode_status_404` | Most likely this setup: check that the account is in the project the Play Console links, and that the API is on there |
+| `decode_status_429` | The day's quota is used up. See below |
+| `access_token`, `access_token_status_400`, `access_token_status_401` | The account's key is damaged, deleted or turned off: make a new one |
+| `unreachable`, `unreadable`, any status from 500 | Google has an outage. Nothing to do |
+
+**The quota.** Google decodes 10,000 tokens a day for one app unless you ask for
+more in the Play Console. A device uses one for each sign-in, and one person's
+devices can use at most 20 a day together. Past the quota no device can be
+checked until the next day, and everything else goes on.
+
+**Not confirmed yet.** Google's pages do not say which status an account without
+the right setup gets, or whether an app installed from the internal or closed
+testing track counts as known to Google Play. Look at the log after the first
+check from a testing track. `Play Integrity refused: app` there means that it
+does not.
 
 ## The secrets
 
@@ -431,7 +491,8 @@ Record each run here, with what failed and what was changed.
 
 - Everything in [Set up once](#set-up-once): the account, the upload key, the
   Play Console app, the service account, the environment, its secrets, the tag
-  ruleset and the server's variables.
+  ruleset, the server's variables and Play Integrity. No check has been made
+  with a real token yet: version 1.0 of the app sends none.
 - The store listing, with its screenshots and a 512 by 512 pixel icon, which
   can be drawn from `priv/static/images/apple-touch-icon.svg`, and the Data
   safety form. Closed testing needs both.

@@ -63,8 +63,9 @@ defmodule Kanban.Application do
     # place with the plaintext of encrypted fields redacted (D431).
     :ok = Kanban.Repo.QueryLogger.attach()
 
-    # Pigeon and Goth print the push private keys in crash reports; this
-    # filter redacts them. It adds nothing when no push credentials are set.
+    # Pigeon and Goth print private keys in crash reports: the push keys and the
+    # key of the account that checks Android devices. This filter redacts them.
+    # It adds nothing when none of these keys is configured.
     :ok = Kanban.Push.LogRedaction.install()
 
     # fun_with_flags logs every flag write at :debug with the user gate

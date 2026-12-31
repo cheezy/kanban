@@ -115,7 +115,9 @@ files list no apps.
 
 The Apple app id is the team id and the bundle id joined by a dot. The
 [check of an iPhone or iPad](api/me_devices.md#check-a-device) uses the same app
-id, and refuses every device while the two iOS variables are unset. These cases
+id, and refuses every device while the two iOS variables are unset. The
+[check of an Android device](android-release.md#7-turn-on-play-integrity) uses
+the same package name and fingerprints, and needs both. These cases
 stop the boot with an error that names the variable and never prints its
 value:
 

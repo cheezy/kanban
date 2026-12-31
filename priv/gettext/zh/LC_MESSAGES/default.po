@@ -23691,3 +23691,13 @@ msgstr "无法验证此设备。"
 #, elixir-autogen, elixir-format
 msgid "This device was already checked."
 msgstr "此设备已通过验证。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device cannot be checked right now. Please try again later."
+msgstr "目前无法验证此设备。请稍后重试。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This server cannot check this device."
+msgstr "此服务器无法验证此设备。"

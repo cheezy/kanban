@@ -5,8 +5,8 @@ defmodule Kanban.RateLimit do
   locked-feature click metric, the audit rows of refused API board gates,
   API attachment downloads, the device sign-in token endpoints, the
   release announcement signup, the claim holder's activity reports, the
-  session signals of agents between tasks, and the check of an iPhone or iPad
-  with Apple's App Attest.
+  session signals of agents between tasks, and the check of a device with
+  Apple's App Attest or Google's Play Integrity.
 
   Wraps the low-level `Kanban.RateLimiter` (Hammer/ETS) with per-surface
   thresholds and a two-key strategy: every check is evaluated against both a
@@ -44,6 +44,7 @@ defmodule Kanban.RateLimit do
     * `:review_approval` — 1 min / 20 / —   (identity-only, per request)
     * `:attachment_upload` — 1 min / 20 / — (identity-only, per request)
     * `:device_attestation` — 1 min / 10 / — (identity-only, per request)
+    * `:play_integrity` — 24 h / 20 / —     (identity-only, per token decoded)
     * `:release_signup` — 1 h / — / 10      (IP-only, per signup)
     * `:agent_activity` — 1 min / 120 / —   (identity-only, per report)
     * `:agent_session` — 1 min / 60 / —     (identity-only, per signal)
@@ -179,10 +180,16 @@ defmodule Kanban.RateLimit do
   `POST /api/me/devices/current/attestation_challenge` and
   `POST /api/me/devices/current/attestation` together, per device
   (`identity: "device:<id>"`, the authenticated device, no IP), with `check/2`
-  before anything else. Each challenge writes a row, and each statement costs
-  several signature checks, so a signed-in device cannot ask for either without
-  bound. An app does this once after a sign-in and takes two requests, so the
-  limit allows five tries a minute.
+  before anything else. Each challenge writes a row, and each answer costs
+  several signature checks (Apple's) or two requests to Google, so a signed-in
+  device cannot ask for either without bound. An app does this once after a
+  sign-in and takes two requests, so the limit allows five tries a minute.
+
+  `:play_integrity` counts the integrity tokens Google is asked to decode, per
+  user over a day (`identity: "user:<id>"`, no IP), with `check/2` before the
+  request to Google. Google decodes 10,000 a day for one app, so without this
+  limit one person with a few devices could use up everyone's. A device needs
+  one for each sign-in.
 
   `:release_signup` counts signups to the release announcement list
   (`POST /releases/subscribe`, `Kanban.Subscribers.subscribe/2`) per IP, with
@@ -213,8 +220,8 @@ defmodule Kanban.RateLimit do
       `:audit_stream_test`, `:invite`, `:account_delete`, `:api_denied_audit`, `:sso`,
       `:attachment_download`, `:import_rewrite`, `:oauth_token`, `:oauth_revoke`,
       `:oauth_device`, `:review_approval`, `:attachment_upload`,
-      `:device_attestation`, `:release_signup`, `:agent_activity`,
-      `:agent_session`).
+      `:device_attestation`, `:play_integrity`, `:release_signup`,
+      `:agent_activity`, `:agent_session`).
     * `peek/2`   — evaluate WITHOUT incrementing; use to block before doing work
       (`:login`, `:api_token`, `:two_factor_challenge`, `:two_factor_daily`,
       `:scim`)
@@ -253,6 +260,7 @@ defmodule Kanban.RateLimit do
     review_approval: %{scale_ms: 60_000, id_limit: 20},
     attachment_upload: %{scale_ms: 60_000, id_limit: 20},
     device_attestation: %{scale_ms: 60_000, id_limit: 10},
+    play_integrity: %{scale_ms: 86_400_000, id_limit: 20},
     release_signup: %{scale_ms: 3_600_000, ip_limit: 10},
     agent_activity: %{scale_ms: 60_000, id_limit: 120},
     agent_session: %{scale_ms: 60_000, id_limit: 60}
@@ -282,6 +290,7 @@ defmodule Kanban.RateLimit do
           | :review_approval
           | :attachment_upload
           | :device_attestation
+          | :play_integrity
           | :release_signup
           | :agent_activity
           | :agent_session

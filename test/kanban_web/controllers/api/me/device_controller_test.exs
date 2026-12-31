@@ -9,6 +9,7 @@ defmodule KanbanWeb.API.Me.DeviceControllerTest do
   import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
+  import Kanban.PlayIntegrityFixtures
   import Kanban.TelemetryHelpers
 
   alias Kanban.ApiTokens
@@ -576,6 +577,154 @@ defmodule KanbanWeb.API.Me.DeviceControllerTest do
       assert [_seconds] = get_resp_header(limited, "retry-after")
       assert ctx.access_token |> send_statement(%{}) |> json_response(429)
       assert other.access_token |> ask() |> json_response(201)
+    end
+  end
+
+  describe "the check of an Android device (W3450)" do
+    setup ctx do
+      enable_play_integrity(service_account_fixture())
+      {device, issued} = device_with_tokens_fixture(ctx.scope, %{platform: :android})
+
+      %{device: device, access_token: issued.access_token}
+    end
+
+    # The answer to an integrity token whose verdict is `change` of a good one.
+    defp send_token(token, change \\ & &1) do
+      challenge = challenge(token)
+      stub_google(verdict: challenge |> verdict_fixture(DateTime.utc_now()) |> change.())
+      send_statement(token, %{challenge: challenge, integrity_token: integrity_token()})
+    end
+
+    defp translated(locale, text),
+      do:
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          Gettext.gettext(KanbanWeb.Gettext, text)
+        end)
+
+    test "an Android device shows as checked after a good verdict", ctx do
+      assert shown(ctx.access_token) == @unchecked
+
+      data = ctx.access_token |> send_token() |> json_response(200) |> Map.fetch!("data")
+
+      assert data["id"] == ctx.device.id
+      assert data["attestation_kind"] == "play_integrity"
+      {:ok, checked_at, 0} = DateTime.from_iso8601(data["attestation_checked_at"])
+      assert_in_delta DateTime.diff(DateTime.utc_now(), checked_at), 0, 5
+      assert shown(ctx.access_token) == Map.take(data, Map.keys(@unchecked))
+    end
+
+    test "a second check is a 409", ctx do
+      assert ctx.access_token |> send_token() |> json_response(200)
+
+      assert %{"error" => "already_attested"} =
+               ctx.access_token |> send_token() |> json_response(409)
+    end
+
+    test "a refused verdict is the answer an iPhone gets, and names no reason", ctx do
+      failing = &put_in(&1["deviceIntegrity"]["deviceRecognitionVerdict"], [])
+
+      with_log(fn ->
+        assert ctx.access_token |> send_token(failing) |> json_response(422) == %{
+                 "error" => "attestation_refused",
+                 "message" => "This device could not be checked."
+               }
+
+        assert ctx.access_token |> send_statement(%{}) |> json_response(422) == %{
+                 "error" => "attestation_refused",
+                 "message" => "This device could not be checked."
+               }
+      end)
+
+      assert shown(ctx.access_token) == @unchecked
+    end
+
+    test "when Google does not answer, the app is told to try later", ctx do
+      challenge = challenge(ctx.access_token)
+      stub_google(decode: &Req.Test.transport_error(&1, :timeout))
+      sent = %{challenge: challenge, integrity_token: integrity_token()}
+
+      {answer, _log} =
+        with_log(fn -> ctx.access_token |> send_statement(sent) |> json_response(503) end)
+
+      assert answer == %{
+               "error" => "attestation_unavailable",
+               "message" => "This device cannot be checked right now. Please try again later."
+             }
+
+      assert shown(ctx.access_token) == @unchecked
+    end
+
+    test "the app gets the not available answer", ctx do
+      sent = %{challenge: challenge(ctx.access_token), integrity_token: integrity_token()}
+      enable_play_integrity(nil)
+
+      answer = %{
+        "error" => "attestation_not_enabled",
+        "message" => "This server cannot check this device."
+      }
+
+      assert ctx.access_token |> ask() |> json_response(422) == answer
+      assert ctx.access_token |> send_statement(sent) |> json_response(422) == answer
+      assert shown(ctx.access_token) == @unchecked
+    end
+
+    test "both answers are in the device's language", ctx do
+      ctx.access_token |> update(%{"locale" => "zh_CN"}) |> json_response(200)
+      sent = %{challenge: challenge(ctx.access_token), integrity_token: integrity_token()}
+      stub_google(token: google_error(500))
+
+      {later, _log} =
+        with_log(fn -> ctx.access_token |> send_statement(sent) |> json_response(503) end)
+
+      enable_play_integrity(nil)
+      off = ctx.access_token |> ask() |> json_response(422)
+
+      later_text = "This device cannot be checked right now. Please try again later."
+      off_text = "This server cannot check this device."
+
+      assert later["message"] == translated("zh", later_text)
+      assert off["message"] == translated("zh", off_text)
+      refute later["message"] == later_text
+      refute off["message"] == off_text
+    end
+
+    test "no answer is kept by a cache", ctx do
+      enable_play_integrity(nil)
+
+      assert ctx.access_token |> ask() |> get_resp_header("cache-control") == [
+               "private, no-store"
+             ]
+    end
+
+    test "both routes share the one limit an iPhone has", ctx do
+      original = Application.get_env(:kanban, Kanban.RateLimit)
+      on_exit(fn -> Application.put_env(:kanban, Kanban.RateLimit, original) end)
+
+      Application.put_env(:kanban, Kanban.RateLimit,
+        enabled: true,
+        device_attestation: %{scale_ms: 86_400_000, id_limit: 2}
+      )
+
+      assert ctx.access_token |> send_token() |> json_response(200)
+      assert ctx.access_token |> ask() |> json_response(429)
+      assert ctx.access_token |> send_statement(%{}) |> json_response(429)
+    end
+
+    test "past the person's daily limit the app is told when to try again", ctx do
+      original = Application.get_env(:kanban, Kanban.RateLimit)
+      on_exit(fn -> Application.put_env(:kanban, Kanban.RateLimit, original) end)
+
+      Application.put_env(:kanban, Kanban.RateLimit,
+        enabled: true,
+        play_integrity: %{id_limit: 0}
+      )
+
+      limited = send_token(ctx.access_token)
+
+      assert %{"error" => "rate_limited"} = json_response(limited, 429)
+      assert [seconds] = get_resp_header(limited, "retry-after")
+      assert String.to_integer(seconds) in 1..86_401
+      assert is_nil(Repo.get!(Device, ctx.device.id).attestation_kind)
     end
   end
 

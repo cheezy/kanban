@@ -11,10 +11,14 @@ defmodule KanbanWeb.API.Me.DeviceController do
     * `DELETE /api/me/devices/:id` revokes one of the person's devices;
     * `POST /api/me/devices/current/attestation_challenge` gives this device a
       one-time challenge, and `POST /api/me/devices/current/attestation` takes
-      Apple's statement that answers it, which marks an iPhone or iPad as a real
-      device running the real app (W3449, `Kanban.Devices.AppAttest`). The two
-      share a per-device rate limit (`:device_attestation`). A refused statement
-      is always the same 422, whatever was wrong with it.
+      what answers it and marks the device as a real one running the real app:
+      Apple's statement from an iPhone or iPad (W3449,
+      `Kanban.Devices.AppAttest`), and Google's integrity token from an Android
+      device (W3450, `Kanban.Devices.PlayIntegrity`). The two routes share a
+      per-device rate limit (`:device_attestation`). A refused answer is always
+      the same 422, whatever was wrong with it. An Android device gets a 503
+      when Google cannot be asked, and from both routes a 422 of its own when
+      this server has no settings for Google's check.
 
   It runs behind the `:device_api` pipeline, so `:current_scope` and
   `:current_device` come from `KanbanWeb.Plugs.AuthenticateDeviceToken`.
@@ -80,7 +84,7 @@ defmodule KanbanWeb.API.Me.DeviceController do
     end
   end
 
-  # `opts` is Kanban.Devices.AppAttest's, for tests that call this function
+  # `opts` is that of the device's own check, for tests that call this function
   # themselves: the router always calls the two-argument one.
   def attest(conn, params, opts \\ []) do
     %{current_scope: scope, current_device: device} = conn.assigns

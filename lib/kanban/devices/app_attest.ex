@@ -101,7 +101,7 @@ defmodule Kanban.Devices.AppAttest do
   def attest(%Scope{}, %Device{}, _params, _opts), do: {:error, :not_found}
 
   defp prove(device, params, now, opts) do
-    with :ok <- not_attested_yet(device),
+    with :ok <- Attestation.unchecked(device),
          {:ok, sent} <- read(params) do
       check_statement(device, sent, now, opts)
     end
@@ -146,9 +146,6 @@ defmodule Kanban.Devices.AppAttest do
     end
   end
 
-  defp not_attested_yet(%Device{attestation_kind: nil}), do: :ok
-  defp not_attested_yet(%Device{}), do: {:error, :already_attested}
-
   # Base64 can spell one key id in two ways, so the bytes are what counts.
   defp read(%{"challenge" => challenge, "key_id" => key_id, "attestation" => attestation})
        when is_binary(challenge) and is_binary(key_id) and is_binary(attestation) do
@@ -192,30 +189,14 @@ defmodule Kanban.Devices.AppAttest do
     end
   end
 
-  # The row is locked, so of two proofs of one device the second finds the first.
-  defp keep(%Device{id: id}, %{key_id: key_id, now: now}, proof) do
-    Repo.transact(fn ->
-      from(d in Device, where: d.id == ^id, lock: "FOR UPDATE")
-      |> Repo.one()
-      |> mark(key_id, proof, now)
-    end)
-  end
+  defp keep(device, %{key_id: key_id, now: now}, proof) do
+    own_fields = [
+      app_attest_key_id: Base.encode64(key_id),
+      app_attest_public_key: Base.url_encode64(proof.public_key, padding: false),
+      app_attest_counter: 0
+    ]
 
-  defp mark(nil, _key_id, _proof, _now), do: {:error, :revoked}
-  defp mark(%Device{revoked_at: %DateTime{}}, _key_id, _proof, _now), do: {:error, :revoked}
-
-  defp mark(%Device{} = device, key_id, proof, now) do
-    with :ok <- not_attested_yet(device) do
-      own_fields = [
-        app_attest_key_id: Base.encode64(key_id),
-        app_attest_public_key: Base.url_encode64(proof.public_key, padding: false),
-        app_attest_counter: 0
-      ]
-
-      device
-      |> Attestation.passed_changeset(:app_attest, proof.environment, own_fields, now)
-      |> Repo.update()
-    end
+    Attestation.keep(device, :app_attest, proof.environment, own_fields, now)
   end
 
   # What the device proved the first time, for its later signatures.

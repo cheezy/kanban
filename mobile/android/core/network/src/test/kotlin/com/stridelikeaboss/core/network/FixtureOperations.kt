@@ -68,7 +68,7 @@ internal object FixtureOperations {
                 FixtureCall(MeTaskAttachmentResponse.serializer()) { attachPhotoToMyTask(1, File("example.jpg")) },
             "attestMyDevice" to
                 FixtureCall(UserDeviceResponse.serializer()) {
-                    attestMyDevice(DeviceAttestationRequest(challenge = "c", keyId = "k", attestation = "a"))
+                    attestMyDevice(DeviceAttestationRequest(challenge = "c", integrityToken = "t"))
                 },
             "captureMyTask" to
                 FixtureCall(MeTaskDetailResponse.serializer()) {

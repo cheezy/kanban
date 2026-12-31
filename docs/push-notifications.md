@@ -529,13 +529,15 @@ Pigeon and Goth keep the APNs key and the service account's private key in
 their own processes and start arguments, and OTP can print those in crash and
 supervisor reports. `Kanban.Push.LogRedaction` adds a `:logger` filter at boot
 that replaces each line of either key's body with
-`[REDACTED push credential]` in every warning-or-worse log event. A body
+`[REDACTED credential]` in every warning-or-worse log event. It does the same
+for the key of the service account that
+[checks Android devices](android-release.md#7-turn-on-play-integrity). A body
 line shorter than 16 characters, such as the short last line of an Apple
 `.p8` key, is too short to redact wherever it appears, since ordinary text
 could hold it, so it is replaced together with the line next to it, joined
 by a line break, an escaped `\n` or nothing; wherever the key itself is
-logged, that line is redacted too. It adds nothing when no push credentials
-are configured. `Kanban.Push.Supervisor`'s
+logged, that line is redacted too. It adds nothing when none of these keys
+is configured. `Kanban.Push.Supervisor`'s
 own child specs never hold a credential: each child reads the credentials when
 it starts.
 

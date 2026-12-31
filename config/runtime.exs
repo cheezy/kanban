@@ -131,8 +131,9 @@ config :kanban,
 # App links (W2764): the ids KanbanWeb.AppLinksController lists in
 # /.well-known/apple-app-site-association and /.well-known/assetlinks.json,
 # documented in docs/universal-links.md. Kanban.Devices.AppAttest checks an
-# iPhone or iPad against the same two iOS ids (W3449). Every value is public
-# (no key or secret belongs here):
+# iPhone or iPad against the same two iOS ids (W3449), and
+# Kanban.Devices.PlayIntegrity an Android device against the same package and
+# certificates (W3450). Every value is public (no key or secret belongs here):
 #
 #   STRIDE_IOS_TEAM_ID                the 10-character Apple team id
 #   STRIDE_IOS_BUNDLE_ID              the iOS app's bundle id
@@ -232,6 +233,51 @@ end
 
 # End of the app links block (test/kanban_web/app_links_runtime_config_test.exs
 # cuts out and runs everything from its first comment line to this one)
+
+# Google's Play Integrity (W3450), documented in docs/android-release.md: how
+# Kanban.Devices.PlayIntegrity has Google decode what an Android device proves
+# itself with. Read only in production, so dev and test never ask Google,
+# whatever the shell exports. Unset, the check is off and nothing else changes.
+#
+#   PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON  the JSON key file of a service account
+#                                        that does nothing else, in the Google
+#                                        Cloud project linked in Play Console
+#
+# It needs the Android app links variables above, because the check compares
+# the app's package and certificates with theirs. Without them, or with a value
+# that is not a service account's key, the boot stops with an error that names
+# the variable and never prints its value.
+if config_env() == :prod do
+  if play_integrity_json = app_link_value.("PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON") do
+    app_links[:android_package] ||
+      raise "PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON is set but STRIDE_ANDROID_PACKAGE and " <>
+              "STRIDE_ANDROID_CERT_FINGERPRINTS are not; set all three (see docs/android-release.md)."
+
+    # pem_decode/1 raises for a key cut off before its END line, with the key's
+    # lines in the stack frame, so its error never reaches the boot output.
+    private_key? = fn key ->
+      try do
+        match?([{:PrivateKeyInfo, _der, :not_encrypted}], :public_key.pem_decode(key))
+      rescue
+        _error -> false
+      end
+    end
+
+    with {:ok,
+          %{"type" => "service_account", "client_email" => email, "private_key" => key} = account}
+         when is_binary(email) and is_binary(key) <- JSON.decode(play_integrity_json),
+         true <- private_key?.(key) do
+      config :kanban, Kanban.Devices.PlayIntegrity, service_account: account
+    else
+      _not_a_service_account ->
+        raise "PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON must be the JSON key file of a Google " <>
+                "service account. Its value is not shown here."
+    end
+  end
+end
+
+# End of the Play Integrity block (test/kanban/devices/play_integrity_runtime_config_test.exs
+# cuts out and runs everything from the app links block to this line)
 
 # Umami analytics (W2897): KanbanWeb.Analytics renders the Umami tracker on
 # the pages that opt in, and KanbanWeb.Plugs.CspNonce allows its two origins,
@@ -1138,7 +1184,16 @@ if config_env() == :prod do
   if apns_credentials do
     key = String.replace(apns_credentials[:key], ["\\r\\n", "\\n"], "\n")
 
-    match?([{:PrivateKeyInfo, _der, :not_encrypted}], :public_key.pem_decode(key)) ||
+    # pem_decode/1 raises for a key cut off before its END line, with the key's
+    # lines in the stack frame, so its error never reaches the boot output.
+    private_key? =
+      try do
+        match?([{:PrivateKeyInfo, _der, :not_encrypted}], :public_key.pem_decode(key))
+      rescue
+        _error -> false
+      end
+
+    private_key? ||
       raise "APNS_KEY must be the contents of an APNs .p8 auth key file. " <>
               "Its value is not shown here."
 

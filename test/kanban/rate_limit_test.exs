@@ -390,6 +390,20 @@ defmodule Kanban.RateLimitTest do
     end
   end
 
+  describe ":play_integrity surface (identity-only)" do
+    test "allows 20 tokens a day for each user" do
+      user = "user:#{System.unique_integer([:positive])}"
+      other = "user:#{System.unique_integer([:positive])}"
+
+      denied =
+        Enum.reject(1..20, fn _ -> RateLimit.check(:play_integrity, identity: user) == :ok end)
+
+      assert denied == []
+      assert {:error, {:rate_limited, _}} = RateLimit.check(:play_integrity, identity: user)
+      assert :ok = RateLimit.check(:play_integrity, identity: other)
+    end
+  end
+
   describe "telemetry" do
     @denied [:kanban, :rate_limit, :denied]
 

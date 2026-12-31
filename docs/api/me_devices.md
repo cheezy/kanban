@@ -2,7 +2,7 @@
 
 The routes the Stride mobile apps use to list, sign out and revoke a person's
 devices, to keep the current device's push token, locale and time zone up to
-date, and to prove that an iPhone or iPad runs the real app ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §7.10,
+date, and to prove that a device runs the real app ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §7.10,
 §9.5, §16).
 
 | Method | Path | What it does |
@@ -11,7 +11,7 @@ date, and to prove that an iPhone or iPad runs the real app ([design](../plans/N
 | PUT | `/api/me/devices/current` | Updates the device making the request |
 | DELETE | `/api/me/devices/current` | Signs the device making the request out |
 | POST | `/api/me/devices/current/attestation_challenge` | Gives the device a one-time challenge for its check |
-| POST | `/api/me/devices/current/attestation` | Checks Apple's statement about the device |
+| POST | `/api/me/devices/current/attestation` | Checks what the device proves itself with: Apple's statement or Google's integrity token |
 | DELETE | `/api/me/devices/:id` | Revokes one of the person's devices |
 
 These are not agent endpoints. Agents keep using the routes in the
@@ -135,20 +135,35 @@ Errors:
 
 ## Check a device
 
-An iPhone or iPad can prove that the real Stride app is running on a real Apple
-device, with Apple's
-[App Attest](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server).
-The check is optional. A device that never sends one, or whose check is refused,
-works as before: signing in and approving do not read the result.
+A device can prove that the real Stride app is running on a real device: an
+iPhone or iPad with Apple's
+[App Attest](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server),
+and an Android device with Google's
+[Play Integrity](https://developer.android.com/google/play/integrity/classic).
+The check is optional. A device that never sends one, or whose check is refused
+or cannot be made, works as before: signing in and approving do not read the
+result.
 
-1. The app asks for a challenge with
-   `POST /api/me/devices/current/attestation_challenge`.
-2. It makes a key with `generateKey`, which returns the key's id.
-3. It calls `attestKey` with that id and a `clientDataHash`, the SHA-256 of the
+Both start with a challenge from
+`POST /api/me/devices/current/attestation_challenge` and end with
+`POST /api/me/devices/current/attestation`. The device's own platform, which it
+gave when it signed in, decides which check it is.
+
+On an iPhone or iPad:
+
+1. The app makes a key with `generateKey`, which returns the key's id.
+2. It calls `attestKey` with that id and a `clientDataHash`, the SHA-256 of the
    challenge's text in UTF-8, exactly as the server sent it. Hash the text, not
    the bytes the base64url stands for.
-4. It sends the challenge, the key's id and Apple's statement to
-   `POST /api/me/devices/current/attestation`.
+3. It sends the challenge, the key's id and Apple's statement.
+
+On an Android device:
+
+1. The app makes a classic request for an integrity token, with `setNonce` and
+   the challenge's text, exactly as the server sent it. A standard request, with
+   `setRequestHash`, is refused.
+2. It sends the challenge and the token as Google Play returned it. The app
+   cannot read the token: the server has Google decode it.
 
 A device passes the check once per sign-in. Signing in again makes a new device,
 which starts unchecked.
@@ -170,20 +185,31 @@ The challenge is 43 characters of unpadded base64url. It is valid for 5 minutes,
 works once, and only for the device that asked for it. Stride keeps only its
 SHA-256 hash.
 
+An Android device on a server without
+[Google's settings](../android-release.md#7-turn-on-play-integrity) gets no
+challenge:
+
+- `422 {"error": "attestation_not_enabled", "message": "This server cannot check this device."}`
+
+The app then leaves the check out, asks Google Play for nothing and carries on.
+
 ### POST /api/me/devices/current/attestation
 
-The body has three strings, all required:
+The body has the challenge and the strings of the device's own platform, all
+required for it:
 
-| Key | Value |
-|---|---|
-| `challenge` | The challenge, as the server sent it |
-| `key_id` | The key's id, as `generateKey` returned it: 32 bytes in padded base64 |
-| `attestation` | The statement `attestKey` returned, in padded base64, at most 16 KiB before encoding |
+| Key | Platform | Value |
+|---|---|---|
+| `challenge` | Both | The challenge, as the server sent it |
+| `key_id` | iPhone and iPad | The key's id, as `generateKey` returned it: 32 bytes in padded base64 |
+| `attestation` | iPhone and iPad | The statement `attestKey` returned, in padded base64, at most 16 KiB before encoding |
+| `integrity_token` | Android | The integrity token, as Google Play returned it |
 
 `200 OK` returns the device in the shape `GET /api/me/devices` uses, with
-`attestation_kind` `"app_attest"` and the time of the check.
+`attestation_kind` `"app_attest"` or `"play_integrity"` and the time of the
+check.
 
-The server follows
+**Apple's statement.** The server follows
 [Apple's steps](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server):
 the certificate chain up to Apple's App Attest root, the challenge, the key's id,
 the app id, a counter of 0 and the environment. The app id is the team and
@@ -194,28 +220,59 @@ Apple's production environment, so a build signed for development is refused
 there. Stride keeps the key's id, its public key and a counter, never the
 statement.
 
+**Google's integrity token.** The server sends the token to Google, which
+answers with its verdict, and takes it only when all of this holds:
+
+- Google Play knows this version of the app (`PLAY_RECOGNIZED`). An app that was
+  changed, or was not installed from Google Play, is refused.
+- The app that was checked, and the one that asked, has the package name of the
+  [app's own links](../universal-links.md#environment-variables), and is signed
+  with their certificates only.
+- The device passes Google's check (`MEETS_DEVICE_INTEGRITY`). Its basic check
+  alone is not enough, and neither is an emulator's.
+- The nonce is this challenge.
+- Google Play made the token at most 5 minutes ago, as long as a challenge
+  lives. Exactly 5 minutes passes, and a time up to a minute ahead of the
+  server's clock does too.
+- It is not a test response set for a tester in the Play Console.
+
+A verdict with a missing part is refused. Stride keeps that the device passed
+and when, and never the token or Google's verdict.
+
 Errors:
 
 - `409 {"error": "already_attested", "message": "This device was already checked."}`
-  when the device passed the check before. Nothing changes, and its first key
-  stays. Of two statements sent at the same moment, one is kept and the other gets
-  this answer.
+  when the device passed the check before. Nothing changes, and its first check
+  stays. Of two sent at the same moment, one is kept and the other gets this
+  answer.
 - `422 {"error": "attestation_refused", "message": "This device could not be checked."}`
-  when a value is missing or the statement does not hold. The answer never says
-  which step failed, and the message is in the device's language. A statement that
-  was checked has used its challenge up, so ask for a new one, and make a new key,
-  before trying again.
+  when a value is missing or what was sent does not hold. The answer never says
+  which step failed, and the message is in the device's language. What was
+  checked has used its challenge up, so ask for a new one, and make a new key or
+  ask for a new token, before trying again.
+- `422 {"error": "attestation_not_enabled", "message": "This server cannot check this device."}`
+  for an Android device on a server without
+  [Google's settings](../android-release.md#7-turn-on-play-integrity). Nothing
+  changes, and the challenge stays unused.
+- `503 {"error": "attestation_unavailable", "message": "This device cannot be checked right now. Please try again later."}`
+  for an Android device, when Google does not answer in time, answers with an
+  error or refuses the server's account. The device stays as it was. The
+  challenge is used up, so that one challenge never has two tokens decoded: try
+  again later with a new challenge and a new token.
 - `413` when the body is over 32 KiB (32,768 bytes). It is refused before it is
   read in full ([the body](README.md#400-for-a-malformed-query-string-or-body)).
 - `429 {"error": "rate_limited", "message": "Too many requests. Try again later."}`
   with `retry-after`, past 10 requests a minute from one device to the two routes
-  together.
+  together, or past 20 integrity tokens a day from one person's Android devices.
+  The second has used the challenge up too.
 - `401 {"error": "Invalid access token"}` when the device was revoked while the
   request was in flight.
 
 Each refusal writes one line to the server's log with its reason, such as
-`App Attest refused: app_id`, and never the statement, the key or the
-challenge.
+`App Attest refused: app_id` or `Play Integrity refused: device`, and never the
+statement, the key, the token, Google's verdict or the challenge. A check Google
+did not answer writes `Play Integrity unavailable:` and
+[what failed](../android-release.md#7-turn-on-play-integrity).
 
 ## DELETE /api/me/devices/current
 

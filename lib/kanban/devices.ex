@@ -29,10 +29,10 @@ defmodule Kanban.Devices do
       `revoke_member_device/3`, `revoke_all_for_member/3`);
       `Kanban.Devices.Activity` records when a device was last seen
       (`touch_last_seen/2`);
-    * `Kanban.Devices.AppAttest` checks that an iPhone or iPad runs the real app
-      (`attestation_challenge/2`, `attest/4`), and
-      `Kanban.Devices.Attestation` says whether a device passed
-      (`attested?/1`).
+    * `Kanban.Devices.AppAttest` checks that an iPhone or iPad runs the real app,
+      and `Kanban.Devices.PlayIntegrity` that an Android device does
+      (`attestation_challenge/2`, `attest/4`); `Kanban.Devices.Attestation` says
+      whether a device passed (`attested?/1`).
 
   The rules:
 
@@ -91,6 +91,7 @@ defmodule Kanban.Devices do
   alias Kanban.Devices.Issuance
   alias Kanban.Devices.Lookup
   alias Kanban.Devices.MemberDevices
+  alias Kanban.Devices.PlayIntegrity
   alias Kanban.Devices.RefreshTokens
   alias Kanban.Devices.Revocation
   alias Kanban.Organizations
@@ -341,15 +342,33 @@ defmodule Kanban.Devices do
   def update_current(%Scope{} = scope, %Device{} = device, attrs, now \\ DateTime.utc_now()),
     do: CurrentDevice.update(scope, device, attrs, truncate(now))
 
-  @doc "Gives the scope user's `device` a one-time challenge to prove itself with."
+  @doc """
+  Gives the scope user's `device` a one-time challenge to prove itself with. An
+  Android device on a server without Google's settings gets
+  `{:error, :attestation_not_enabled}`.
+  """
   @spec attestation_challenge(Scope.t(), Device.t()) ::
-          {:ok, AttestationChallenges.issued()} | {:error, :not_found}
-  defdelegate attestation_challenge(scope, device), to: AppAttest, as: :challenge
+          {:ok, AttestationChallenges.issued()} | {:error, :attestation_not_enabled | :not_found}
+  def attestation_challenge(%Scope{} = scope, %Device{platform: :android} = device),
+    do: PlayIntegrity.challenge(scope, device)
 
-  @doc "Checks Apple's statement about `device`. See `Kanban.Devices.AppAttest.attest/4`."
+  def attestation_challenge(%Scope{} = scope, %Device{} = device),
+    do: AppAttest.challenge(scope, device)
+
+  @doc """
+  Checks what `device` sent to prove itself: Google's integrity token from an
+  Android device (`Kanban.Devices.PlayIntegrity.attest/4`), and Apple's statement
+  from any other (`Kanban.Devices.AppAttest.attest/4`).
+  """
   @spec attest(Scope.t(), Device.t(), map(), keyword()) ::
-          {:ok, Device.t()} | {:error, AppAttest.attest_error()}
-  defdelegate attest(scope, device, params, opts \\ []), to: AppAttest
+          {:ok, Device.t()} | {:error, AppAttest.attest_error() | PlayIntegrity.attest_error()}
+  def attest(scope, device, params, opts \\ [])
+
+  def attest(%Scope{} = scope, %Device{platform: :android} = device, params, opts),
+    do: PlayIntegrity.attest(scope, device, params, opts)
+
+  def attest(%Scope{} = scope, %Device{} = device, params, opts),
+    do: AppAttest.attest(scope, device, params, opts)
 
   @doc "Whether `device` proved it is a real app on a real device, by any check."
   @spec attested?(Device.t()) :: boolean()

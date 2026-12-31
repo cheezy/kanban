@@ -5,10 +5,11 @@ defmodule Kanban.Push.LogRedactionTest do
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog
+  import Kanban.PlayIntegrityFixtures
 
   alias Kanban.Push.LogRedaction
 
-  @redacted "[REDACTED push credential]"
+  @redacted "[REDACTED credential]"
 
   # A real, freshly generated P-256 key in the PKCS#8 PEM shape of an APNs .p8
   # file. It is made in the test and never leaves it.
@@ -72,6 +73,14 @@ defmodule Kanban.Push.LogRedactionTest do
     test "nothing is configured in test, so nothing would be redacted" do
       assert LogRedaction.configured_fragments() == []
       assert LogRedaction.install() == :ok
+    end
+
+    test "the key of the account that checks Android devices is redacted too (W3450)" do
+      account = service_account_fixture()
+      enable_play_integrity(account)
+
+      assert LogRedaction.configured_fragments() == LogRedaction.fragments(account["private_key"])
+      refute LogRedaction.configured_fragments() == []
     end
   end
 

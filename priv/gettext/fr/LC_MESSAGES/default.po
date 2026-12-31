@@ -23816,3 +23816,13 @@ msgstr "Cet appareil n'a pas pu être vérifié."
 #, elixir-autogen, elixir-format
 msgid "This device was already checked."
 msgstr "Cet appareil a déjà été vérifié."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device cannot be checked right now. Please try again later."
+msgstr "Cet appareil ne peut pas être vérifié pour le moment. Veuillez réessayer plus tard."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This server cannot check this device."
+msgstr "Ce serveur ne peut pas vérifier cet appareil."

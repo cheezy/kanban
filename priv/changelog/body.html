@@ -19,6 +19,22 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>An Android device can prove it runs the real Stride app.</strong>
+              For version 1.1 of the apps,
+              <code>POST /api/me/devices/current/attestation</code> now also takes an
+              integrity token from Google Play, and Stride has Google check it. A
+              changed app, a device that fails Google's check, and an old or reused
+              token are refused. When Google cannot be reached, the device stays as it
+              was and the app is told to try later. The check is optional: a device
+              that never sends one, or whose check is refused, signs in and approves as
+              before. Stride keeps that the device passed and when, never the token or
+              Google's answer. The check is off until a deployment sets
+              <code>PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON</code>. The app's messages are
+              translated in all seven languages. <code>docs/api/me_devices.md</code>
+              describes the check and <code>docs/android-release.md</code> how to turn
+              it on.
+            </li>
+            <li>
               <strong>An iPhone or iPad can prove it runs the real Stride app.</strong>
               For version 1.1 of the apps,
               <code>POST /api/me/devices/current/attestation_challenge</code> gives a

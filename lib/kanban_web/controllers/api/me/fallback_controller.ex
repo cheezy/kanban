@@ -77,10 +77,15 @@ defmodule KanbanWeb.API.Me.FallbackController do
     * the device check (W3449): `:attestation_refused`, a statement that did not
       hold, is `422 {"error": "attestation_refused", "message"}` and never says
       which step failed; `:already_attested`, a device that already passed, is
-      `409 {"error": "already_attested", "message"}` (`Error` both), with the
-      message in the device's language.
+      `409 {"error": "already_attested", "message"}`. From an Android device
+      only (W3450): `:attestation_not_enabled`, a server without Google's
+      settings, is `422 {"error": "attestation_not_enabled", "message"}`, and
+      `:attestation_unavailable`, a check Google did not answer, is
+      `503 {"error": "attestation_unavailable", "message"}`. All are `Error`,
+      with the message in the device's language.
     * `{:rate_limited, retry_after_ms}`, the per-device limit of the app's
-      approvals, photo uploads, file downloads and device checks, is `429 {"error":
+      approvals, photo uploads, file downloads and device checks, or the daily
+      limit of a person's Android device checks, is `429 {"error":
       "rate_limited", "message": message}` (`Error`) with a `retry-after`
       header in seconds.
 
@@ -307,6 +312,26 @@ defmodule KanbanWeb.API.Me.FallbackController do
       error: "attestation_refused",
       message: in_device_locale(conn, fn -> gettext("This device could not be checked.") end)
     })
+  end
+
+  def call(conn, {:error, :attestation_not_enabled}) do
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{
+      error: "attestation_not_enabled",
+      message: in_device_locale(conn, fn -> gettext("This server cannot check this device.") end)
+    })
+  end
+
+  def call(conn, {:error, :attestation_unavailable}) do
+    message =
+      in_device_locale(conn, fn ->
+        gettext("This device cannot be checked right now. Please try again later.")
+      end)
+
+    conn
+    |> put_status(:service_unavailable)
+    |> json(%{error: "attestation_unavailable", message: message})
   end
 
   def call(conn, {:error, :already_attested}) do

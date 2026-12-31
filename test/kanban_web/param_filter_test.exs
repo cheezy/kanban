@@ -62,8 +62,9 @@ defmodule KanbanWeb.ParamFilterTest do
     assert filtered["name"] == "SIEM"
   end
 
-  test "the app's own setting discards what a device proves itself with (W3449)" do
+  test "the app's own setting discards what a device proves itself with (W3449, W3450)" do
     sent = %{
+      "integrity_token" => "token",
       "attestation" => "statement",
       "key_id" => "key",
       "challenge" => "text",
@@ -71,6 +72,7 @@ defmodule KanbanWeb.ParamFilterTest do
     }
 
     assert ParamFilter.filter(sent) == %{
+             "integrity_token" => "[FILTERED]",
              "attestation" => "[FILTERED]",
              "key_id" => "[FILTERED]",
              "challenge" => "[FILTERED]",

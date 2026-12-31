@@ -1,7 +1,7 @@
 defmodule Kanban.Devices.AttestationChallenges do
   @moduledoc """
   The one-time challenges a device answers when it proves it is a real app on a
-  real device (`Kanban.Devices.AppAttest`).
+  real device (`Kanban.Devices.AppAttest`, `Kanban.Devices.PlayIntegrity`).
 
   A challenge is 32 random bytes from the server, sent once as unpadded
   base64url. It belongs to the device it was given to, works once and expires

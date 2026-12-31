@@ -1586,12 +1586,12 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert String.length(example) == String.length(issued.challenge)
     end
 
-    test "the statement's three fields are all required", %{spec: spec} do
+    test "the challenge is required, and the rest is each platform's own", %{spec: spec} do
       assert spec["components"]["schemas"]["DeviceAttestationRequest"]["required"] ==
-               ~w(challenge key_id attestation)
+               ~w(challenge)
 
       assert schema_keys(spec, "DeviceAttestationRequest") ==
-               MapSet.new(~w(challenge key_id attestation))
+               MapSet.new(~w(challenge key_id attestation integrity_token))
     end
 
     test "the key id's limit is the length of a key id in base64", %{spec: spec} do
@@ -1609,8 +1609,27 @@ defmodule KanbanWeb.API.OpenApiContractTest do
     end
 
     test "the refusals' examples are what the person API answers", %{spec: spec} do
-      assert render_refusal(:attestation_refused) == {422, attest_example(spec, "422")}
+      unprocessable = attest_responses(spec)["422"]["content"]["application/json"]["examples"]
+
+      assert render_refusal(:attestation_refused) ==
+               {422, unprocessable["attestationRefused"]["value"]}
+
+      assert render_refusal(:attestation_not_enabled) ==
+               {422, unprocessable["attestationNotEnabled"]["value"]}
+
       assert render_refusal(:already_attested) == {409, attest_example(spec, "409")}
+      assert render_refusal(:attestation_unavailable) == {503, attest_example(spec, "503")}
+    end
+
+    test "the challenge route documents a server without Google's settings", %{spec: spec} do
+      example =
+        get_in(
+          spec,
+          ["paths", @attest_path <> "_challenge", "post", "responses", "422"] ++
+            ~w(content application/json example)
+        )
+
+      assert render_refusal(:attestation_not_enabled) == {422, example}
     end
 
     test "a body over the limit has the documented size and answer", %{spec: spec} do

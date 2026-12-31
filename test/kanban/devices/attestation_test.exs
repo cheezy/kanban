@@ -37,6 +37,59 @@ defmodule Kanban.Devices.AttestationTest do
     end)
   end
 
+  describe "unchecked/1" do
+    test "holds until a device passes a check of either kind", ctx do
+      {:ok, apple} = pass(device_fixture(ctx.scope), :app_attest, :production, @apple_fields)
+      {:ok, google} = pass(device_fixture(ctx.scope), :play_integrity, :production, [])
+
+      assert Attestation.unchecked(ctx.device) == :ok
+      assert Attestation.unchecked(apple) == {:error, :already_attested}
+      assert Attestation.unchecked(google) == {:error, :already_attested}
+    end
+  end
+
+  describe "keep/5" do
+    defp keep(device, kind \\ :play_integrity, own_fields \\ []),
+      do: Attestation.keep(device, kind, :production, own_fields, @now)
+
+    test "stores the check with the fields only it has", ctx do
+      assert {:ok, %Device{}} = keep(ctx.device, :app_attest, @apple_fields)
+
+      assert %Device{
+               attestation_kind: :app_attest,
+               attestation_checked_at: @now,
+               attestation_environment: :production,
+               app_attest_key_id: "fixture-key-id"
+             } = Repo.get!(Device, ctx.device.id)
+    end
+
+    test "a second check of one device finds the first, whichever kind it is", ctx do
+      {:ok, _device} = keep(ctx.device)
+
+      # ctx.device was read before the first check was stored.
+      assert keep(ctx.device) == {:error, :already_attested}
+      assert keep(ctx.device, :app_attest, @apple_fields) == {:error, :already_attested}
+      assert Repo.get!(Device, ctx.device.id).attestation_kind == :play_integrity
+    end
+
+    test "a device revoked or deleted meanwhile is not marked", ctx do
+      gone = device_fixture(ctx.scope)
+      Repo.delete!(gone)
+      {:ok, _device} = Devices.revoke_device(ctx.scope, ctx.device)
+
+      assert keep(ctx.device) == {:error, :revoked}
+      assert keep(gone) == {:error, :revoked}
+      assert is_nil(Repo.get!(Device, ctx.device.id).attestation_kind)
+    end
+
+    test "an Apple key another device has is an error changeset", ctx do
+      {:ok, _device} = keep(ctx.device, :app_attest, @apple_fields)
+
+      assert {:error, %Ecto.Changeset{errors: [app_attest_key_id: _taken]}} =
+               keep(device_fixture(ctx.scope), :app_attest, @apple_fields)
+    end
+  end
+
   describe "passed?/1" do
     test "a device that never sent a check did not pass", ctx do
       refute Attestation.passed?(ctx.device)

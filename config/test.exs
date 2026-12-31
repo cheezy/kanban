@@ -226,6 +226,12 @@ config :kanban, Kanban.Imports.Sources.JiraCloud.Client,
   req_options: [plug: {Req.Test, Kanban.Imports.Sources.JiraCloud.Client}],
   resolver: {Kanban.ImportsFixtures, :resolve}
 
+# Google's Play Integrity (W3450): both of its requests go to a Req.Test stub.
+# No service account is set, so the check is off until a test sets one with
+# Kanban.PlayIntegrityFixtures.
+config :kanban, Kanban.Devices.PlayIntegrity,
+  req_options: [plug: {Req.Test, Kanban.Devices.PlayIntegrity}]
+
 # Kanban.PinnedHttp keeps a caller's :plug only when this is set (D502), so
 # tests can stub with Req.Test; no other environment sets it, because a
 # function plug can send to an address the URL check did not approve.

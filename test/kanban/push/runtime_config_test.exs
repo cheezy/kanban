@@ -115,6 +115,22 @@ defmodule Kanban.Push.RuntimeConfigTest do
     refute error.message =~ "not-a-key-value"
   end
 
+  test "an APNs key cut off before its last line is not in the error or its stack", ctx do
+    [begin, body | _rest] = String.split(p8_pem(), "\n")
+    put_apns(%{"APNS_KEY" => "#{begin}\n#{body}"})
+
+    {error, stack} =
+      try do
+        read(ctx.path)
+      rescue
+        error -> {error, __STACKTRACE__}
+      end
+
+    assert %RuntimeError{} = error
+    assert Exception.message(error) =~ "APNS_KEY must be the contents"
+    refute inspect({error, stack}, limit: :infinity, printable_limit: :infinity) =~ body
+  end
+
   test "a malformed key id or team id stops the boot", %{path: path} do
     put_apns(%{"APNS_TEAM_ID" => "team"})
 

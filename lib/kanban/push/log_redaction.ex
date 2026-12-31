@@ -1,28 +1,32 @@
 defmodule Kanban.Push.LogRedaction do
   @moduledoc """
-  Keeps the push credentials out of the log.
+  Keeps the push credentials, and the key of the account that checks Android
+  devices, out of the log.
 
   Pigeon and Goth hold the APNs `.p8` key and the FCM service account's
   private key in their child-spec arguments and process state, and OTP prints
   both in supervisor and crash reports when a dispatcher worker or the token
-  server exits abnormally or fails to start. `install/0` adds a `:logger`
-  primary filter that replaces every line of either private key's body with
-  `#{inspect("[REDACTED push credential]")}` in each warning-or-worse event,
+  server exits abnormally or fails to start. `Kanban.Devices.PlayIntegrity`
+  hands its own service account's key to Goth inside a request, so the report of
+  a request that crashes could hold it. `install/0` adds a `:logger`
+  primary filter that replaces every line of each private key's body with
+  `#{inspect("[REDACTED credential]")}` in each warning-or-worse event,
   whether the event is still a report term or has already been translated to
   a string. A body line shorter than 16 characters, such as the last line of
   an Apple `.p8` key, is replaced together with the line next to it, so it is
   redacted wherever the key is logged but never on its own inside ordinary
   text (`fragments/1`).
 
-  It installs nothing when no push credentials are configured, which is
+  It installs nothing when none of these keys is configured, which is
   always the case in dev and test. See docs/push-notifications.md.
   """
 
+  alias Kanban.Devices.PlayIntegrity
   alias Kanban.Push.APNs
   alias Kanban.Push.FCM
 
   @filter_id :kanban_push_credentials
-  @redacted "[REDACTED push credential]"
+  @redacted "[REDACTED credential]"
   @levels [:warning, :error, :critical, :alert, :emergency]
 
   # A fragment shorter than this is not distinctive enough to redact on its
@@ -31,7 +35,7 @@ defmodule Kanban.Push.LogRedaction do
   @min_fragment 16
 
   @doc """
-  Adds the filter for the configured push keys. Returns `:ok`, also when no
+  Adds the filter for the configured keys. Returns `:ok`, also when no
   key is configured (nothing is added) or the filter is already installed.
   """
   @spec install() :: :ok
@@ -48,23 +52,20 @@ defmodule Kanban.Push.LogRedaction do
     end
   end
 
-  @doc "The redactable fragments of every configured push private key."
+  @doc "The redactable fragments of every configured private key."
   @spec configured_fragments() :: [String.t()]
   def configured_fragments do
-    apns_key =
-      case APNs.config() do
-        {:ok, config} -> config[:key]
-        {:error, :not_configured} -> nil
-      end
-
-    fcm_key =
-      case FCM.config() do
-        {:ok, config} -> get_in(config, [:service_account, "private_key"])
-        {:error, :not_configured} -> nil
-      end
-
-    [apns_key, fcm_key] |> Enum.flat_map(&fragments/1) |> Enum.uniq()
+    [
+      private_key(APNs.config(), [:key]),
+      private_key(FCM.config(), [:service_account, "private_key"]),
+      private_key(PlayIntegrity.config(), [:service_account, "private_key"])
+    ]
+    |> Enum.flat_map(&fragments/1)
+    |> Enum.uniq()
   end
+
+  defp private_key({:ok, config}, path), do: get_in(config, path)
+  defp private_key({:error, _not_configured}, _path), do: nil
 
   @doc """
   The fragments that redact every body line of a PEM private key, the base64

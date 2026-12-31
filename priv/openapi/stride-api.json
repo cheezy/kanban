@@ -2421,7 +2421,7 @@
       "post": {
         "operationId": "createMyDeviceAttestationChallenge",
         "summary": "Issue a single-use challenge for this device's check",
-        "description": "The first step of the device check, which proves that the real Stride app is running on a real iPhone or iPad. Returns a challenge valid for 5 minutes, usable once and bound to this device. Only its SHA-256 hash is stored. The app makes a key with Apple's App Attest, asks Apple to attest it with the SHA-256 of the challenge's text, and calls attestMyDevice. The check is optional: a device that never sends one works the same. Shares its rate limit with attestMyDevice. Takes a device access token only, and is never plan-gated. Human-readable reference: docs/api/me_devices.md.",
+        "description": "The first step of the device check, which proves that the real Stride app is running on a real device. Returns a challenge valid for 5 minutes, usable once and bound to this device. Only its SHA-256 hash is stored. On an iPhone or iPad the app makes a key with Apple's App Attest and asks Apple to attest it with the SHA-256 of the challenge's text. On an Android device it asks Google Play for an integrity token with the challenge's text as the nonce of a classic request. Either then calls attestMyDevice. The check is optional: a device that never sends one works the same. Shares its rate limit with attestMyDevice. Takes a device access token only, and is never plan-gated. Human-readable reference: docs/api/me_devices.md.",
         "tags": [
           "Mobile"
         ],
@@ -2466,6 +2466,25 @@
           "406": {
             "$ref": "#/components/responses/NotAcceptable"
           },
+          "422": {
+            "description": "attestation_not_enabled: an Android device asked, and this server has no settings for Google's check. Nothing changes; do not ask Google Play for a token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "attestation_not_enabled",
+                  "message": "This server cannot check this device."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
+          },
           "426": {
             "$ref": "#/components/responses/AppUpdateRequired"
           },
@@ -2479,8 +2498,8 @@
     "/api/me/devices/current/attestation": {
       "post": {
         "operationId": "attestMyDevice",
-        "summary": "Prove this is the real app on a real iPhone or iPad",
-        "description": "Checks Apple's App Attest statement about a key this device made, and marks the device as checked: attestation_kind and attestation_checked_at of the returned device. The clientDataHash the app hands to attestKey is the SHA-256 of the challenge's text, exactly as createMyDeviceAttestationChallenge returned it, in UTF-8. A statement that is checked uses the challenge up, whether it holds or not. A refused statement always gets the same 422, whatever was wrong with it, and changes nothing else: the person stays signed in and can approve. A device is checked once per sign-in; afterwards the answer is 409 and its first key stays. The server keeps the key's id, its public key and a counter, never the statement. Takes a device access token only, and is never plan-gated. Human-readable reference: docs/api/me_devices.md.",
+        "summary": "Prove this is the real app on a real device",
+        "description": "Checks what this device sends to prove itself, and marks the device as checked: attestation_kind and attestation_checked_at of the returned device. An iPhone or iPad sends key_id and attestation, Apple's App Attest statement about a key it made; the clientDataHash the app hands to attestKey is the SHA-256 of the challenge's text, exactly as createMyDeviceAttestationChallenge returned it, in UTF-8. An Android device sends integrity_token, which Google Play returned for a classic request with that text as its nonce; the server has Google decode it, and the app never can. An answer that is checked uses the challenge up, whether it holds or not. A refused answer always gets the same attestation_refused, whatever was wrong with it, and changes nothing else: the person stays signed in and can approve. A device is checked once per sign-in; afterwards the answer is 409 and its first check stays. The server keeps an Apple key's id, its public key and a counter, and never the statement or the token. Takes a device access token only, and is never plan-gated. Human-readable reference: docs/api/me_devices.md.",
         "tags": [
           "Mobile"
         ],
@@ -2563,15 +2582,25 @@
             }
           },
           "422": {
-            "description": "attestation_refused: the statement did not hold. The body never says which step failed. To try again, ask for a new challenge and make a new key.",
+            "description": "attestation_refused: the answer did not hold. The body never says which step failed. To try again, ask for a new challenge and make a new key or ask for a new token. attestation_not_enabled: an Android device sent a token, and this server has no settings for Google's check. Nothing changes, and the challenge stays unused.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
-                "example": {
-                  "error": "attestation_refused",
-                  "message": "This device could not be checked."
+                "examples": {
+                  "attestationRefused": {
+                    "value": {
+                      "error": "attestation_refused",
+                      "message": "This device could not be checked."
+                    }
+                  },
+                  "attestationNotEnabled": {
+                    "value": {
+                      "error": "attestation_not_enabled",
+                      "message": "This server cannot check this device."
+                    }
+                  }
                 }
               }
             },
@@ -2586,7 +2615,26 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests",
-            "description": "Rate limited: repeated authentication failures from this address, or more than 10 device check requests of both kinds together from this device in a minute. `retry-after` gives the seconds to wait."
+            "description": "Rate limited: repeated authentication failures from this address, or more than 10 device check requests of both kinds together from this device in a minute, or more than 20 integrity tokens in a day from this person's Android devices. `retry-after` gives the seconds to wait."
+          },
+          "503": {
+            "description": "attestation_unavailable: Google could not be asked about an Android device's token. The device stays as it was. The challenge is used up, so try again later with a new challenge and a new token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "attestation_unavailable",
+                  "message": "This device cannot be checked right now. Please try again later."
+                }
+              }
+            },
+            "headers": {
+              "cache-control": {
+                "$ref": "#/components/headers/PersonApiNoStore"
+              }
+            }
           }
         }
       }
@@ -10738,7 +10786,7 @@
               "play_integrity",
               null
             ],
-            "description": "Which check proved this is the real app on a real device: app_attest is Apple's, and play_integrity is Google's, which no device can pass yet. null until the device passes one."
+            "description": "Which check proved this is the real app on a real device: app_attest is Apple's, of an iPhone or iPad, and play_integrity is Google's, of an Android device. null until the device passes one."
           },
           "attestation_checked_at": {
             "type": [
@@ -10760,7 +10808,7 @@
         "properties": {
           "challenge": {
             "type": "string",
-            "description": "The challenge, shown once: 43 characters of unpadded URL-safe base64. Hash and send back this text as it is, never the bytes it stands for."
+            "description": "The challenge, shown once: 43 characters of unpadded URL-safe base64. Hash it (App Attest), hand it to Google Play as the nonce (Play Integrity) and send it back as this text, never as the bytes it stands for."
           },
           "expires_at": {
             "type": "string",
@@ -10781,11 +10829,9 @@
       },
       "DeviceAttestationRequest": {
         "type": "object",
-        "description": "Apple's statement about a key this device made, the key's id and the challenge it answers.",
+        "description": "What this device proves itself with, and the challenge it answers. An iPhone or iPad sends challenge, key_id and attestation; an Android device sends challenge and integrity_token. Without the fields of its own platform the answer is attestation_refused.",
         "required": [
-          "challenge",
-          "key_id",
-          "attestation"
+          "challenge"
         ],
         "properties": {
           "challenge": {
@@ -10795,12 +10841,16 @@
           "key_id": {
             "type": "string",
             "maxLength": 44,
-            "description": "The key's id, as DCAppAttestService's generateKey returned it: 32 bytes in padded base64."
+            "description": "iPhone and iPad only: the key's id, as DCAppAttestService's generateKey returned it: 32 bytes in padded base64."
           },
           "attestation": {
             "type": "string",
             "maxLength": 21848,
-            "description": "The attestation object attestKey returned, in padded base64: at most 16 KiB before encoding."
+            "description": "iPhone and iPad only: the attestation object attestKey returned, in padded base64: at most 16 KiB before encoding."
+          },
+          "integrity_token": {
+            "type": "string",
+            "description": "Android only: the integrity token Google Play returned, as it is. It must fit the body's limit of 32 KiB."
           }
         }
       },
