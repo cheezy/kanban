@@ -1833,6 +1833,185 @@ EOF],
     end
   end
 
+  describe "the tests that list what a changed module holds (W3449)" do
+    @device "lib/kanban/devices/device.ex"
+    @catalog "lib/kanban/telemetry/catalog/devices.ex"
+    @privacy_test "test/kanban_web/privacy_test.exs"
+    @one_field "defmodule Kanban.Devices.Device do\n  schema \"devices\" do\n    field :name, :string\n  end\nend\n"
+    @two_fields String.replace(
+                  @one_field,
+                  "  end\nend",
+                  "    field :kind, :string\n  end\nend"
+                )
+
+    setup ctx do
+      init_repo(ctx.root)
+      git!(ctx.root, ["checkout", "--quiet", "main"])
+
+      commit!(
+        ctx.root,
+        %{
+          @device => @one_field,
+          @catalog => "defmodule Kanban.Telemetry.Catalog.Devices do\nend\n",
+          @privacy_test => "assert Device.__schema__(:fields) == [:name]\n",
+          "test/kanban/board_test.exs" => "assert Board.__schema__(:fields) == [:name]\n",
+          "test/kanban/telemetry/emit_test.exs" => "emit\n",
+          "test/kanban/telemetry_test.exs" => "names\n"
+        },
+        "base"
+      )
+
+      git!(ctx.root, ["checkout", "--quiet", "-B", "W1"])
+      write_transcript(ctx, [])
+      :ok
+    end
+
+    test "refuse the completion and the task review until they ran, naming the command", ctx do
+      add_test_file(ctx, @device, @two_fields)
+
+      assert denied!(complete(ctx)) =~ "run `MIX_ENV=test mix test #{@privacy_test}` and fix"
+      assert denied!(review(ctx)) =~ "run `MIX_ENV=test mix test #{@privacy_test}` and fix"
+    end
+
+    test "are needed for a committed field, an untracked schema and a removed field", ctx do
+      commit!(ctx.root, %{@device => @two_fields}, "add a field")
+      assert denied!(complete(ctx)) =~ @privacy_test
+
+      commit!(ctx.root, %{@device => String.replace(@one_field, "field :name", "# name")}, "gone")
+      assert denied!(complete(ctx)) =~ @privacy_test
+
+      commit!(ctx.root, %{@device => @one_field}, "as it was")
+      assert complete(ctx) == nil
+
+      add_test_file(
+        ctx,
+        "lib/kanban/boards/board.ex",
+        String.replace(@one_field, "Device", "Board")
+      )
+
+      reason = denied!(complete(ctx))
+      assert reason =~ "test/kanban/board_test.exs"
+      refute reason =~ @privacy_test
+    end
+
+    for {name, command} <- [
+          {"the file", "MIX_ENV=test mix test test/kanban_web/privacy_test.exs"},
+          {"its folder", "cd /p && MIX_ENV=test mix test test/other_test.exs test/kanban_web/"},
+          {"every test", "MIX_ENV=test mix test > $LOG 2>&1"},
+          {"the partitioned suite", "bash test/partitioned_test.sh --warnings-as-errors"}
+        ] do
+      test "are satisfied by a run of #{name} since the change", ctx do
+        add_test_file(ctx, @device, @two_fields)
+        write_transcript(ctx, [bash_call(ctx, unquote(command), 0)])
+        assert complete(ctx) == nil
+      end
+    end
+
+    for {name, command} <- [
+          {"one line of the file", "mix test test/kanban_web/privacy_test.exs:12"},
+          {"the failed tests only", "mix test --failed"},
+          {"another file", "mix test test/kanban/board_test.exs"},
+          {"a folder whose name only starts alike", "mix test test/kanban_web/privacy"},
+          {"a variable", "mix test $FILES"},
+          {"a search for the words", "grep -rn 'mix test' test/kanban_web/privacy_test.exs"}
+        ] do
+      test "are not satisfied by #{name}", ctx do
+        add_test_file(ctx, @device, @two_fields)
+        write_transcript(ctx, [bash_call(ctx, unquote(command), 0)])
+        assert denied!(complete(ctx)) =~ @privacy_test
+      end
+    end
+
+    test "must have run after the change, and may have run in a subagent", ctx do
+      add_test_file(ctx, @device, @two_fields)
+      write_transcript(ctx, [bash_call(ctx, "mix test #{@privacy_test}", -200)])
+      assert denied!(complete(ctx)) =~ @privacy_test
+
+      ctx
+      |> subagent_transcript("runner")
+      |> File.write!(encode([bash_call(ctx, "mix test #{@privacy_test}", 0)]))
+
+      assert complete(ctx) == nil
+    end
+
+    test "are the telemetry tests for a changed catalog, each of them", ctx do
+      add_test_file(ctx, @catalog, "defmodule Kanban.Telemetry.Catalog.Devices do\n  1\nend\n")
+      reason = denied!(complete(ctx))
+      assert reason =~ "mix test test/kanban/telemetry test/kanban/telemetry_test.exs`"
+
+      write_transcript(ctx, [bash_call(ctx, "mix test test/kanban/telemetry", 0)])
+      assert denied!(complete(ctx)) =~ "mix test test/kanban/telemetry_test.exs`"
+
+      write_transcript(ctx, [
+        bash_call(ctx, "mix test test/kanban/telemetry", 0),
+        bash_call(ctx, "mix test test/kanban/telemetry_test.exs", 10)
+      ])
+
+      assert complete(ctx) == nil
+    end
+
+    test "are not asked for when a schema's fields stay, or another module changes", ctx do
+      add_test_file(ctx, @device, @one_field <> "# field :kind is gone\n")
+      add_test_file(ctx, "lib/kanban/plain.ex", "defmodule Device do\n  # field :x\nend\n")
+      assert complete(ctx) == nil
+    end
+  end
+
+  describe "a database constraint no test names (W3449)" do
+    @migration "priv/repo/migrations/20270101000000_add_kinds.exs"
+    @constraints """
+    def change do
+      create constraint(:devices, :devices_kind, check: "kind IN ('a')")
+
+      create constraint("devices", "devices_environment",
+               check: "environment IN ('a')")
+      # create constraint(:devices, :devices_old, check: "1 = 1")
+      drop constraint(:devices, :devices_gone)
+    end
+    """
+
+    setup ctx do
+      init_repo(ctx.root)
+      write_transcript(ctx, [])
+      :ok
+    end
+
+    test "refuses the task review, naming each one the migration makes", ctx do
+      add_test_file(ctx, @migration, @constraints)
+      reason = denied!(review(ctx))
+
+      assert reason =~
+               "no test names the database constraint(s) devices_kind, devices_environment"
+
+      refute reason =~ "devices_old"
+      refute reason =~ "devices_gone"
+    end
+
+    test "is satisfied one name at a time, by a whole word in a test file", ctx do
+      add_test_file(ctx, @migration, @constraints)
+
+      add_test_file(
+        ctx,
+        "test/a_test.exs",
+        ~s(constraint: "devices_kind", "devices_environment2")
+      )
+
+      add_test_file(ctx, "test/support/names.ex", "devices_environment")
+      assert denied!(review(ctx)) =~ "constraint(s) devices_environment that"
+
+      add_test_file(ctx, "test/b_test.exs", ~s(constraint: "devices_environment"))
+      refute inspect(review(ctx)) =~ "constraint(s)"
+    end
+
+    test "is not asked of an older migration the branch edits", ctx do
+      git!(ctx.root, ["checkout", "--quiet", "main"])
+      commit!(ctx.root, %{@migration => @constraints}, "older")
+      git!(ctx.root, ["checkout", "--quiet", "-B", "W1"])
+      add_test_file(ctx, @migration, @constraints <> "# a note\n")
+      refute inspect(review(ctx)) =~ "constraint(s)"
+    end
+  end
+
   describe "pre-bash, the next claim after an Android task" do
     setup ctx do
       init_repo(ctx.root)

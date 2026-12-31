@@ -368,6 +368,23 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   branch named for the task, and a report that does not parse refuses nothing.
   W2864's sessions found five server bugs,
   and the task handed them back as older code.
+- **A test that lists what a changed module holds has run (W3449).** The task
+  review and the completion are refused while such a test has not run since the
+  change. For a schema under `lib/` whose fields the branch adds or removes, it
+  is every test that reads `<Schema>.__schema__(:fields)`, such as the one that
+  holds the privacy policy to the device columns. For a file of
+  `Kanban.Telemetry.Catalog`, it is `test/kanban/telemetry/`,
+  `telemetry_test.exs` and `telemetry_docs_test.exs`. A `mix test` in any of
+  the session's transcripts counts when it is later than the changed file and
+  names the test, a folder above it or no path at all; a single line of a file,
+  `--only`, `--failed` and `--stale` do not. The refusal prints the command.
+  W3448 and W3449 each lost about ten minutes to a full hook run that failed on
+  one of these tests, which take seconds.
+- **A new database constraint is named in a test (W3449).** The task review is
+  refused while a migration the branch adds makes a constraint
+  (`create constraint(:table, :name`) whose name is in no `_test.exs` file. A
+  break-it record holds a break per test, so it cannot show a constraint that
+  has none: W3449's review found one.
 - **Generated Swift needs no iOS review.** `mobile/ios/Stride/DesignSystem/L10n.swift`,
   which `mix mobile.strings` writes and its staleness test checks, does not
   count as a Swift change for the `stride-ios-reviewer` rule: W2842 lost 13

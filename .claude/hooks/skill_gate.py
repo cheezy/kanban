@@ -11,6 +11,7 @@ error allows the call with a note (fail open). It never prints transcript
 text, only skill names and paths.
 """
 
+import fnmatch
 import functools
 import glob
 import hashlib
@@ -905,7 +906,8 @@ def pre_bash(root, data):
         if problem:
             return deny(problem)
     if COMPLETE_URL.search(command) and runs_curl(strip_heredocs(command), COMPLETE_URL, CURL_COMPLETE):
-        problem = open_defects(root, branch_task(root), changed_files(root))
+        files = changed_files(root)
+        problem = open_defects(root, branch_task(root), files) or guard_tests_unrun(root, files, data)
         if problem:
             return deny(f"Skill gate, before the completion: {problem}. {DOC} explains the gate.")
     if re.search(r"ios\.test\.|build", command):
@@ -1017,6 +1019,7 @@ def pre_agent(root, data):
     problem = open_defects(root, task_id(root, tool_input), files)
     if problem:
         problems.append(problem)
+    problems.extend(p for p in (guard_tests_unrun(root, files, data), constraints_untested(root, files)) if p)
     if not problems:
         return None
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
@@ -1827,6 +1830,148 @@ def open_defects(root, task, files):
         + f". Fix each in this task, older code included, then give it one row in {record} that quotes its "
         "summary and names the test of the fix as <file>:<line>, in a test file this branch changes. "
         "Only the user can leave one open: quote their word with its date, user, YYYY-MM-DD"
+    )
+
+
+# ---------------------------------------------------------------- the guard tests
+#
+# Two tasks running failed after_doing, about ten minutes each, on a test that lists what a
+# module holds and that no targeted run had named: the telemetry naming rule in W3448, the
+# privacy policy's list of device columns in W3449. Both take seconds to run.
+
+
+SCHEMA = re.compile(r"^\s*(?:schema\s+\"|embedded_schema\b)", re.M)
+SCHEMA_FIELD = re.compile(r"^[+-]\s*(?:field|belongs_to)[ (]+:\w+", re.M)
+MODULE_NAME = re.compile(r"^\s*defmodule\s+([\w.]+)", re.M)
+ALL_FIELDS = "__schema__(:fields)"
+TELEMETRY_CATALOG = re.compile(r"lib/kanban/telemetry/catalog(?:\.ex|/.+\.ex)\Z")
+TELEMETRY_TESTS = ("test/kanban/telemetry", "test/kanban/telemetry_test.exs", "test/kanban/telemetry_docs_test.exs")
+PARTIAL_RUN = {"--only", "--failed", "--stale"}
+
+
+def guard_tests_unrun(root, files, data):
+    """Why the review or the completion must wait for a guard test, or None: a test that lists
+    all a changed schema's fields, or checks the telemetry catalog, that no mix test has run
+    since the change."""
+    needed = {}
+    for rel in files:
+        path = os.path.join(root, rel)
+        if not rel.startswith("lib/") or not rel.endswith(".ex") or not os.path.isfile(path):
+            continue
+        guards = TELEMETRY_TESTS if TELEMETRY_CATALOG.match(rel) else field_guards(root, rel)
+        for guard in guards:
+            if os.path.exists(os.path.join(root, guard)):
+                needed[guard] = max(needed.get(guard, 0), os.path.getmtime(path))
+    if not needed or not data.get("transcript_path"):
+        return None
+    unrun = sorted(tests_unrun(needed, data))
+    if not unrun:
+        return None
+    return (
+        "the branch changes a schema's fields or the telemetry catalog, and no `mix test` since that change ran the "
+        f"tests that list them: run `MIX_ENV=test mix test {' '.join(unrun)}` and fix what fails"
+    )
+
+
+def field_guards(root, rel):
+    """The tests that read every field of the schema in rel, when the branch adds or removes one."""
+    text = read_text(os.path.join(root, rel))
+    if not SCHEMA.search(text):
+        return []
+    # An untracked schema has no diff: all its fields are new.
+    if git(root, "ls-files", "--error-unmatch", "--", rel):
+        base = (git(root, "merge-base", "main", "HEAD") or "").strip()
+        diff = git(root, "diff", "-U0", "--no-color", base, "--", rel) if base else None
+        if not diff or not SCHEMA_FIELD.search(diff):
+            return []
+    names = {m.rsplit(".", 1)[-1] for m in MODULE_NAME.findall(text)}
+    reads = re.compile(r"\b(?:" + "|".join(sorted(names)) + r")\." + re.escape(ALL_FIELDS))
+    found = (git(root, "grep", "--untracked", "-l", "-F", ALL_FIELDS, "--", "test") or "").splitlines()
+    return [f for f in found if EXUNIT_TEST.match(f) and reads.search(read_text(os.path.join(root, f)))]
+
+
+def tests_unrun(needed, data):
+    """The tests of needed, {test: when its subject changed}, that no mix test call since ran.
+    The transcript of the agent making the call comes first, which mostly holds them all."""
+    left = dict(needed)
+    own = transcript_for(data)
+    paths = newest_first(written_since(session_transcripts(data), min(left.values())))
+    for path in sorted(paths, key=lambda p: p != own):
+        for _, raw in lines_with(path, b"mix test", b"partitioned_test.sh"):
+            entry = parse(raw) if b'"Bash"' in raw else None
+            when = epoch(entry.get("timestamp")) if entry else None
+            if when is None or when < min(left.values()):
+                continue
+            for command in bash_commands(entry):
+                left = {t: at for t, at in left.items() if when < at or not runs_test(command, t)}
+            if not left:
+                return left
+    return left
+
+
+def bash_commands(entry):
+    if entry.get("type") != "assistant":
+        return []
+    return [
+        str((item.get("input") or {}).get("command", ""))
+        for item in (entry.get("message") or {}).get("content") or []
+        if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("name") == "Bash"
+    ]
+
+
+def runs_test(command, test):
+    """Whether a command runs all of a test file or folder: mix test with no path, with it or
+    with a folder above it. A single line of it, or a filtered run, does not count."""
+    try:
+        segs = segments(strip_heredocs(command))
+    except ValueError:
+        return False
+    for tokens in segs:
+        if tokens[0] in GREPS or os.path.basename(tokens[0]) in {"echo", "printf"}:
+            continue
+        if any(os.path.basename(t) == "partitioned_test.sh" for t in tokens[:3]):
+            return True
+        at = next((i for i in range(len(tokens) - 1) if tokens[i] == "mix" and tokens[i + 1] == "test"), None)
+        if at is None:
+            continue
+        args = tokens[at + 2:]
+        args = args[:next((i for i, a in enumerate(args) if set(a) <= set("<>&|")), len(args))]
+        if PARTIAL_RUN.intersection(a.split("=", 1)[0] for a in args):
+            continue
+        paths = [os.path.normpath(a) for a in args if re.match(r"(?:\./)?test(?:/|\Z)", a)]
+        if any(test == p or test.startswith(p + "/") or fnmatch.fnmatch(test, p) for p in paths):
+            return True
+        if not paths and not any("$" in a for a in args):
+            return True
+    return False
+
+
+# W3449's one review finding: its migration made four constraints and a test named only
+# some. The break-it record asks for a break per test, so it could not see the others.
+
+
+MIGRATION = re.compile(r"priv/repo/migrations/[^/]+\.exs\Z")
+MADE_CONSTRAINT = re.compile(r"""\bcreate(?:_if_not_exists)?[\s(]+constraint\(\s*[:"]\w+"?\s*,\s*[:"](\w+)""")
+
+
+def constraints_untested(root, files):
+    """Why the review must wait for a test of a database constraint, or None: a migration the
+    branch adds makes one whose name no test holds."""
+    migrations = [f for f in files if MIGRATION.match(f)]
+    if not migrations:
+        return None
+    added = set(added_files(root))
+    names = []
+    for rel in migrations:
+        if rel in added:
+            text = re.sub(r"(?m)^\s*#.*$", "", read_text(os.path.join(root, rel)))
+            names += [n for n in MADE_CONSTRAINT.findall(text) if n not in names]
+    untested = [n for n in names if not git(root, "grep", "--untracked", "-l", "-w", "-F", n, "--", "test/*_test.exs")]
+    if not untested:
+        return None
+    return (
+        f"no test names the database constraint(s) {', '.join(untested)} that the branch's migration makes: for each, "
+        "write a test that stores a value it forbids, past the changeset, and expects that name, with its own break-it"
     )
 
 
