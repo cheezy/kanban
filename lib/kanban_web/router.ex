@@ -403,10 +403,13 @@ defmodule KanbanWeb.Router do
     get "/", MeController, :show
 
     # Not plan-gated (design §10): a free user must still be able to sign
-    # out. The literal /current routes come before /:id.
+    # out, and to prove the app is genuine (W3449). The literal /current
+    # routes come before /:id.
     get "/devices", DeviceController, :index
     put "/devices/current", DeviceController, :update_current
     delete "/devices/current", DeviceController, :delete_current
+    post "/devices/current/attestation_challenge", DeviceController, :attestation_challenge
+    post "/devices/current/attestation", DeviceController, :attest
     delete "/devices/:id", DeviceController, :delete
 
     # Plan-gated (design §10): check_user only; a single-use, 60-second

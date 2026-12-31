@@ -88,7 +88,7 @@ read Organizations and Workspaces, the first entry under Organization admins.
 - [The person API: /api/me](api/me.md) — The map of every /api/me route the Stride apps call: plan gating, the version header, the shared errors and caching; for the apps, not agents.
 - [POST /oauth/token and POST /oauth/revoke](api/post_oauth_token.md) — Device sign-in for the mobile apps: redeem an authorization code, rotate a refresh token, sign a device out.
 - [GET /api/me](api/get_me.md) — The person API's first route for the mobile apps: the person, their Organization and workspaces, the plan status, the minimum app versions and the device.
-- [The device routes: /api/me/devices](api/me_devices.md) — List, sign out and revoke a person's devices, and update the current device's push token, locale and time zone.
+- [The device routes: /api/me/devices](api/me_devices.md) — List, sign out and revoke a person's devices, update the current device's push token, locale and time zone, and check an iPhone or iPad with Apple's App Attest.
 - [GET /api/me/decisions and GET /api/me/reviews](api/me_decisions.md) — The decisions waiting on the person for the app's Now screen, with the summary counts, and the review queue in the same order.
 - [GET and PUT /api/me/notification_settings](api/me_notification_settings.md) — The person's push settings: the mode, the eleven push switches, quiet hours and their time zone.
 - [GET /api/me/reviews/:task_id](api/me_reviews.md) — One pending review for the app's review screen: verdicts, criteria, security, flagged files, size and whether this device may approve it.

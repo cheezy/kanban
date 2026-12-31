@@ -19,6 +19,19 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>An iPhone or iPad can prove it runs the real Stride app.</strong>
+              For version 1.1 of the apps,
+              <code>POST /api/me/devices/current/attestation_challenge</code> gives a
+              signed-in device a one-time challenge, valid for 5 minutes, and
+              <code>POST /api/me/devices/current/attestation</code> checks Apple's App
+              Attest statement about it. A device that passes shows
+              <code>attestation_kind</code> and <code>attestation_checked_at</code> in
+              <code>GET /api/me/devices</code>. The check is optional: a device that
+              never sends one, or whose check is refused, signs in and approves as
+              before. Stride keeps the key's id, its public key and a counter, never
+              Apple's statement. <code>docs/api/me_devices.md</code> describes it.
+            </li>
+            <li>
               <strong>Keep a goal's progress on your lock screen.</strong> For version
               1.1 of the Stride apps, <code>POST /api/me/goals/:id/follow</code> makes
               one device follow an open goal, for a Live Activity on an iPhone or a

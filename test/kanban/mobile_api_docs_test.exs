@@ -7,7 +7,7 @@ defmodule Kanban.MobileApiDocsTest do
   exactly the operations the OpenAPI contract, `priv/openapi/stride-api.json`,
   describes there, so a route added to either cannot land without its row and
   a removed route cannot leave a stale one behind. The Plan-gated column must
-  mark only `GET /api/me` and the four device routes as never gated
+  mark only `GET /api/me` and the six device routes as never gated
   (design §10).
   """
   use ExUnit.Case, async: true
@@ -46,6 +46,8 @@ defmodule Kanban.MobileApiDocsTest do
                  {"GET", "/api/me/devices"},
                  {"PUT", "/api/me/devices/current"},
                  {"DELETE", "/api/me/devices/current"},
+                 {"POST", "/api/me/devices/current/attestation_challenge"},
+                 {"POST", "/api/me/devices/current/attestation"},
                  {"DELETE", "/api/me/devices/:id"}
                ])
     end

@@ -18,6 +18,11 @@ defmodule Kanban.Devices.Device do
   code exchange sets it (`Kanban.Devices.Issuance.create_device/4`), and a
   refresh reads it against the member's current Organization
   (`Kanban.Devices.SsoExemption`).
+
+  The `attestation_` fields say that and when the device proved it is a real
+  Stride app on a real device, and the `app_attest_` fields hold the key it
+  proved it with (`Kanban.Devices.Attestation`). They are nil until it does and
+  are never cast. Revoking the device clears them.
   """
   use Ecto.Schema
 
@@ -26,6 +31,7 @@ defmodule Kanban.Devices.Device do
   alias Kanban.Accounts.User
   alias Kanban.ChangesetText
   alias Kanban.Devices.ApprovalKey
+  alias Kanban.Devices.Attestation
   alias Kanban.Organizations.Organization
 
   @client_ids ~w(stride-ios stride-android)
@@ -105,6 +111,12 @@ defmodule Kanban.Devices.Device do
     field :approval_public_key, :string
     field :last_seen_at, :utc_datetime
     field :revoked_at, :utc_datetime
+    field :attestation_kind, Ecto.Enum, values: [:app_attest, :play_integrity]
+    field :attestation_checked_at, :utc_datetime
+    field :attestation_environment, Ecto.Enum, values: [:production, :development]
+    field :app_attest_key_id, :string, redact: true
+    field :app_attest_public_key, :string, redact: true
+    field :app_attest_counter, :integer
 
     belongs_to :user, User
     belongs_to :revoked_by, User
@@ -189,11 +201,15 @@ defmodule Kanban.Devices.Device do
   @doc """
   A changeset that revokes the device at `now`, by `revoked_by_id` (`nil`
   when Stride revokes it). It clears `push_token`, which is unique among
-  devices, so a phone keeps the same token across sign-ins.
+  devices, so a phone keeps the same token across sign-ins. It also clears the
+  proof that the device is genuine (`Kanban.Devices.Attestation`): the next
+  sign-in on that phone is a new device, which proves itself again.
   """
   @spec revoke_changeset(t(), integer() | nil, DateTime.t()) :: Ecto.Changeset.t()
   def revoke_changeset(device, revoked_by_id, now) do
-    change(device,
+    device
+    |> change(Attestation.cleared())
+    |> change(
       revoked_at: now,
       revoked_by_id: revoked_by_id,
       push_token: nil,

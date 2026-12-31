@@ -6,6 +6,8 @@ import com.stridelikeaboss.core.network.generated.models.ApproveReviewRequest
 import com.stridelikeaboss.core.network.generated.models.ApprovedReviewResponse
 import com.stridelikeaboss.core.network.generated.models.ChangesRequestedReviewResponse
 import com.stridelikeaboss.core.network.generated.models.DecisionListResponse
+import com.stridelikeaboss.core.network.generated.models.DeviceAttestationChallengeResponse
+import com.stridelikeaboss.core.network.generated.models.DeviceAttestationRequest
 import com.stridelikeaboss.core.network.generated.models.MeAfterGoalResponse
 import com.stridelikeaboss.core.network.generated.models.MeAgentsResponse
 import com.stridelikeaboss.core.network.generated.models.MeBoardListResponse
@@ -64,12 +66,18 @@ internal object FixtureOperations {
                 },
             "attachPhotoToMyTask" to
                 FixtureCall(MeTaskAttachmentResponse.serializer()) { attachPhotoToMyTask(1, File("example.jpg")) },
+            "attestMyDevice" to
+                FixtureCall(UserDeviceResponse.serializer()) {
+                    attestMyDevice(DeviceAttestationRequest(challenge = "c", keyId = "k", attestation = "a"))
+                },
             "captureMyTask" to
                 FixtureCall(MeTaskDetailResponse.serializer()) {
                     captureMyTask(MeCaptureRequest(boardId = 1, type = MeCaptureRequest.Type.work, title = "t"))
                 },
             "commentOnMyTask" to
                 FixtureCall(TaskCommentEnvelope.serializer()) { commentOnMyTask(1, MeCommentRequest(content = "c")) },
+            "createMyDeviceAttestationChallenge" to
+                FixtureCall(DeviceAttestationChallengeResponse.serializer()) { createMyDeviceAttestationChallenge() },
             "createMyReviewApprovalChallenge" to
                 FixtureCall(ApprovalChallengeResponse.serializer()) {
                     createMyReviewApprovalChallenge(1, ApprovalChallengeRequest(reviewFingerprint = "f"))

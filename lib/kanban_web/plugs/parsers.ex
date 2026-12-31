@@ -79,10 +79,15 @@ defmodule KanbanWeb.Plugs.Parsers do
   read here at all (`KanbanWeb.Plugs.AttachmentUploadBody`). Its controller
   reads it, under the route's own larger limit, once the device is
   authenticated and the person's right to change the task is checked.
+
+  A fourth (W3449): `POST /api/me/devices/current/attestation` is parsed as
+  JSON only and capped at 32 KiB (`KanbanWeb.Plugs.AttestationBody`). A larger
+  body gets the same 413 as an oversized body anywhere else.
   """
   @behaviour Plug
 
   alias KanbanWeb.Plugs.AttachmentUploadBody
+  alias KanbanWeb.Plugs.AttestationBody
   alias KanbanWeb.Plugs.ImportDraftBody
 
   @impl Plug
@@ -90,7 +95,8 @@ defmodule KanbanWeb.Plugs.Parsers do
     %{
       default: Plug.Parsers.init(opts),
       import_draft: opts |> ImportDraftBody.parser_opts() |> Plug.Parsers.init(),
-      attachment_upload: opts |> AttachmentUploadBody.parser_opts() |> Plug.Parsers.init()
+      attachment_upload: opts |> AttachmentUploadBody.parser_opts() |> Plug.Parsers.init(),
+      attestation: opts |> AttestationBody.parser_opts() |> Plug.Parsers.init()
     }
   end
 
@@ -104,10 +110,18 @@ defmodule KanbanWeb.Plugs.Parsers do
   end
 
   # W3444: the upload route's body is left for its controller to read.
+  # W3449: the attestation route's body has a small cap of its own.
   defp parse_scope(:device_api, conn, opts) do
-    if AttachmentUploadBody.upload_request?(conn),
-      do: parse(:device_api, AttachmentUploadBody.defer(conn), opts.attachment_upload),
-      else: parse(:device_api, conn, opts.default)
+    cond do
+      AttachmentUploadBody.upload_request?(conn) ->
+        parse(:device_api, AttachmentUploadBody.defer(conn), opts.attachment_upload)
+
+      AttestationBody.attestation_request?(conn) ->
+        parse(:device_api, conn, opts.attestation)
+
+      true ->
+        parse(:device_api, conn, opts.default)
+    end
   end
 
   defp parse_scope(scope, conn, opts), do: parse(scope, conn, parser_opts(scope, conn, opts))

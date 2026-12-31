@@ -125,6 +125,8 @@ defmodule Kanban.MixProject do
       # does not start before Kanban.PubSub; Kanban.Application starts
       # FunWithFlags.Supervisor in the right place instead.
       {:fun_with_flags, "~> 1.13", runtime: false},
+      # Decodes what Apple's App Attest sends (Kanban.Devices.AppAttest)
+      {:cbor, "~> 1.0"},
       {:mox, "~> 1.3", only: :test}
     ]
   end

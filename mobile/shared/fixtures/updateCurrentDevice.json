@@ -13,6 +13,8 @@
     "locale": "en",
     "time_zone": "Europe/London",
     "push_environment": "production",
-    "push_registered": true
+    "push_registered": true,
+    "attestation_kind": "app_attest",
+    "attestation_checked_at": "2026-11-02T08:15:20Z"
   }
 }

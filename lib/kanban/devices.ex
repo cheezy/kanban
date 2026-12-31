@@ -28,7 +28,11 @@ defmodule Kanban.Devices do
       member's devices (`list_devices_for_member/2`,
       `revoke_member_device/3`, `revoke_all_for_member/3`);
       `Kanban.Devices.Activity` records when a device was last seen
-      (`touch_last_seen/2`).
+      (`touch_last_seen/2`);
+    * `Kanban.Devices.AppAttest` checks that an iPhone or iPad runs the real app
+      (`attestation_challenge/2`, `attest/4`), and
+      `Kanban.Devices.Attestation` says whether a device passed
+      (`attested?/1`).
 
   The rules:
 
@@ -76,6 +80,9 @@ defmodule Kanban.Devices do
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Devices.Activity
+  alias Kanban.Devices.AppAttest
+  alias Kanban.Devices.Attestation
+  alias Kanban.Devices.AttestationChallenges
   alias Kanban.Devices.AuthorizationCode
   alias Kanban.Devices.AuthorizationCodes
   alias Kanban.Devices.CodeExchange
@@ -333,6 +340,20 @@ defmodule Kanban.Devices do
           {:ok, Device.t()} | {:error, :not_found | :revoked | Ecto.Changeset.t()}
   def update_current(%Scope{} = scope, %Device{} = device, attrs, now \\ DateTime.utc_now()),
     do: CurrentDevice.update(scope, device, attrs, truncate(now))
+
+  @doc "Gives the scope user's `device` a one-time challenge to prove itself with."
+  @spec attestation_challenge(Scope.t(), Device.t()) ::
+          {:ok, AttestationChallenges.issued()} | {:error, :not_found}
+  defdelegate attestation_challenge(scope, device), to: AppAttest, as: :challenge
+
+  @doc "Checks Apple's statement about `device`. See `Kanban.Devices.AppAttest.attest/4`."
+  @spec attest(Scope.t(), Device.t(), map(), keyword()) ::
+          {:ok, Device.t()} | {:error, AppAttest.attest_error()}
+  defdelegate attest(scope, device, params, opts \\ []), to: AppAttest
+
+  @doc "Whether `device` proved it is a real app on a real device, by any check."
+  @spec attested?(Device.t()) :: boolean()
+  defdelegate attested?(device), to: Attestation, as: :passed?
 
   @doc """
   Lists the scope user's devices that are not revoked, newest first, for a

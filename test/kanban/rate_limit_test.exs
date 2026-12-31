@@ -224,6 +224,16 @@ defmodule Kanban.RateLimitTest do
       assert RateLimit.__limits__(:attachment_upload) == %{scale_ms: 60_000, id_limit: 20}
     end
 
+    test ":device_attestation is identity-only, 10 device checks a minute per device" do
+      assert RateLimit.__limits__(:device_attestation) == %{scale_ms: 60_000, id_limit: 10}
+
+      device = "device:#{System.unique_integer([:positive])}"
+      results = for _ <- 1..11, do: RateLimit.check(:device_attestation, identity: device)
+
+      assert Enum.count(results, &(&1 == :ok)) == 10
+      assert {:error, {:rate_limited, _}} = List.last(results)
+    end
+
     test ":oauth_device counts one device across addresses; another device is unaffected" do
       device = "device:#{System.unique_integer([:positive])}"
       other = "device:#{System.unique_integer([:positive])}"

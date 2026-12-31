@@ -23678,3 +23678,13 @@ msgstr "このデバイスはすでに%{max}件のゴールをフォローして
 #, elixir-autogen, elixir-format
 msgid "This goal is finished, so there is no progress left to follow."
 msgstr "このゴールは完了しているため、フォローできる進捗はありません。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device could not be checked."
+msgstr "このデバイスを確認できませんでした。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device was already checked."
+msgstr "このデバイスはすでに確認済みです。"

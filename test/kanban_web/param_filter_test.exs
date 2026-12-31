@@ -62,6 +62,22 @@ defmodule KanbanWeb.ParamFilterTest do
     assert filtered["name"] == "SIEM"
   end
 
+  test "the app's own setting discards what a device proves itself with (W3449)" do
+    sent = %{
+      "attestation" => "statement",
+      "key_id" => "key",
+      "challenge" => "text",
+      "name" => "kept"
+    }
+
+    assert ParamFilter.filter(sent) == %{
+             "attestation" => "[FILTERED]",
+             "key_id" => "[FILTERED]",
+             "challenge" => "[FILTERED]",
+             "name" => "kept"
+           }
+  end
+
   test "a compiled filter discards like the word list it was compiled from" do
     words = ["password", "token"]
     pairs = Enum.map(words, &(&1 <> "="))

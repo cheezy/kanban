@@ -628,6 +628,7 @@ public struct FixtureAPI: ClientTransport {
     private static func status(of operationID: String) -> HTTPResponse.Status {
         switch operationID {
         case Operations.CreateMySocketToken.id,
+            Operations.CreateMyDeviceAttestationChallenge.id,
             Operations.CreateMyReviewApprovalChallenge.id,
             Operations.CaptureMyTask.id,
             Operations.AttachPhotoToMyTask.id,

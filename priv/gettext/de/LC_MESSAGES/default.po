@@ -23856,3 +23856,13 @@ msgstr "Dieses Gerät folgt bereits %{max} Zielen, mehr sind nicht möglich. Bee
 #, elixir-autogen, elixir-format
 msgid "This goal is finished, so there is no progress left to follow."
 msgstr "Dieses Ziel ist abgeschlossen, es gibt also keinen Fortschritt mehr zu verfolgen."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device could not be checked."
+msgstr "Dieses Gerät konnte nicht geprüft werden."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device was already checked."
+msgstr "Dieses Gerät wurde bereits geprüft."

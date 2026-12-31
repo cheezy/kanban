@@ -14,7 +14,8 @@ defmodule Kanban.Devices.TokenRaceTest do
       password reset or change of its user, in both orders (D459);
     * `PUT /api/me/devices/current` moving push tokens
       (`Kanban.Devices.CurrentDevice`): two devices trading their tokens, and
-      two devices registering one fresh token, in both orders.
+      two devices registering one fresh token, in both orders;
+    * two App Attest statements of one device (`Kanban.Devices.AppAttest`).
 
   The invariant after every race: a revoked device has no token that still
   works, whatever pair a rotation returned, and a push token is held by one
@@ -46,6 +47,7 @@ defmodule Kanban.Devices.TokenRaceTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias Kanban.Accounts
   alias Kanban.AccountsFixtures
+  alias Kanban.AppAttestFixtures
   alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Devices.DeviceToken
@@ -346,6 +348,31 @@ defmodule Kanban.Devices.TokenRaceTest do
 
         assert tokens == Enum.uniq(tokens)
       end
+    end
+  end
+
+  describe "two attestations of one device (W3449)" do
+    test "the first to hold the device keeps its key and the second is told so", %{scope: scope} do
+      ca = AppAttestFixtures.apple_ca_fixture()
+      device = DevicesFixtures.device_fixture(scope)
+
+      [first, second] =
+        for _ <- 1..2 do
+          {:ok, %{challenge: challenge}} = Devices.attestation_challenge(scope, device)
+          AppAttestFixtures.attestation_fixture(ca, challenge)
+        end
+
+      attest = &Devices.attest(scope, device, &1.params, root: ca.root)
+
+      results =
+        forced_race(device.id,
+          first: fn -> attest.(first) end,
+          second: fn -> attest.(second) end
+        )
+
+      assert {:ok, %Device{}} = results[:first]
+      assert results[:second] == {:error, :already_attested}
+      assert Repo.get!(Device, device.id).app_attest_key_id == first.params["key_id"]
     end
   end
 

@@ -4,8 +4,9 @@ defmodule Kanban.RateLimit do
   audit log export, audit stream test events, email invitations, the
   locked-feature click metric, the audit rows of refused API board gates,
   API attachment downloads, the device sign-in token endpoints, the
-  release announcement signup, the claim holder's activity reports, and the
-  session signals of agents between tasks.
+  release announcement signup, the claim holder's activity reports, the
+  session signals of agents between tasks, and the check of an iPhone or iPad
+  with Apple's App Attest.
 
   Wraps the low-level `Kanban.RateLimiter` (Hammer/ETS) with per-surface
   thresholds and a two-key strategy: every check is evaluated against both a
@@ -42,6 +43,7 @@ defmodule Kanban.RateLimit do
     * `:oauth_device` — 1 min / 10 / —      (identity-only, per request)
     * `:review_approval` — 1 min / 20 / —   (identity-only, per request)
     * `:attachment_upload` — 1 min / 20 / — (identity-only, per request)
+    * `:device_attestation` — 1 min / 10 / — (identity-only, per request)
     * `:release_signup` — 1 h / — / 10      (IP-only, per signup)
     * `:agent_activity` — 1 min / 120 / —   (identity-only, per report)
     * `:agent_session` — 1 min / 60 / —     (identity-only, per signal)
@@ -173,6 +175,15 @@ defmodule Kanban.RateLimit do
   lookup and before the body is read. A task holds at most 20 files, so the
   limit lets a person fill one in a minute.
 
+  `:device_attestation` counts the app's two device check requests,
+  `POST /api/me/devices/current/attestation_challenge` and
+  `POST /api/me/devices/current/attestation` together, per device
+  (`identity: "device:<id>"`, the authenticated device, no IP), with `check/2`
+  before anything else. Each challenge writes a row, and each statement costs
+  several signature checks, so a signed-in device cannot ask for either without
+  bound. An app does this once after a sign-in and takes two requests, so the
+  limit allows five tries a minute.
+
   `:release_signup` counts signups to the release announcement list
   (`POST /releases/subscribe`, `Kanban.Subscribers.subscribe/2`) per IP, with
   `check/2` before the address is validated or looked up, so the form cannot
@@ -202,7 +213,8 @@ defmodule Kanban.RateLimit do
       `:audit_stream_test`, `:invite`, `:account_delete`, `:api_denied_audit`, `:sso`,
       `:attachment_download`, `:import_rewrite`, `:oauth_token`, `:oauth_revoke`,
       `:oauth_device`, `:review_approval`, `:attachment_upload`,
-      `:release_signup`, `:agent_activity`, `:agent_session`).
+      `:device_attestation`, `:release_signup`, `:agent_activity`,
+      `:agent_session`).
     * `peek/2`   — evaluate WITHOUT incrementing; use to block before doing work
       (`:login`, `:api_token`, `:two_factor_challenge`, `:two_factor_daily`,
       `:scim`)
@@ -240,6 +252,7 @@ defmodule Kanban.RateLimit do
     oauth_device: %{scale_ms: 60_000, id_limit: 10},
     review_approval: %{scale_ms: 60_000, id_limit: 20},
     attachment_upload: %{scale_ms: 60_000, id_limit: 20},
+    device_attestation: %{scale_ms: 60_000, id_limit: 10},
     release_signup: %{scale_ms: 3_600_000, ip_limit: 10},
     agent_activity: %{scale_ms: 60_000, id_limit: 120},
     agent_session: %{scale_ms: 60_000, id_limit: 60}
@@ -268,6 +281,7 @@ defmodule Kanban.RateLimit do
           | :oauth_device
           | :review_approval
           | :attachment_upload
+          | :device_attestation
           | :release_signup
           | :agent_activity
           | :agent_session

@@ -2,7 +2,9 @@ defmodule KanbanWeb.API.Me.DeviceControllerTest do
   # async: false - one test switches the global :plans_enforced application env on.
   use KanbanWeb.ConnCase, async: false
 
+  import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
+  import Kanban.AppAttestFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
   import Kanban.OrganizationsFixtures
@@ -14,6 +16,9 @@ defmodule KanbanWeb.API.Me.DeviceControllerTest do
   alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Repo
+  alias KanbanWeb.API.Me.DeviceController
+  alias KanbanWeb.API.Me.DeviceJSON
+  alias KanbanWeb.API.Me.FallbackController
 
   setup do
     user = user_fixture()
@@ -365,6 +370,212 @@ defmodule KanbanWeb.API.Me.DeviceControllerTest do
       conn = in_flight(ctx, :delete, "/api/me/devices/current", :delete_current, %{})
       assert json_response(conn, 401) == %{"error" => "Invalid access token"}
       assert length(revoked_events(ctx.user.id)) == 1
+    end
+  end
+
+  describe "the device check (W3449)" do
+    setup do
+      %{ca: apple_ca_fixture()}
+    end
+
+    defp ask(token),
+      do: token |> authed() |> post(~p"/api/me/devices/current/attestation_challenge")
+
+    defp challenge(token), do: json_response(ask(token), 201)["data"]["challenge"]
+
+    # Through the endpoint, where only Apple's own root is trusted.
+    defp send_statement(token, params) do
+      token
+      |> authed()
+      |> put_req_header("content-type", "application/json")
+      |> post(~p"/api/me/devices/current/attestation", Jason.encode!(params))
+    end
+
+    # Straight to the action, trusting the fixture's root, as no route can.
+    defp attest(ctx, device, params) do
+      conn =
+        build_conn()
+        |> Plug.Conn.assign(:current_scope, ctx.scope)
+        |> Plug.Conn.assign(:current_device, device)
+        |> Phoenix.Controller.put_format("json")
+        |> Phoenix.Controller.put_view(json: DeviceJSON)
+
+      case DeviceController.attest(conn, params, root: ctx.ca.root) do
+        %Plug.Conn{} = conn -> conn
+        error -> FallbackController.call(conn, error)
+      end
+    end
+
+    defp shown(token) do
+      token
+      |> list()
+      |> json_response(200)
+      |> Map.fetch!("data")
+      |> Enum.find(& &1["current"])
+      |> Map.take(["attestation_kind", "attestation_checked_at"])
+    end
+
+    @unchecked %{"attestation_kind" => nil, "attestation_checked_at" => nil}
+
+    test "gives a challenge that can be answered for five minutes", ctx do
+      data = ctx.access_token |> ask() |> json_response(201) |> Map.fetch!("data")
+
+      assert Map.keys(data) == ["challenge", "expires_at"]
+      assert {:ok, <<_::binary-32>>} = Base.url_decode64(data["challenge"], padding: false)
+      {:ok, expires_at, 0} = DateTime.from_iso8601(data["expires_at"])
+      assert_in_delta DateTime.diff(expires_at, DateTime.utc_now()), 300, 5
+    end
+
+    test "challenge, attest and the device shows as checked", ctx do
+      made = attestation_fixture(ctx.ca, challenge(ctx.access_token))
+      assert shown(ctx.access_token) == @unchecked
+
+      data = ctx |> attest(ctx.device, made.params) |> json_response(200) |> Map.fetch!("data")
+
+      assert data["id"] == ctx.device.id
+      assert data["current"] == true
+      assert data["attestation_kind"] == "app_attest"
+      {:ok, checked_at, 0} = DateTime.from_iso8601(data["attestation_checked_at"])
+      assert_in_delta DateTime.diff(DateTime.utc_now(), checked_at), 0, 5
+      assert shown(ctx.access_token) == Map.take(data, Map.keys(@unchecked))
+    end
+
+    test "the key is never rendered", ctx do
+      made = attestation_fixture(ctx.ca, challenge(ctx.access_token))
+      sent = ctx |> attest(ctx.device, made.params) |> response(200)
+      listed = ctx.access_token |> list() |> response(200)
+
+      refute sent <> listed =~ made.params["key_id"]
+      refute sent <> listed =~ Base.url_encode64(made.public_key, padding: false)
+    end
+
+    test "every refusal is the same answer, and the device stays signed in", ctx do
+      made = attestation_fixture(ctx.ca, challenge(ctx.access_token))
+
+      refusal = %{
+        "error" => "attestation_refused",
+        "message" => "This device could not be checked."
+      }
+
+      with_log(fn ->
+        # Not Apple's root, then the same challenge again, then no statement.
+        assert ctx.access_token |> send_statement(made.params) |> json_response(422) == refusal
+        assert ctx.access_token |> send_statement(made.params) |> json_response(422) == refusal
+        assert ctx.access_token |> send_statement(%{}) |> json_response(422) == refusal
+        assert ctx.access_token |> send_statement(["a"]) |> json_response(422) == refusal
+      end)
+
+      assert shown(ctx.access_token) == @unchecked
+    end
+
+    test "a refusal is in the device's language", ctx do
+      ctx.access_token |> update(%{"locale" => "fr_FR"}) |> json_response(200)
+
+      {body, _log} =
+        with_log(fn -> ctx.access_token |> send_statement(%{}) |> json_response(422) end)
+
+      assert body["message"] ==
+               Gettext.with_locale(KanbanWeb.Gettext, "fr", fn ->
+                 Gettext.gettext(KanbanWeb.Gettext, "This device could not be checked.")
+               end)
+
+      refute body["message"] == "This device could not be checked."
+    end
+
+    test "two at once keep one key", ctx do
+      made =
+        for _ <- 1..2, do: attestation_fixture(ctx.ca, challenge(ctx.access_token))
+
+      statuses =
+        made
+        |> Enum.map(&Task.async(fn -> attest(ctx, ctx.device, &1.params).status end))
+        |> Task.await_many()
+
+      assert Enum.sort(statuses) == [200, 409]
+
+      winner = Enum.at(made, Enum.find_index(statuses, &(&1 == 200)))
+      stored = Repo.get!(Device, ctx.device.id)
+      assert stored.app_attest_key_id == winner.params["key_id"]
+    end
+
+    test "the losing one gets a clear answer", ctx do
+      [first, second] =
+        for _ <- 1..2, do: attestation_fixture(ctx.ca, challenge(ctx.access_token))
+
+      assert ctx |> attest(ctx.device, first.params) |> json_response(200)
+
+      # Read before the first was stored, and through the endpoint afterwards.
+      answer = %{
+        "error" => "already_attested",
+        "message" => "This device was already checked."
+      }
+
+      assert ctx |> attest(ctx.device, second.params) |> json_response(409) == answer
+      assert ctx.access_token |> send_statement(second.params) |> json_response(409) == answer
+    end
+
+    test "revoking the device clears the check", ctx do
+      made = attestation_fixture(ctx.ca, challenge(ctx.access_token))
+      assert ctx |> attest(ctx.device, made.params) |> json_response(200)
+      assert ctx.access_token |> revoke(ctx.device.id) |> response(204)
+
+      stored = Repo.get!(Device, ctx.device.id)
+      assert is_nil(stored.attestation_kind)
+      assert is_nil(stored.attestation_checked_at)
+      assert is_nil(stored.app_attest_key_id)
+    end
+
+    test "a device revoked meanwhile is signed out, not marked", ctx do
+      made = attestation_fixture(ctx.ca, challenge(ctx.access_token))
+      {:ok, _device} = Devices.revoke_device(ctx.scope, ctx.device)
+
+      assert ctx |> attest(ctx.device, made.params) |> json_response(401)
+      assert ctx.access_token |> ask() |> json_response(401)
+    end
+
+    test "a statement sent as a form counts as missing", ctx do
+      made = attestation_fixture(ctx.ca, challenge(ctx.access_token))
+
+      {body, log} =
+        with_log(fn ->
+          ctx.access_token
+          |> authed()
+          |> put_req_header("content-type", "application/x-www-form-urlencoded")
+          |> post(~p"/api/me/devices/current/attestation", URI.encode_query(made.params))
+          |> json_response(422)
+        end)
+
+      assert body["error"] == "attestation_refused"
+      assert log =~ "App Attest refused: malformed"
+    end
+
+    test "a request without a device token is refused", ctx do
+      made = attestation_fixture(ctx.ca, "any")
+
+      assert "not-a-token" |> ask() |> json_response(401)
+      assert "not-a-token" |> send_statement(made.params) |> json_response(401)
+    end
+
+    test "challenges and statements share one limit per device", ctx do
+      original = Application.get_env(:kanban, Kanban.RateLimit)
+      on_exit(fn -> Application.put_env(:kanban, Kanban.RateLimit, original) end)
+
+      Application.put_env(:kanban, Kanban.RateLimit,
+        enabled: true,
+        device_attestation: %{scale_ms: 86_400_000, id_limit: 2}
+      )
+
+      {_device, other} = device_with_tokens_fixture(ctx.scope)
+
+      assert ctx.access_token |> ask() |> json_response(201)
+
+      with_log(fn -> assert ctx.access_token |> send_statement(%{}) |> json_response(422) end)
+
+      limited = ask(ctx.access_token)
+      assert %{"error" => "rate_limited"} = json_response(limited, 429)
+      assert [_seconds] = get_resp_header(limited, "retry-after")
+      assert ctx.access_token |> send_statement(%{}) |> json_response(429)
+      assert other.access_token |> ask() |> json_response(201)
     end
   end
 

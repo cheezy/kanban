@@ -74,8 +74,13 @@ defmodule KanbanWeb.API.Me.FallbackController do
       past the most one device can follow at once, and `:goal_finished`, a
       completed goal, are `422 {"error": reason, "message"}`
       (`MeGoalFollowRefusal`), with the message in the device's language.
+    * the device check (W3449): `:attestation_refused`, a statement that did not
+      hold, is `422 {"error": "attestation_refused", "message"}` and never says
+      which step failed; `:already_attested`, a device that already passed, is
+      `409 {"error": "already_attested", "message"}` (`Error` both), with the
+      message in the device's language.
     * `{:rate_limited, retry_after_ms}`, the per-device limit of the app's
-      approvals, photo uploads and file downloads, is `429 {"error":
+      approvals, photo uploads, file downloads and device checks, is `429 {"error":
       "rate_limited", "message": message}` (`Error`) with a `retry-after`
       header in seconds.
 
@@ -293,6 +298,24 @@ defmodule KanbanWeb.API.Me.FallbackController do
     conn
     |> put_status(:unprocessable_entity)
     |> json(%{error: Atom.to_string(reason), message: message})
+  end
+
+  def call(conn, {:error, :attestation_refused}) do
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{
+      error: "attestation_refused",
+      message: in_device_locale(conn, fn -> gettext("This device could not be checked.") end)
+    })
+  end
+
+  def call(conn, {:error, :already_attested}) do
+    conn
+    |> put_status(:conflict)
+    |> json(%{
+      error: "already_attested",
+      message: in_device_locale(conn, fn -> gettext("This device was already checked.") end)
+    })
   end
 
   def call(conn, {:error, :backlog_wip_limit_reached}) do

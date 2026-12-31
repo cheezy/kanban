@@ -23829,3 +23829,13 @@ msgstr "Este dispositivo já acompanha %{max} metas, que é o máximo. Deixe de 
 #, elixir-autogen, elixir-format
 msgid "This goal is finished, so there is no progress left to follow."
 msgstr "Esta meta está concluída, então não há mais progresso para acompanhar."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device could not be checked."
+msgstr "Não foi possível verificar este dispositivo."
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device was already checked."
+msgstr "Este dispositivo já foi verificado."

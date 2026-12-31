@@ -39,6 +39,8 @@ token has expired ([the version header](get_me.md#the-version-header)).
 | `GET /api/me/devices` | [The device routes](me_devices.md) | No |
 | `PUT /api/me/devices/current` | [The device routes](me_devices.md) | No |
 | `DELETE /api/me/devices/current` | [The device routes](me_devices.md) | No |
+| `POST /api/me/devices/current/attestation_challenge` | [Check a device](me_devices.md#check-a-device) | No |
+| `POST /api/me/devices/current/attestation` | [Check a device](me_devices.md#check-a-device) | No |
 | `DELETE /api/me/devices/:id` | [The device routes](me_devices.md) | No |
 | `POST /api/me/socket_token` | [The live-updates socket](me_socket_token.md) | Yes |
 | `GET /api/me/notification_settings` | [Push settings](me_notification_settings.md) | Yes |
@@ -79,7 +81,7 @@ The live updates travel on the socket at `/api/socket`, joined with a token from
 
 The Stride apps are an Organization feature, the `mobile_app` plan feature.
 
-- **Never gated:** `GET /api/me` and the four device routes, so a person without
+- **Never gated:** `GET /api/me` and the six device routes, so a person without
   the plan can still sign in, see that the app is locked, and sign out.
 - **Every other route** checks the person's plan. Most check it first. The
   three review decision routes (`approval_challenge`, `approve` and

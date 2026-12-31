@@ -113,7 +113,9 @@ files list no apps.
 | `STRIDE_ANDROID_PACKAGE` | Android | The Android app's package name |
 | `STRIDE_ANDROID_CERT_FINGERPRINTS` | Android | The SHA-256 fingerprints of the app's signing certificates, comma-separated, each as 32 hex pairs joined by colons (`AA:BB:…`). Case does not matter. List the Play app signing certificate and, for builds you install yourself, the upload certificate |
 
-The Apple app id is the team id and the bundle id joined by a dot. These cases
+The Apple app id is the team id and the bundle id joined by a dot. The
+[check of an iPhone or iPad](api/me_devices.md#check-a-device) uses the same app
+id, and refuses every device while the two iOS variables are unset. These cases
 stop the boot with an error that names the variable and never prints its
 value:
 

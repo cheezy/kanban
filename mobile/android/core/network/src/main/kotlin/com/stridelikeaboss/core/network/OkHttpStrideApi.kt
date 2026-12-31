@@ -8,6 +8,8 @@ import com.stridelikeaboss.core.network.generated.models.ApproveReviewRequest
 import com.stridelikeaboss.core.network.generated.models.ApprovedReviewResponse
 import com.stridelikeaboss.core.network.generated.models.ChangesRequestedReviewResponse
 import com.stridelikeaboss.core.network.generated.models.DecisionListResponse
+import com.stridelikeaboss.core.network.generated.models.DeviceAttestationChallengeResponse
+import com.stridelikeaboss.core.network.generated.models.DeviceAttestationRequest
 import com.stridelikeaboss.core.network.generated.models.MeAfterGoalResponse
 import com.stridelikeaboss.core.network.generated.models.MeAgentsResponse
 import com.stridelikeaboss.core.network.generated.models.MeBoardListResponse
@@ -239,6 +241,14 @@ internal class OkHttpStrideApi(baseUrl: String, client: Call.Factory, private va
 
     override suspend fun updateCurrentDevice(request: UserDeviceUpdate): UserDeviceResponse = call {
         mobile.updateCurrentDevice(request)
+    }
+
+    override suspend fun createMyDeviceAttestationChallenge(): DeviceAttestationChallengeResponse = call {
+        mobile.createMyDeviceAttestationChallenge()
+    }
+
+    override suspend fun attestMyDevice(request: DeviceAttestationRequest): UserDeviceResponse = call {
+        mobile.attestMyDevice(request)
     }
 
     override suspend fun revokeMyDevice(id: Int): Unit = call {

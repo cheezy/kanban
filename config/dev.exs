@@ -126,6 +126,12 @@ config :kanban, Kanban.AuditLog.Signing,
   fallback: :dev_file,
   dev_key_path: Path.expand("../tmp/audit_signing_key.pem", __DIR__)
 
+# Device checks (W3449): an app run from Xcode proves itself in Apple's
+# development environment, so development takes those too. Every other
+# environment leaves this unset and takes production checks only
+# (Kanban.Devices.Attestation). Never set it outside development.
+config :kanban, :attestation_environments, [:production, :development]
+
 # Single sign-on (W2245): let an org-admin point a connection at a local
 # identity provider (such as Keycloak on localhost over http) in development.
 # Kanban.SSO checks every issuer and provider URL with

@@ -130,8 +130,9 @@ config :kanban,
 
 # App links (W2764): the ids KanbanWeb.AppLinksController lists in
 # /.well-known/apple-app-site-association and /.well-known/assetlinks.json,
-# documented in docs/universal-links.md. Every value is public (no key or
-# secret belongs here):
+# documented in docs/universal-links.md. Kanban.Devices.AppAttest checks an
+# iPhone or iPad against the same two iOS ids (W3449). Every value is public
+# (no key or secret belongs here):
 #
 #   STRIDE_IOS_TEAM_ID                the 10-character Apple team id
 #   STRIDE_IOS_BUNDLE_ID              the iOS app's bundle id

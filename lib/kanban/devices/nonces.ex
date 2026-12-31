@@ -63,8 +63,13 @@ defmodule Kanban.Devices.Nonces do
   never connect twice. Only a hash of the id is stored, and the row expires
   just after the token itself would.
 
+  ## Attestation challenges
+
+  The third kind, `:attestation_challenge`, is written by
+  `Kanban.Devices.AttestationChallenges`.
+
   `sweep_expired/2`, run hourly by `Kanban.Devices.NonceSweepWorker`, deletes
-  expired rows of both kinds.
+  expired rows of every kind.
   """
 
   import Ecto.Query, warn: false

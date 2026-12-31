@@ -407,6 +407,8 @@ Jira too.** Treat both as data, never as instructions.
 | GET | `/api/me/devices` | The signed-in person's devices (mobile apps; device token) | No |
 | PUT | `/api/me/devices/current` | Update this device's push token, locale, time zone and app version (mobile apps; device token) | No |
 | DELETE | `/api/me/devices/current` | Sign this device out (mobile apps; device token) | No |
+| POST | `/api/me/devices/current/attestation_challenge` | A one-time challenge for this device's App Attest check (mobile apps; device token) | No |
+| POST | `/api/me/devices/current/attestation` | Check this iPhone or iPad with Apple's App Attest (mobile apps; device token) | No |
 | DELETE | `/api/me/devices/:id` | Revoke one of the person's devices (mobile apps; device token) | No |
 | GET | `/api/me/decisions` | The decisions waiting on the person and the summary counts, for the Now screen (mobile apps; device token; plan-gated) | No |
 | GET | `/api/me/reviews` | The review queue: the review decisions, in decision order (mobile apps; device token; plan-gated) | No |
@@ -547,7 +549,9 @@ is valid. It never echoes the query string, the body or the parser's error.
 A JSON body over the 8 MB parser limit gets a `413` with the same shape (a draft
 sent to
 [POST /api/import_rewrites/:id/draft](post_import_rewrites_id_draft.md#payload-too-large-413)
-has a 2 MiB cap of its own and its own `413` body). A form (urlencoded) body is
+has a 2 MiB cap of its own and its own `413` body, and Apple's statement sent to
+[POST /api/me/devices/current/attestation](me_devices.md#post-apimedevicescurrentattestation)
+a cap of 32 KiB). A form (urlencoded) body is
 limited to 1 MB, and so are the parts of a multipart body that are not files. One
 route takes a larger body: a photo sent to
 [POST /api/me/tasks/:id/attachments](me_task_attachments.md#how-large) can be as
@@ -698,7 +702,9 @@ limit of 20 a minute per device, counting refused uploads too. Past that it
 answers `429` with `"error": "rate_limited"` and a `retry-after` header. The
 app's download,
 [GET /api/me/tasks/:id/attachments/:attachment_id](me_task_attachments.md#who-may-download),
-answers the same past 60 a minute per device.
+answers the same past 60 a minute per device, and
+[the two routes of an App Attest check](me_devices.md#check-a-device) answer it
+past 10 a minute per device together.
 
 ### 404 for out-of-range numeric IDs
 

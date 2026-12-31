@@ -27,6 +27,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias Kanban.AgentActivity.Report
   alias Kanban.AgentActivity.UserWait
   alias Kanban.ApiTokens
+  alias Kanban.Devices.AttestationChallenges
+  alias Kanban.Devices.Device
   alias Kanban.Devices.Nonces
   alias Kanban.Push.GoalProgressFollower
   alias Kanban.Reviews.ApprovalChallenge
@@ -51,6 +53,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias KanbanWeb.API.OpenApiSpec
   alias KanbanWeb.API.TaskErrors
   alias KanbanWeb.API.TaskJSON
+  alias KanbanWeb.Plugs.AttestationBody
 
   @http_methods ~w(get put post delete patch head options trace)
   @spec_file "priv/openapi/stride-api.json"
@@ -62,7 +65,10 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   # same goes for the live fields of an agent and of its current tasks (W3440).
   # A task's attachments and who added one (W3445) are in every answer, but a
   # task an older app saved has neither, and app version 1.0 knows neither.
+  # Which check a device passed, and when (W3449), are in every answer too, but
+  # app version 1.0 knows neither.
   @optional_keys %{
+    "UserDevice" => ["attestation_kind", "attestation_checked_at"],
     "MeTaskDetail" => ["attachments"],
     "ReviewTask" => ["attachments"],
     "MeTaskAttachment" => ["uploaded_by_name"],
@@ -1490,10 +1496,11 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       %{device: device}
     end
 
-    test "UserDevice lists exactly the keys DeviceJSON renders, and requires them all", %{
-      spec: spec,
-      device: device
-    } do
+    test "UserDevice lists exactly the keys DeviceJSON renders, and requires all but the check",
+         %{
+           spec: spec,
+           device: device
+         } do
       %{data: [listed]} = DeviceJSON.index(%{devices: [device], current_id: device.id})
       %{data: shown} = DeviceJSON.show(%{device: device, current_id: device.id})
 
@@ -1501,7 +1508,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert rendered_keys(shown) == schema_keys(spec, "UserDevice")
 
       assert spec["components"]["schemas"]["UserDevice"]["required"] |> MapSet.new() ==
-               schema_keys(spec, "UserDevice")
+               required_keys(spec, "UserDevice")
 
       # Everything MeDevice has, the device list has too.
       user_device_keys = schema_keys(spec, "UserDevice")
@@ -1534,6 +1541,91 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert get_in(update, ~w(422 content application/json schema)) == %{
                "$ref" => "#/components/schemas/ValidationError"
              }
+    end
+  end
+
+  describe "the device check (W3449)" do
+    @attest_path "/api/me/devices/current/attestation"
+
+    defp attest_responses(spec), do: get_in(spec, ["paths", @attest_path, "post", "responses"])
+
+    defp attest_example(spec, status),
+      do: get_in(attest_responses(spec), [status, "content", "application/json", "example"])
+
+    test "the challenge schemas list exactly the keys DeviceJSON renders, and require them all",
+         %{spec: spec} do
+      issued = %{
+        challenge: "EXAMPLE0challenge0value0for0documentation00",
+        expires_at: ~U[2026-12-31 09:20:00Z]
+      }
+
+      body = DeviceJSON.attestation_challenge(%{issued: issued})
+      schemas = spec["components"]["schemas"]
+
+      created =
+        get_in(spec, ["paths", @attest_path <> "_challenge", "post", "responses", "201"])
+
+      assert rendered_keys(body) == schema_keys(spec, "DeviceAttestationChallengeResponse")
+      assert rendered_keys(body.data) == schema_keys(spec, "DeviceAttestationChallenge")
+
+      assert MapSet.new(schemas["DeviceAttestationChallenge"]["required"]) ==
+               schema_keys(spec, "DeviceAttestationChallenge")
+
+      assert get_in(created, ~w(content application/json example)) ==
+               body |> Jason.encode!() |> Jason.decode!()
+    end
+
+    test "the challenge example has the length of a real challenge", %{spec: spec} do
+      created =
+        get_in(spec, ["paths", @attest_path <> "_challenge", "post", "responses", "201"])
+
+      device = user_fixture() |> user_scope_fixture() |> Kanban.DevicesFixtures.device_fixture()
+      issued = AttestationChallenges.issue(device, ~U[2026-12-31 09:15:00Z])
+      example = get_in(created, ~w(content application/json example data challenge))
+
+      assert String.length(example) == String.length(issued.challenge)
+    end
+
+    test "the statement's three fields are all required", %{spec: spec} do
+      assert spec["components"]["schemas"]["DeviceAttestationRequest"]["required"] ==
+               ~w(challenge key_id attestation)
+
+      assert schema_keys(spec, "DeviceAttestationRequest") ==
+               MapSet.new(~w(challenge key_id attestation))
+    end
+
+    test "the key id's limit is the length of a key id in base64", %{spec: spec} do
+      properties = spec["components"]["schemas"]["DeviceAttestationRequest"]["properties"]
+      key_id = 32 |> :crypto.strong_rand_bytes() |> Base.encode64()
+
+      assert properties["key_id"]["maxLength"] == String.length(key_id)
+    end
+
+    test "attestation_kind lists the kinds a device can hold", %{spec: spec} do
+      documented =
+        get_in(spec, ~w(components schemas UserDevice properties attestation_kind enum))
+
+      assert documented == Ecto.Enum.dump_values(Device, :attestation_kind) ++ [nil]
+    end
+
+    test "the refusals' examples are what the person API answers", %{spec: spec} do
+      assert render_refusal(:attestation_refused) == {422, attest_example(spec, "422")}
+      assert render_refusal(:already_attested) == {409, attest_example(spec, "409")}
+    end
+
+    test "a body over the limit has the documented size and answer", %{spec: spec} do
+      conn = Phoenix.ConnTest.build_conn(:post, @attest_path)
+      body = "413.json" |> KanbanWeb.ErrorJSON.render(%{conn: conn}) |> Jason.encode!()
+
+      assert Jason.decode!(body) == attest_example(spec, "413")
+
+      assert attest_responses(spec)["413"]["description"] =~
+               "#{div(AttestationBody.max_bytes(), 1024)} KiB"
+    end
+
+    defp render_refusal(reason) do
+      conn = FallbackController.call(Phoenix.ConnTest.build_conn(), {:error, reason})
+      {conn.status, Jason.decode!(conn.resp_body)}
     end
   end
 

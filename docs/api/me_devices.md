@@ -1,8 +1,8 @@
 # The device routes: /api/me/devices
 
 The routes the Stride mobile apps use to list, sign out and revoke a person's
-devices, and to keep the current device's push token, locale and time zone up
-to date ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §7.10,
+devices, to keep the current device's push token, locale and time zone up to
+date, and to prove that an iPhone or iPad runs the real app ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §7.10,
 §9.5, §16).
 
 | Method | Path | What it does |
@@ -10,6 +10,8 @@ to date ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §7.10,
 | GET | `/api/me/devices` | Lists the person's signed-in devices |
 | PUT | `/api/me/devices/current` | Updates the device making the request |
 | DELETE | `/api/me/devices/current` | Signs the device making the request out |
+| POST | `/api/me/devices/current/attestation_challenge` | Gives the device a one-time challenge for its check |
+| POST | `/api/me/devices/current/attestation` | Checks Apple's statement about the device |
 | DELETE | `/api/me/devices/:id` | Revokes one of the person's devices |
 
 These are not agent endpoints. Agents keep using the routes in the
@@ -32,7 +34,8 @@ A device revoked while one of its own requests is in flight, from another of
 the person's devices or by refresh-token reuse, gets
 `401 {"error": "Invalid access token"}` from every route here, exactly as its
 token would on the next request. It sees no device list, changes nothing and
-revokes nothing, itself included.
+revokes nothing, itself included. The two routes of its [check](#check-a-device)
+may still answer with a challenge or a refusal, which changes nothing either.
 
 Every response here, success or error, is `cache-control: private, no-store`
 ([caching](README.md#caching-of-the-person-api)).
@@ -56,6 +59,8 @@ Every response here, success or error, is `cache-control: private, no-store`
       "time_zone": "Europe/London",
       "push_environment": "production",
       "push_registered": true,
+      "attestation_kind": "app_attest",
+      "attestation_checked_at": "2026-11-01T08:00:05Z",
       "current": true,
       "last_seen_at": "2026-11-18T09:30:00Z",
       "signed_in_at": "2026-11-01T08:00:00Z"
@@ -66,7 +71,10 @@ Every response here, success or error, is `cache-control: private, no-store`
 
 `current` is `true` for the device whose token made the request.
 `push_registered` says whether the device has a push token. The token itself is
-never returned, nor the device's approval key or any token hash.
+never returned, nor the device's approval key, the key of its check or any
+token hash. `attestation_kind` and `attestation_checked_at` say which
+[check](#check-a-device) the device passed and when, and both are `null` until
+it passes one.
 
 ## PUT /api/me/devices/current
 
@@ -125,10 +133,95 @@ Errors:
   request was in flight. That is the same response a revoked device's token
   gets, so the app handles both the same way.
 
+## Check a device
+
+An iPhone or iPad can prove that the real Stride app is running on a real Apple
+device, with Apple's
+[App Attest](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server).
+The check is optional. A device that never sends one, or whose check is refused,
+works as before: signing in and approving do not read the result.
+
+1. The app asks for a challenge with
+   `POST /api/me/devices/current/attestation_challenge`.
+2. It makes a key with `generateKey`, which returns the key's id.
+3. It calls `attestKey` with that id and a `clientDataHash`, the SHA-256 of the
+   challenge's text in UTF-8, exactly as the server sent it. Hash the text, not
+   the bytes the base64url stands for.
+4. It sends the challenge, the key's id and Apple's statement to
+   `POST /api/me/devices/current/attestation`.
+
+A device passes the check once per sign-in. Signing in again makes a new device,
+which starts unchecked.
+
+### POST /api/me/devices/current/attestation_challenge
+
+Takes no body. `201 Created`:
+
+```json
+{
+  "data": {
+    "challenge": "EXAMPLE0challenge0value0for0documentation00",
+    "expires_at": "2026-12-31T09:20:00Z"
+  }
+}
+```
+
+The challenge is 43 characters of unpadded base64url. It is valid for 5 minutes,
+works once, and only for the device that asked for it. Stride keeps only its
+SHA-256 hash.
+
+### POST /api/me/devices/current/attestation
+
+The body has three strings, all required:
+
+| Key | Value |
+|---|---|
+| `challenge` | The challenge, as the server sent it |
+| `key_id` | The key's id, as `generateKey` returned it: 32 bytes in padded base64 |
+| `attestation` | The statement `attestKey` returned, in padded base64, at most 16 KiB before encoding |
+
+`200 OK` returns the device in the shape `GET /api/me/devices` uses, with
+`attestation_kind` `"app_attest"` and the time of the check.
+
+The server follows
+[Apple's steps](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server):
+the certificate chain up to Apple's App Attest root, the challenge, the key's id,
+the app id, a counter of 0 and the environment. The app id is the team and
+bundle id of the
+[app's own links](../universal-links.md#environment-variables), so a server
+without them refuses every check. Production takes only statements made in
+Apple's production environment, so a build signed for development is refused
+there. Stride keeps the key's id, its public key and a counter, never the
+statement.
+
+Errors:
+
+- `409 {"error": "already_attested", "message": "This device was already checked."}`
+  when the device passed the check before. Nothing changes, and its first key
+  stays. Of two statements sent at the same moment, one is kept and the other gets
+  this answer.
+- `422 {"error": "attestation_refused", "message": "This device could not be checked."}`
+  when a value is missing or the statement does not hold. The answer never says
+  which step failed, and the message is in the device's language. A statement that
+  was checked has used its challenge up, so ask for a new one, and make a new key,
+  before trying again.
+- `413` when the body is over 32 KiB (32,768 bytes). It is refused before it is
+  read in full ([the body](README.md#400-for-a-malformed-query-string-or-body)).
+- `429 {"error": "rate_limited", "message": "Too many requests. Try again later."}`
+  with `retry-after`, past 10 requests a minute from one device to the two routes
+  together.
+- `401 {"error": "Invalid access token"}` when the device was revoked while the
+  request was in flight.
+
+Each refusal writes one line to the server's log with its reason, such as
+`App Attest refused: app_id`, and never the statement, the key or the
+challenge.
+
 ## DELETE /api/me/devices/current
 
 Signs the device making the request out. The device is revoked, its push token
-is cleared, the [goals it follows](me_goals.md#follow-a-goals-progress) end, and all of its
+and its [check](#check-a-device) are cleared, the
+[goals it follows](me_goals.md#follow-a-goals-progress) end, and all of its
 tokens expire, so every later call with them answers `401`. `204 No Content`.
 
 A repeat sign-out answers `401 {"error": "Invalid access token"}`: the request

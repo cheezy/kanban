@@ -20,6 +20,14 @@ enum FixtureOperations {
         Operations.UpdateCurrentDevice.id: {
             try await $0.updateCurrentDevice(body: .json(.init(locale: "en"))).ok.body.json
         },
+        Operations.CreateMyDeviceAttestationChallenge.id: {
+            try await $0.createMyDeviceAttestationChallenge().created.body.json
+        },
+        Operations.AttestMyDevice.id: {
+            try await $0.attestMyDevice(
+                body: .json(.init(challenge: "EXAMPLE", keyId: "EXAMPLE", attestation: "EXAMPLE"))
+            ).ok.body.json
+        },
         Operations.CreateMySocketToken.id: { try await $0.createMySocketToken().created.body.json },
         Operations.GetMyNotificationSettings.id: { try await $0.getMyNotificationSettings().ok.body.json },
         Operations.UpdateMyNotificationSettings.id: {

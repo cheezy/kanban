@@ -8,7 +8,13 @@ defmodule KanbanWeb.API.Me.DeviceController do
       belongs to: its push token and push environment, locale, time zone and
       app version;
     * `DELETE /api/me/devices/current` signs this device out;
-    * `DELETE /api/me/devices/:id` revokes one of the person's devices.
+    * `DELETE /api/me/devices/:id` revokes one of the person's devices;
+    * `POST /api/me/devices/current/attestation_challenge` gives this device a
+      one-time challenge, and `POST /api/me/devices/current/attestation` takes
+      Apple's statement that answers it, which marks an iPhone or iPad as a real
+      device running the real app (W3449, `Kanban.Devices.AppAttest`). The two
+      share a per-device rate limit (`:device_attestation`). A refused statement
+      is always the same 422, whatever was wrong with it.
 
   It runs behind the `:device_api` pipeline, so `:current_scope` and
   `:current_device` come from `KanbanWeb.Plugs.AuthenticateDeviceToken`.
@@ -17,11 +23,14 @@ defmodule KanbanWeb.API.Me.DeviceController do
   id that is not one, answer 404. `DELETE /api/me/devices/:id` is
   idempotent: a device that is already revoked answers 204 and is not
   revoked, audited or announced again. A device revoked while its own
-  request was in flight gets 401 from every route, as its token would. Everything else is in `Kanban.Devices`.
+  request was in flight gets 401 from every route, as its token would, or from
+  the two of the check a challenge or a refusal, which mark nothing.
+  Everything else is in `Kanban.Devices`.
   """
   use KanbanWeb, :controller
 
   alias Kanban.Devices
+  alias Kanban.RateLimit
   alias KanbanWeb.IdParams
 
   action_fallback KanbanWeb.API.Me.FallbackController
@@ -59,6 +68,31 @@ defmodule KanbanWeb.API.Me.DeviceController do
       revoke(conn, scope, device, :user)
     end
   end
+
+  def attestation_challenge(conn, _params) do
+    %{current_scope: scope, current_device: device} = conn.assigns
+
+    with :ok <- attestation_rate_limit(device),
+         {:ok, issued} <- Devices.attestation_challenge(scope, device) do
+      conn
+      |> put_status(:created)
+      |> render(:attestation_challenge, issued: issued)
+    end
+  end
+
+  # `opts` is Kanban.Devices.AppAttest's, for tests that call this function
+  # themselves: the router always calls the two-argument one.
+  def attest(conn, params, opts \\ []) do
+    %{current_scope: scope, current_device: device} = conn.assigns
+
+    with :ok <- attestation_rate_limit(device),
+         {:ok, checked} <- Devices.attest(scope, device, params, opts) do
+      render(conn, :show, device: checked, current_id: device.id)
+    end
+  end
+
+  defp attestation_rate_limit(%{id: device_id}),
+    do: RateLimit.check(:device_attestation, identity: "device:#{device_id}")
 
   # The requesting device is re-checked under a lock, so one revoked while
   # this request was in flight revokes nothing and answers 401.

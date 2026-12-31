@@ -23681,3 +23681,13 @@ msgstr "此设备已关注 %{max} 个目标，已达上限。请先取消关注�
 #, elixir-autogen, elixir-format
 msgid "This goal is finished, so there is no progress left to follow."
 msgstr "此目标已完成，没有可关注的进度了。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device could not be checked."
+msgstr "无法验证此设备。"
+
+#: lib/kanban_web/controllers/api/me/fallback_controller.ex
+#, elixir-autogen, elixir-format
+msgid "This device was already checked."
+msgstr "此设备已通过验证。"
