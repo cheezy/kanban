@@ -365,12 +365,12 @@ defmodule Kanban.Agents.RosterTest do
       do: [scope: scope] |> Agents.fetch_tasks() |> Enum.find(&(&1.id == id))
 
     defp claimed(column, ctx, minutes) do
+      # One instant for both, as the claim writes: a signal in a later second is a heartbeat.
+      at = minutes_ago(minutes)
+
       column
       |> task_fixture()
-      |> claim_task_fixture("Runner", ctx.user, %{
-        claimed_at: minutes_ago(minutes),
-        last_signal_at: minutes_ago(minutes)
-      })
+      |> claim_task_fixture("Runner", ctx.user, %{claimed_at: at, last_signal_at: at})
     end
 
     test "a Doing task with no activity for over 60 minutes is stuck", ctx do
@@ -501,6 +501,10 @@ defmodule Kanban.Agents.RosterTest do
         |> fetched(ctx.scope)
 
       refute Roster.stuck_task?(no_signal)
+
+      # Its own 60 minutes: it may be claimed a second after the first task.
+      sixty_minutes_on = no_signal |> Agents.task_recency() |> NaiveDateTime.add(60 * 60)
+      refute Roster.stuck_task?(no_signal, sixty_minutes_on)
       assert Roster.stuck_task?(no_signal, NaiveDateTime.add(sixty_minutes_on, 1))
     end
 
