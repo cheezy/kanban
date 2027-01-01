@@ -592,9 +592,12 @@ W2971 started running in the same session after its next compaction.
   in the `## Skill map` sections of the stride-ios and stride-android skills.
 - Run `MIX_ENV=test mix test test/kanban/claude_skill_gate_test.exs`. It runs
   the script against throwaway project roots, homes and transcripts, and is
-  skipped when `python3` is missing. It is in the fast-path list of
-  `test/ios_elixir_checks.sh`, because it reads `mobile/ios/` and
-  `mobile/android/` paths.
+  skipped when `python3` is missing. Its tests are in several modules, so they
+  run side by side, and their shared setup and helpers are in
+  `test/support/claude_skill_gate_case.ex` and
+  `test/support/claude_skill_gate_transcripts.ex`. The test file is in the
+  fast-path list of `test/ios_elixir_checks.sh`, because it reads
+  `mobile/ios/` and `mobile/android/` paths.
 - The test covers the map and its globs, every hook event, the load rules
   (compaction, claim, edited skill, failed load, unknown result shape), the
   Bash write and read commands, the subagent and review gates, the wrapper's

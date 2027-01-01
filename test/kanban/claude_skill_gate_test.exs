@@ -5,79 +5,16 @@ defmodule Kanban.ClaudeSkillGateTest do
   in the current context (docs/claude-skill-gate.md).
 
   Each test builds a project root, a home with a plugin cache and a session
-  transcript in its tmp dir, then runs the script the way `skill-gate.sh`
-  does, with the hook input on stdin. Skipped, with the reason shown, when
-  `python3` is not installed.
+  Each test builds a project root, a home with a plugin cache and a session
+  transcript in its tmp dir (`Kanban.ClaudeSkillGateCase`), then runs the script
+  the way `skill-gate.sh` does, with the hook input on stdin. Skipped, with the
+  reason shown, when `python3` is not installed.
+
+  The tests are in several modules because ExUnit runs the tests of one module one
+  after another: as one module they took longer than all the others running
+  beside them (docs/hook-time-budget.md).
   """
-  use ExUnit.Case, async: true
-
-  import Kanban.HookRepo, only: [git!: 2]
-
-  @moduletag :tmp_dir
-
-  @python System.find_executable("python3")
-  @script Path.expand("../../.claude/hooks/skill_gate.py", __DIR__)
-  @map Path.expand("../../.claude/skill-map.json", __DIR__)
-
-  @project_skills ~w(stride-ios stride-ios-testing stride-ios-design stride-ios-data
-                     stride-ios-versions stride-android stride-android-testing
-                     stride-android-design stride-android-data stride-development-guidelines
-                     phoenix-framework)
-  # {marketplace, plugin, skill, layout}: plugins keep a skill under skills/ or at the top.
-  @plugin_skills [
-                   {"swiftui-agent-skill", "swiftui-pro", "swiftui-pro", :top},
-                   {"swift-testing-agent-skill", "swift-testing-pro", "swift-testing-pro",
-                    :skills},
-                   {"swift-concurrency-agent-skill", "swift-concurrency-pro",
-                    "swift-concurrency-pro", :skills},
-                   {"swiftdata-agent-skill", "swiftdata-pro", "swiftdata-pro", :skills},
-                   {"elixir-claude-optimization", "elixir-phoenix-guide", "elixir-essentials",
-                    :skills},
-                   {"elixir-claude-optimization", "elixir-phoenix-guide", "testing-essentials",
-                    :skills},
-                   {"elixir-claude-optimization", "elixir-phoenix-guide",
-                    "phoenix-liveview-essentials", :skills},
-                   {"elixir-claude-optimization", "elixir-phoenix-guide",
-                    "ecto-migrations-safety", :skills}
-                 ] ++
-                   for(
-                     skill <-
-                       ~w(android-dev compose kotlin-coroutines kotlin-flows android-testing
-                          android-gradle-logic modularization android-ux android-data-layer datastore),
-                     do: {"android-skills", "android-skills", skill, :skills}
-                   )
-
-  @review_view "mobile/ios/Stride/Features/Review/ReviewView.swift"
-  @review_skills ~w(stride-ios stride-ios-testing swiftui-pro:swiftui-pro stride-ios-design stride-ios-data)
-
-  @review_screen "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/feature/review/ReviewScreen.kt"
-  @screen_skills ~w(stride-android stride-android-testing android-skills:android-dev
-                    stride-android-design android-skills:android-ux)
-
-  if is_nil(@python), do: @moduletag(skip: "python3 is not installed")
-
-  setup %{tmp_dir: tmp} do
-    root = Path.join(tmp, "project")
-    home = Path.join(tmp, "home")
-    transcripts = Path.join(tmp, "transcripts")
-    root |> Path.join(".claude") |> File.mkdir_p!()
-    File.mkdir_p!(transcripts)
-    File.cp!(@map, Path.join(root, ".claude/skill-map.json"))
-
-    for name <- @project_skills, do: write_old(Path.join(root, ".claude/skills/#{name}/SKILL.md"))
-
-    for {market, plugin, skill, layout} <- @plugin_skills do
-      dir = Path.join([home, ".claude/plugins/cache", market, plugin, "1.0.0"])
-
-      dir =
-        if layout == :skills, do: Path.join([dir, "skills", skill]), else: Path.join(dir, skill)
-
-      write_old(Path.join(dir, "SKILL.md"))
-    end
-
-    base = DateTime.add(DateTime.utc_now(), -3600, :second)
-    %{root: root, home: home, transcript: Path.join(transcripts, "s1.jsonl"), base: base}
-  end
+  use Kanban.ClaudeSkillGateCase, async: true
 
   describe "pre-write" do
     test "warns on a Swift view edit until every skill the map names is loaded, and lets it through",
@@ -702,88 +639,200 @@ EOF],
     end
   end
 
-  describe "pre-agent, the task review of an Android branch (W2826)" do
-    @review_test "mobile/android/feature/review/src/test/kotlin/com/stridelikeaboss/feature/review/ReviewScreenTest.kt"
-    @kotlin_test """
-    package com.stridelikeaboss.feature.review
+  describe "post-edit and session-start" do
+    test "post-edit asks for a reload after a skill edit, and says nothing otherwise", ctx do
+      input = fn path -> %{"file_path" => Path.join(ctx.root, path)} end
 
-    class ReviewScreenTest {
-        @Test
-        fun approvesTheTask() {
-            assertTrue(true)
-        }
+      out =
+        run(
+          ctx,
+          "post-edit",
+          "Edit",
+          input.(".claude/skills/stride-ios-data/references/cache.md")
+        )
 
-        @Test
-        fun `shows the error`() = runTest {
-            assertTrue(true)
-        }
-    }
-    """
-    @strings_test "test/kanban/mobile/strings_test.exs"
-    @exunit_test """
-    defmodule Kanban.Mobile.StringsTest do
-      use ExUnit.Case, async: true
+      assert out["hookSpecificOutput"]["hookEventName"] == "PostToolUse"
 
-      @locales ~w(de en es)
+      assert out["hookSpecificOutput"]["additionalContext"] =~
+               ~s(Skill with skill: "stride-ios-data")
 
-      for locale <- @locales do
-        test "\#{locale} has every string" do
-          assert unquote(locale)
-        end
-      end
-
-      test "the catalog loads" do
-        assert true
-      end
+      assert run(ctx, "post-edit", "Edit", input.("lib/kanban/tasks.ex")) == nil
     end
-    """
-    @design_table """
-    # W1 design table
 
-    ## project/AndroidReview.dc.html
-
-    | rule | value | Compose |
-    |---|---|---|
-    | .card padding | 16 px | padding(16.dp) |
-    """
-    @data_main "mobile/android/core/data/src/main/kotlin/com/stridelikeaboss/core/data/AgentsRepository.kt"
-    @android_board """
-    <div style="width: 390px"><dc-import name="Review" platform="android" theme="{{theme}}"></dc-import></div>
-    """
-    @imported_board """
-    <div class="dcard"><button class="btn btn-primary">Approve</button><span class="faceid"></span></div>
-    <div class="seg"><a class="on">All</a></div>
-    """
-    @stylesheet """
-    .btn { height: 44px }
-    [data-platform="android"] .btn { height: 40px }
-    [data-platform="android"] .dcard { border-radius: 12px }
-    [data-platform="android"] .tcard, [data-platform="android"] .toast { padding: 8px }
-    [data-platform="android"] .missing .on { color: red }
-    """
-    @test_skills @screen_skills ++
-                   ~w(android-skills:android-testing stride-development-guidelines
-                      elixir-phoenix-guide:elixir-essentials elixir-phoenix-guide:testing-essentials)
-
-    setup ctx do
+    test "session-start names the branch's skills and the compaction rule", ctx do
       init_repo(ctx.root)
-      kotlin = Path.join(ctx.root, @review_screen)
-      kotlin |> Path.dirname() |> File.mkdir_p!()
-      File.write!(kotlin, "class ReviewScreen\n")
-      File.touch!(kotlin, unix(ctx, -100))
+      assert run(ctx, "session-start", nil, nil, %{"source" => "startup"}) == nil
 
-      write_transcript(
-        ctx,
-        [claim(ctx, -200) | loads(ctx, @test_skills, -150)] ++
-          [board_read(ctx, -120, %{"paths" => ["project/AndroidReview.dc.html"]})]
-      )
+      ctx.root |> Path.join("lib/kanban") |> File.mkdir_p!()
+      ctx.root |> Path.join("lib/kanban/tasks.ex") |> File.write!("")
+      out = run(ctx, "session-start", nil, nil, %{"source" => "compact"})
+      text = out["hookSpecificOutput"]["additionalContext"]
 
-      # The skills load in a transcript of their own, so a test that writes the
-      # main transcript again keeps them.
-      ctx |> subagent_transcript("loads") |> File.write!(encode(loads(ctx, @test_skills, -150)))
-      design_table(ctx, "W1", @design_table)
-      %{kotlin: kotlin}
+      assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+      assert text =~ "stride-development-guidelines, elixir-phoenix-guide:elixir-essentials"
+      assert text =~ "Skill loads from before this compaction no longer count"
     end
+  end
+
+  describe "failing open" do
+    test "allows the call with a note when the input cannot be read", ctx do
+      input = Path.join(ctx.tmp_dir, "bad.json")
+      File.write!(input, "not json")
+      {out, 0} = gate(ctx, "pre-write", input)
+
+      assert Jason.decode!(out)["hookSpecificOutput"]["additionalContext"] =~
+               "could not check this call (JSONDecodeError)"
+    end
+
+    test "prints nothing for an unknown event", ctx do
+      input = Path.join(ctx.tmp_dir, "in.json")
+      File.write!(input, "{}")
+      assert {"", 0} = gate(ctx, "nonsense", input)
+    end
+
+    test "reads a 50 MB transcript within the hook's timeout", ctx do
+      filler = %{
+        "type" => "assistant",
+        "timestamp" => iso(ctx, 0),
+        "message" => %{"content" => String.duplicate("x", 1000)}
+      }
+
+      line = Jason.encode!(filler) <> "\n"
+      head = encode(loads(ctx, @review_skills, -10))
+      File.write!(ctx.transcript, [head, :binary.copy(line, div(50_000_000, byte_size(line)))])
+
+      {micros, out} = :timer.tc(fn -> write(ctx, @review_view) end)
+      assert out == nil
+      # The task asks for under half a second; it takes about 130 ms. The rest
+      # of the second absorbs a test machine running every partition at once.
+      assert micros < 1_000_000, "took #{div(micros, 1000)} ms"
+    end
+  end
+
+  describe "skill-gate.sh and its registration" do
+    @settings Path.expand("../../.claude/settings.json", __DIR__)
+
+    test "STRIDE_SKILL_GATE=off lets every call through without a word", ctx do
+      write_transcript(ctx, [])
+      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
+
+      assert {"", 0} = wrapper(ctx, input, [{"STRIDE_SKILL_GATE", "off"}])
+      assert {out, 0} = wrapper(ctx, input, [])
+      assert out |> Jason.decode!() |> warned!() =~ "stride-ios (not loaded)"
+    end
+
+    test "without python3 it allows the call with a note", ctx do
+      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
+      {out, 0} = wrapper(ctx, input, [{"PATH", Path.join(ctx.tmp_dir, "no-bin")}])
+      hook = Jason.decode!(out)["hookSpecificOutput"]
+
+      assert hook["hookEventName"] == "PreToolUse"
+      assert hook["additionalContext"] =~ "python3 is not installed"
+      refute hook["permissionDecision"]
+    end
+
+    test "without skill_gate.py next to it, it allows the call with a note", ctx do
+      lone = Path.join(ctx.tmp_dir, "lone/skill-gate.sh")
+      lone |> Path.dirname() |> File.mkdir_p!()
+      File.cp!(@wrapper, lone)
+      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
+
+      {out, 0} =
+        System.cmd("/bin/bash", ["-c", ~S(exec /bin/bash "$0" pre-write < "$1"), lone, input],
+          env: [{"HOME", ctx.home}, {"STRIDE_SKILL_GATE", nil}],
+          stderr_to_stdout: true
+        )
+
+      hook = Jason.decode!(out)["hookSpecificOutput"]
+      assert hook["additionalContext"] =~ "skill_gate.py was not found"
+      refute hook["permissionDecision"]
+    end
+
+    test ".claude/settings.json runs the gate on every event it handles" do
+      hooks = @settings |> File.read!() |> Jason.decode!() |> Map.fetch!("hooks")
+
+      registered =
+        for {event, groups} <- hooks,
+            group <- groups,
+            hook <- group["hooks"],
+            String.contains?(hook["command"], ".claude/hooks/skill-gate.sh"),
+            do: {event, group["matcher"], hook["command"] |> String.split() |> List.last()}
+
+      assert Enum.sort(registered) ==
+               Enum.sort([
+                 {"PreToolUse", "Write|Edit|MultiEdit|NotebookEdit", "pre-write"},
+                 {"PreToolUse", "Bash", "pre-bash"},
+                 {"PreToolUse", "Agent|Task", "pre-agent"},
+                 {"PostToolUse", "Write|Edit|MultiEdit", "post-edit"},
+                 {"SessionStart", nil, "session-start"}
+               ])
+
+      assert %File.Stat{mode: mode} = File.stat!(@wrapper)
+      assert Bitwise.band(mode, 0o111) != 0, "skill-gate.sh must be executable"
+    end
+  end
+
+  # Each platform's core skill lists its own rows and the shared ones, never the other platform's.
+  for {skill, own, other} <- [
+        {"stride-ios", "mobile/ios/", "mobile/android/"},
+        {"stride-android", "mobile/android/", "mobile/ios/"}
+      ] do
+    describe "the #{skill} Skill map section" do
+      test "matches .claude/skill-map.json" do
+        map = @map |> File.read!() |> Jason.decode!()
+        code = fn items -> Enum.map_join(items, ", ", &"`#{&1}`") end
+        other_platform? = &String.starts_with?(&1, unquote(other))
+
+        rows =
+          map["rules"]
+          |> Enum.reject(fn rule -> Enum.all?(rule["paths"], other_platform?) end)
+          |> Enum.map(fn rule ->
+            paths = code.(rule["paths"])
+
+            paths =
+              if rule["when_text"],
+                do:
+                  paths <>
+                    " when the text matches `#{String.replace(rule["when_text"], "|", "\\|")}`",
+                else: paths
+
+            "| #{paths} | #{code.(rule["skills"])} |"
+          end)
+
+        assert Enum.any?(rows, &String.starts_with?(&1, "| `" <> unquote(own)))
+
+        [_, after_heading] =
+          unquote(skill)
+          |> skill_file()
+          |> File.read!()
+          |> String.split("\n## Skill map\n", parts: 2)
+
+        [section | _] = String.split(after_heading, "\n## ", parts: 2)
+
+        table =
+          section
+          |> String.split("\n")
+          |> Enum.filter(&String.starts_with?(&1, "|"))
+          |> Enum.drop(2)
+
+        assert table == rows,
+               "regenerate the Skill map table in .claude/skills/#{unquote(skill)}/SKILL.md from the map"
+
+        exempt = Enum.reject(map["exempt"], other_platform?)
+        assert section =~ "Exempt: #{code.(exempt)}."
+      end
+    end
+  end
+end
+
+defmodule Kanban.ClaudeSkillGateAndroidReviewTest do
+  @moduledoc "The task review of an Android branch. `Kanban.ClaudeSkillGateTest` says how these tests run."
+  use Kanban.ClaudeSkillGateCase, async: true
+
+  describe "pre-agent, the task review of an Android branch (W2826)" do
+    @data_main "mobile/android/core/data/src/main/kotlin/com/stridelikeaboss/core/data/AgentsRepository.kt"
+
+    setup :android_review_branch
 
     test "needs no stride-android-reviewer run before the task review (the user, 2026-12-16)",
          ctx do
@@ -1277,6 +1326,34 @@ EOF],
 
       assert android_review(ctx) == nil
     end
+  end
+end
+
+defmodule Kanban.ClaudeSkillGateAndroidRecordsTest do
+  @moduledoc "The break-it, edge case and size records of an Android branch. `Kanban.ClaudeSkillGateTest` says how these tests run."
+  use Kanban.ClaudeSkillGateCase, async: true
+
+  describe "pre-agent, the records of an Android branch (W2826)" do
+    @strings_test "test/kanban/mobile/strings_test.exs"
+    @exunit_test """
+    defmodule Kanban.Mobile.StringsTest do
+      use ExUnit.Case, async: true
+
+      @locales ~w(de en es)
+
+      for locale <- @locales do
+        test "\#{locale} has every string" do
+          assert unquote(locale)
+        end
+      end
+
+      test "the catalog loads" do
+        assert true
+      end
+    end
+    """
+
+    setup :android_review_branch
 
     test "refuses until the record proves every Kotlin test, naming each missing one and the file",
          ctx do
@@ -1558,8 +1635,6 @@ EOF],
       assert denied!(out) =~ ".stride/.break-it-W7.json (it does not exist)"
     end
 
-    @edge_cases ["A blank note is refused", "Two taps send one request"]
-
     test "refuses the task review until the edge cases record covers each item (W2845)", ctx do
       edge_case_branch(ctx)
 
@@ -1655,11 +1730,15 @@ EOF],
       assert review(ctx) == nil
     end
   end
+end
+
+defmodule Kanban.ClaudeSkillGateDefectsTest do
+  @moduledoc "The record of the defects that exploratory sessions found. `Kanban.ClaudeSkillGateTest` says how these tests run."
+  use Kanban.ClaudeSkillGateCase, async: true
 
   describe "the defects a task's exploratory sessions found (W2864)" do
     @bug "A resent completion erases the verdict"
     @fix_test "test/kanban/resent_test.exs"
-    @complete ~S(curl -s -X PATCH "https://stride.test/api/tasks/41/complete" -d @.stride/done.json)
 
     setup ctx do
       init_repo(ctx.root)
@@ -1832,6 +1911,11 @@ EOF],
       assert refused == []
     end
   end
+end
+
+defmodule Kanban.ClaudeSkillGateModuleTestsTest do
+  @moduledoc "The tests a changed module, constraint, request or key needs. `Kanban.ClaudeSkillGateTest` says how these tests run."
+  use Kanban.ClaudeSkillGateCase, async: true
 
   describe "the tests that list what a changed module holds (W3449)" do
     @device "lib/kanban/devices/device.ex"
@@ -2124,6 +2208,11 @@ EOF],
       refute inspect(review(ctx)) =~ "calls pem_decode"
     end
   end
+end
+
+defmodule Kanban.ClaudeSkillGateClaimTest do
+  @moduledoc "The next claim after an Android task. `Kanban.ClaudeSkillGateTest` says how these tests run."
+  use Kanban.ClaudeSkillGateCase, async: true
 
   describe "pre-bash, the next claim after an Android task" do
     setup ctx do
@@ -2423,7 +2512,6 @@ EOF],
 
     # A size record the user approved before the claim is the task's new estimate (W2845).
     @approved "W5 size at claim: three modules, about 25-35 files\ngo on (user, 2026-12-16)\n"
-    @review_dir_files "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/feature/review"
 
     test "does not count a size record with the go-on written before the claim (W2845)", ctx do
       write_transcript(ctx, claimed(ctx, "W5", 0))
@@ -2562,12 +2650,13 @@ EOF],
       assert run(ctx, "pre-bash", "Bash", %{"command" => "git log --grep=api/tasks/claim"}) == nil
     end
   end
+end
+
+defmodule Kanban.ClaudeSkillGateCommandsTest do
+  @moduledoc "Claims with stale key_files, and commands that print the token. `Kanban.ClaudeSkillGateTest` says how these tests run."
+  use Kanban.ClaudeSkillGateCase, async: true
 
   describe "pre-bash, a claim whose Android key_files are stale (W2844)" do
-    @review_dir "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/feature/review"
-    @stale_dir "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/app/feature/review"
-    @stale_test_dir "mobile/android/feature/review/src/test/kotlin/com/stridelikeaboss/app/feature/review"
-
     setup ctx do
       write_transcript(ctx, [])
       ctx.root |> Path.join(@review_dir) |> File.mkdir_p!()
@@ -2850,712 +2939,5 @@ EOF],
                "expected no refusal for: #{command}"
       end
     end
-  end
-
-  describe "post-edit and session-start" do
-    test "post-edit asks for a reload after a skill edit, and says nothing otherwise", ctx do
-      input = fn path -> %{"file_path" => Path.join(ctx.root, path)} end
-
-      out =
-        run(
-          ctx,
-          "post-edit",
-          "Edit",
-          input.(".claude/skills/stride-ios-data/references/cache.md")
-        )
-
-      assert out["hookSpecificOutput"]["hookEventName"] == "PostToolUse"
-
-      assert out["hookSpecificOutput"]["additionalContext"] =~
-               ~s(Skill with skill: "stride-ios-data")
-
-      assert run(ctx, "post-edit", "Edit", input.("lib/kanban/tasks.ex")) == nil
-    end
-
-    test "session-start names the branch's skills and the compaction rule", ctx do
-      init_repo(ctx.root)
-      assert run(ctx, "session-start", nil, nil, %{"source" => "startup"}) == nil
-
-      ctx.root |> Path.join("lib/kanban") |> File.mkdir_p!()
-      ctx.root |> Path.join("lib/kanban/tasks.ex") |> File.write!("")
-      out = run(ctx, "session-start", nil, nil, %{"source" => "compact"})
-      text = out["hookSpecificOutput"]["additionalContext"]
-
-      assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
-      assert text =~ "stride-development-guidelines, elixir-phoenix-guide:elixir-essentials"
-      assert text =~ "Skill loads from before this compaction no longer count"
-    end
-  end
-
-  describe "failing open" do
-    test "allows the call with a note when the input cannot be read", ctx do
-      input = Path.join(ctx.tmp_dir, "bad.json")
-      File.write!(input, "not json")
-      {out, 0} = gate(ctx, "pre-write", input)
-
-      assert Jason.decode!(out)["hookSpecificOutput"]["additionalContext"] =~
-               "could not check this call (JSONDecodeError)"
-    end
-
-    test "prints nothing for an unknown event", ctx do
-      input = Path.join(ctx.tmp_dir, "in.json")
-      File.write!(input, "{}")
-      assert {"", 0} = gate(ctx, "nonsense", input)
-    end
-
-    test "reads a 50 MB transcript within the hook's timeout", ctx do
-      filler = %{
-        "type" => "assistant",
-        "timestamp" => iso(ctx, 0),
-        "message" => %{"content" => String.duplicate("x", 1000)}
-      }
-
-      line = Jason.encode!(filler) <> "\n"
-      head = encode(loads(ctx, @review_skills, -10))
-      File.write!(ctx.transcript, [head, :binary.copy(line, div(50_000_000, byte_size(line)))])
-
-      {micros, out} = :timer.tc(fn -> write(ctx, @review_view) end)
-      assert out == nil
-      # The task asks for under half a second; it takes about 130 ms. The rest
-      # of the second absorbs a test machine running every partition at once.
-      assert micros < 1_000_000, "took #{div(micros, 1000)} ms"
-    end
-  end
-
-  describe "skill-gate.sh and its registration" do
-    @wrapper Path.expand("../../.claude/hooks/skill-gate.sh", __DIR__)
-    @settings Path.expand("../../.claude/settings.json", __DIR__)
-
-    test "STRIDE_SKILL_GATE=off lets every call through without a word", ctx do
-      write_transcript(ctx, [])
-      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
-
-      assert {"", 0} = wrapper(ctx, input, [{"STRIDE_SKILL_GATE", "off"}])
-      assert {out, 0} = wrapper(ctx, input, [])
-      assert out |> Jason.decode!() |> warned!() =~ "stride-ios (not loaded)"
-    end
-
-    test "without python3 it allows the call with a note", ctx do
-      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
-      {out, 0} = wrapper(ctx, input, [{"PATH", Path.join(ctx.tmp_dir, "no-bin")}])
-      hook = Jason.decode!(out)["hookSpecificOutput"]
-
-      assert hook["hookEventName"] == "PreToolUse"
-      assert hook["additionalContext"] =~ "python3 is not installed"
-      refute hook["permissionDecision"]
-    end
-
-    test "without skill_gate.py next to it, it allows the call with a note", ctx do
-      lone = Path.join(ctx.tmp_dir, "lone/skill-gate.sh")
-      lone |> Path.dirname() |> File.mkdir_p!()
-      File.cp!(@wrapper, lone)
-      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
-
-      {out, 0} =
-        System.cmd("/bin/bash", ["-c", ~S(exec /bin/bash "$0" pre-write < "$1"), lone, input],
-          env: [{"HOME", ctx.home}, {"STRIDE_SKILL_GATE", nil}],
-          stderr_to_stdout: true
-        )
-
-      hook = Jason.decode!(out)["hookSpecificOutput"]
-      assert hook["additionalContext"] =~ "skill_gate.py was not found"
-      refute hook["permissionDecision"]
-    end
-
-    test ".claude/settings.json runs the gate on every event it handles" do
-      hooks = @settings |> File.read!() |> Jason.decode!() |> Map.fetch!("hooks")
-
-      registered =
-        for {event, groups} <- hooks,
-            group <- groups,
-            hook <- group["hooks"],
-            String.contains?(hook["command"], ".claude/hooks/skill-gate.sh"),
-            do: {event, group["matcher"], hook["command"] |> String.split() |> List.last()}
-
-      assert Enum.sort(registered) ==
-               Enum.sort([
-                 {"PreToolUse", "Write|Edit|MultiEdit|NotebookEdit", "pre-write"},
-                 {"PreToolUse", "Bash", "pre-bash"},
-                 {"PreToolUse", "Agent|Task", "pre-agent"},
-                 {"PostToolUse", "Write|Edit|MultiEdit", "post-edit"},
-                 {"SessionStart", nil, "session-start"}
-               ])
-
-      assert %File.Stat{mode: mode} = File.stat!(@wrapper)
-      assert Bitwise.band(mode, 0o111) != 0, "skill-gate.sh must be executable"
-    end
-  end
-
-  # Each platform's core skill lists its own rows and the shared ones, never the other platform's.
-  for {skill, own, other} <- [
-        {"stride-ios", "mobile/ios/", "mobile/android/"},
-        {"stride-android", "mobile/android/", "mobile/ios/"}
-      ] do
-    describe "the #{skill} Skill map section" do
-      test "matches .claude/skill-map.json" do
-        map = @map |> File.read!() |> Jason.decode!()
-        code = fn items -> Enum.map_join(items, ", ", &"`#{&1}`") end
-        other_platform? = &String.starts_with?(&1, unquote(other))
-
-        rows =
-          map["rules"]
-          |> Enum.reject(fn rule -> Enum.all?(rule["paths"], other_platform?) end)
-          |> Enum.map(fn rule ->
-            paths = code.(rule["paths"])
-
-            paths =
-              if rule["when_text"],
-                do:
-                  paths <>
-                    " when the text matches `#{String.replace(rule["when_text"], "|", "\\|")}`",
-                else: paths
-
-            "| #{paths} | #{code.(rule["skills"])} |"
-          end)
-
-        assert Enum.any?(rows, &String.starts_with?(&1, "| `" <> unquote(own)))
-
-        [_, after_heading] =
-          unquote(skill)
-          |> skill_file()
-          |> File.read!()
-          |> String.split("\n## Skill map\n", parts: 2)
-
-        [section | _] = String.split(after_heading, "\n## ", parts: 2)
-
-        table =
-          section
-          |> String.split("\n")
-          |> Enum.filter(&String.starts_with?(&1, "|"))
-          |> Enum.drop(2)
-
-        assert table == rows,
-               "regenerate the Skill map table in .claude/skills/#{unquote(skill)}/SKILL.md from the map"
-
-        exempt = Enum.reject(map["exempt"], other_platform?)
-        assert section =~ "Exempt: #{code.(exempt)}."
-      end
-    end
-  end
-
-  defp skill_file(name), do: Path.expand("../../.claude/skills/#{name}/SKILL.md", __DIR__)
-
-  # ------------------------------------------------------------ running the gate
-
-  defp write(ctx, path, content \\ "") do
-    full = if Path.type(path) == :absolute, do: path, else: Path.join(ctx.root, path)
-    run(ctx, "pre-write", "Write", %{"file_path" => full, "content" => content})
-  end
-
-  # Stands in for `mix format` and `mix credo`: the test repositories have no mix project. It
-  # logs its arguments, prints twelve lines and exits with `status`.
-  defp fake_elixir_check(ctx, status) do
-    script = Path.join(ctx.tmp_dir, "fake-check.sh")
-    log = Path.join(ctx.tmp_dir, "fake-check.log")
-
-    File.write!(script, """
-    #!/bin/bash
-    echo "$@" >> "#{log}"
-    for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "fake check output $n"; done
-    exit #{status}
-    """)
-
-    File.chmod!(script, 0o755)
-
-    ctx
-    |> Map.put(:gate_env, [{"SKILL_GATE_ELIXIR_CHECK", script}])
-    |> Map.put(:check_log, log)
-  end
-
-  defp claim_call(ctx),
-    do:
-      run(ctx, "pre-bash", "Bash", %{
-        "command" => ~S(U=https://stride.test; curl -s -X POST "$U/api/tasks/claim")
-      })
-
-  defp review(ctx), do: android_review(ctx, "review W1: board project/AndroidReview.dc.html")
-
-  # tmp_dir is inside this repository: without a ceiling, git in a test root that is
-  # not a repository finds the real one, and its last task decides the claim gate (W2827).
-  defp git_ceiling(ctx), do: [{"GIT_CEILING_DIRECTORIES", ctx.tmp_dir}]
-
-  defp android_review(ctx, prompt \\ "review, round 1 of 6: board project/AndroidReview.dc.html"),
-    do:
-      run(ctx, "pre-agent", "Agent", %{
-        "subagent_type" => "stride:task-reviewer",
-        "prompt" => prompt
-      })
-
-  defp run(ctx, event, tool, tool_input, extra \\ %{}) do
-    data =
-      Map.merge(
-        %{
-          "session_id" => "s1",
-          "transcript_path" => ctx.transcript,
-          "cwd" => ctx.root,
-          "hook_event_name" => "PreToolUse",
-          "tool_name" => tool,
-          "tool_input" => tool_input
-        },
-        extra
-      )
-
-    input = Path.join(ctx.tmp_dir, "input-#{System.unique_integer([:positive])}.json")
-    File.write!(input, Jason.encode!(data))
-    {out, 0} = gate(ctx, event, input)
-    if out == "", do: nil, else: Jason.decode!(out)
-  end
-
-  # System.cmd has no stdin, so bash redirects the input file, as Claude Code pipes it.
-  defp gate(ctx, event, input) do
-    System.cmd("bash", ["-c", ~S(exec python3 -I "$0" "$1" < "$2"), @script, event, input],
-      env:
-        [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root} | git_ceiling(ctx)] ++
-          Map.get(ctx, :gate_env, []),
-      stderr_to_stdout: true
-    )
-  end
-
-  defp input_file(ctx, tool_input) do
-    data = %{
-      "session_id" => "s1",
-      "transcript_path" => ctx.transcript,
-      "cwd" => ctx.root,
-      "hook_event_name" => "PreToolUse",
-      "tool_name" => "Write",
-      "tool_input" => tool_input
-    }
-
-    path = Path.join(ctx.tmp_dir, "input-#{System.unique_integer([:positive])}.json")
-    File.write!(path, Jason.encode!(data))
-    path
-  end
-
-  # Runs skill-gate.sh itself, as .claude/settings.json does, with extra env.
-  defp wrapper(ctx, input, env) do
-    base = [
-      {"HOME", ctx.home},
-      {"CLAUDE_PROJECT_DIR", ctx.root},
-      {"STRIDE_SKILL_GATE", nil} | git_ceiling(ctx)
-    ]
-
-    System.cmd("/bin/bash", ["-c", ~S(exec /bin/bash "$0" pre-write < "$1"), @wrapper, input],
-      env: base ++ env,
-      stderr_to_stdout: true
-    )
-  end
-
-  defp warned!(out) do
-    assert %{"hookSpecificOutput" => %{"additionalContext" => text} = hook} = out
-    refute hook["permissionDecision"]
-    assert text =~ "This is a warning only: the edit went through."
-    text
-  end
-
-  defp denied?(out), do: match?(%{"hookSpecificOutput" => %{"permissionDecision" => "deny"}}, out)
-
-  defp denied!(out) do
-    assert %{
-             "hookSpecificOutput" => %{
-               "permissionDecision" => "deny",
-               "permissionDecisionReason" => reason
-             }
-           } = out
-
-    reason
-  end
-
-  # ------------------------------------------------------------ transcripts
-
-  defp write_transcript(ctx, entries), do: File.write!(ctx.transcript, encode(entries))
-
-  defp subagent_transcript(ctx, agent) do
-    dir = Path.join([Path.dirname(ctx.transcript), "s1", "subagents"])
-    File.mkdir_p!(dir)
-    Path.join(dir, "agent-#{agent}.jsonl")
-  end
-
-  # A gate that opens it fails, and a failing gate lets the call through. The time goes
-  # last: File.chmod!/2 sets it to now.
-  defp unreadable_transcript(ctx, agent, at) do
-    path = subagent_transcript(ctx, agent)
-    File.write!(path, "{}\n")
-    File.chmod!(path, 0o000)
-    File.touch!(path, unix(ctx, at))
-  end
-
-  defp two_reviews(ctx, task) do
-    claimed(ctx, task, 0) ++
-      returned_dispatch(ctx, "stride:task-reviewer", 10, "review #{task}") ++
-      returned_dispatch(ctx, "stride:task-reviewer", 20, "review #{task}, round 2")
-  end
-
-  defp encode(entries), do: Enum.map_join(entries, &(Jason.encode!(&1) <> "\n"))
-
-  defp loads(ctx, names, at),
-    do: Enum.with_index(names, fn name, i -> load(ctx, name, at + i) end)
-
-  # The shapes Claude Code writes: a Skill tool result, a typed slash command,
-  # a compaction boundary, a Bash tool call and an Agent tool call.
-  defp load(ctx, name, at) do
-    %{
-      "type" => "user",
-      "timestamp" => iso(ctx, at),
-      "message" => %{
-        "role" => "user",
-        "content" => [%{"type" => "tool_result", "content" => "Launching skill: #{name}"}]
-      },
-      "toolUseResult" => %{"success" => true, "commandName" => name}
-    }
-  end
-
-  defp failed_load(ctx, name, at) do
-    %{
-      "type" => "user",
-      "timestamp" => iso(ctx, at),
-      "message" => %{
-        "role" => "user",
-        "content" => [
-          %{"type" => "tool_result", "is_error" => true, "content" => "Unknown skill: #{name}"}
-        ]
-      },
-      "toolUseResult" => %{"success" => false, "commandName" => name}
-    }
-  end
-
-  # A Skill tool call and, unless :none, its result: :unknown_shape has no
-  # toolUseResult the gate knows, :error is a failed load.
-  defp skill_call(ctx, name, at, result) do
-    id = "toolu_#{System.unique_integer([:positive])}"
-    call = tool_call(ctx, at, "Skill", %{"skill" => name}, id)
-
-    item = %{
-      "type" => "tool_result",
-      "tool_use_id" => id,
-      "content" => "Launching skill: #{name}"
-    }
-
-    case result do
-      :none -> [call]
-      :unknown_shape -> [call, tool_result(ctx, at, item, %{"status" => "loaded"})]
-      :error -> [call, tool_result(ctx, at, Map.put(item, "is_error", true), %{})]
-    end
-  end
-
-  defp tool_result(ctx, at, item, use_result) do
-    %{
-      "type" => "user",
-      "timestamp" => iso(ctx, at),
-      "message" => %{"role" => "user", "content" => [item]},
-      "toolUseResult" => use_result
-    }
-  end
-
-  defp typed(ctx, name, at) do
-    content = "<command-name>/#{name}</command-name>\n<command-message>#{name}</command-message>"
-
-    %{
-      "type" => "user",
-      "timestamp" => iso(ctx, at),
-      "message" => %{"role" => "user", "content" => content}
-    }
-  end
-
-  defp compaction(ctx, at) do
-    %{
-      "type" => "system",
-      "subtype" => "compact_boundary",
-      "content" => "Conversation compacted",
-      "timestamp" => iso(ctx, at)
-    }
-  end
-
-  # A claim call and its result, which names the claimed task.
-  defp claimed(ctx, identifier, at) do
-    id = "toolu_#{System.unique_integer([:positive])}"
-
-    call =
-      tool_call(ctx, at, "Bash", %{"command" => ~S(curl -s -X POST "$URL/api/tasks/claim")}, id)
-
-    content = Jason.encode!(%{"data" => %{"identifier" => identifier}})
-    item = %{"type" => "tool_result", "tool_use_id" => id, "content" => content}
-    [call, tool_result(ctx, at, item, %{})]
-  end
-
-  defp claim(ctx, at), do: bash_call(ctx, ~S(curl -s -X POST "$URL/api/tasks/claim"), at)
-
-  defp bash_call(ctx, command, at), do: tool_call(ctx, at, "Bash", %{"command" => command})
-
-  defp board_read(ctx, at, input),
-    do:
-      tool_call(
-        ctx,
-        at,
-        "mcp__claude-artifacts__read_file",
-        Map.put(input, "slug", "092b31aa-ce81-4c06-b13b-50b421ad1bbf")
-      )
-
-  defp dispatch(ctx, type, at),
-    do: tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"})
-
-  # An agent dispatch and its result: a run that has returned.
-  defp returned_dispatch(ctx, type, at, prompt) do
-    id = "toolu_#{System.unique_integer([:positive])}"
-    call = tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => prompt}, id)
-    item = %{"type" => "tool_result", "tool_use_id" => id, "content" => "findings: none"}
-    [call, tool_result(ctx, at, item, %{})]
-  end
-
-  defp tool_call(ctx, at, name, input, id \\ nil) do
-    item = %{"type" => "tool_use", "name" => name, "input" => input}
-
-    %{
-      "type" => "assistant",
-      "timestamp" => iso(ctx, at),
-      "message" => %{
-        "role" => "assistant",
-        "content" => [if(id, do: Map.put(item, "id", id), else: item)]
-      }
-    }
-  end
-
-  defp iso(ctx, at), do: ctx.base |> DateTime.add(at, :second) |> DateTime.to_iso8601()
-
-  defp unix(ctx, at), do: ctx.base |> DateTime.add(at, :second) |> DateTime.to_unix()
-
-  # ------------------------------------------------------------ files
-
-  # Writes a test file dated before the reviewer's run, so only the break-its are missing.
-  # The screen exists on main and the branch changes it and adds its test: a small fix.
-  defp small_fix_branch(ctx) do
-    git!(ctx.root, ["checkout", "--quiet", "main"])
-    commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "screen")
-    git!(ctx.root, ["checkout", "--quiet", "-B", "W1"])
-    add_test_file(ctx, @review_screen, "class ReviewScreen {\n    val tone = 1\n}\n")
-    add_test_file(ctx, @review_test, @kotlin_test)
-  end
-
-  defp add_test_file(ctx, path, content) do
-    full = Path.join(ctx.root, path)
-    full |> Path.dirname() |> File.mkdir_p!()
-    File.write!(full, content)
-    File.touch!(full, unix(ctx, -100))
-  end
-
-  # The task review checks the branch's skills: core:network's file needs the data ones.
-  defp load_data_skills(ctx) do
-    skills = ~w(stride-android-data android-skills:android-data-layer)
-    ctx |> subagent_transcript("data") |> File.write!(encode(loads(ctx, skills, -150)))
-  end
-
-  defp size_note(ctx, task, text \\ "grew to 3 modules\n") do
-    dir = Path.join(ctx.root, ".stride")
-    File.mkdir_p!(dir)
-    dir |> Path.join(".size-#{task}.md") |> File.write!(text)
-  end
-
-  # A size record with the user's go-on, last written at that time.
-  defp approved_size_note(ctx, task, at) do
-    size_note(ctx, task, "about 20 files, tests and docs included\ngo on (user, 2026-12-31)\n")
-    ctx.root |> Path.join(".stride/.size-#{task}.md") |> File.touch!(unix(ctx, at))
-  end
-
-  # A branch of 3 files where the task estimated 1, with its size note written.
-  defp grown_branch(ctx, go_on \\ "") do
-    task_file(ctx, "W1", %{
-      "estimated_files" => "1",
-      "key_files" => [%{"file_path" => @review_screen}]
-    })
-
-    add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
-
-    ctx.root
-    |> Path.join(".stride/.size-W1.md")
-    |> File.write!("feature/review, 3 files, now medium; handed back\n" <> go_on)
-  end
-
-  # The Android board, the board it imports and the stylesheet, each read with its text.
-  defp design_reads(ctx, at \\ -120) do
-    board_read_text(ctx, at, "project/AndroidReview.dc.html", @android_board) ++
-      board_read_text(ctx, at, "project/Review.dc.html", @imported_board) ++
-      board_read_text(ctx, at, "project/stride-mobile.css", @stylesheet)
-  end
-
-  defp board_read_text(ctx, at, path, text) do
-    id = "toolu_#{System.unique_integer([:positive])}"
-
-    call =
-      tool_call(
-        ctx,
-        at,
-        "mcp__claude-artifacts__read_file",
-        %{"slug" => "092b31aa-ce81-4c06-b13b-50b421ad1bbf", "path" => path},
-        id
-      )
-
-    item = %{
-      "type" => "tool_result",
-      "tool_use_id" => id,
-      "content" => [
-        %{"type" => "text", "text" => "<untrusted-document-1>#{text}</untrusted-document-1>"}
-      ]
-    }
-
-    [call, tool_result(ctx, at, item, %{})]
-  end
-
-  defp design_table(ctx, task, text) do
-    dir = Path.join(ctx.root, ".stride")
-    File.mkdir_p!(dir)
-    dir |> Path.join(".design-#{task}.md") |> File.write!(text)
-  end
-
-  # The W2844 key_files: the real ReviewScreen beside three in a package that does not exist.
-  defp w2844_key_files do
-    [
-      "#{@stale_dir}/LargeChangeBanner.kt",
-      "#{@review_dir}/ReviewScreen.kt",
-      "#{@stale_test_dir}/LargeChangeTest.kt",
-      "#{@stale_dir}/ReviewModels.kt",
-      "lib/kanban/mobile/strings/msgids.ex"
-    ]
-    |> Enum.map(&%{"file_path" => &1})
-  end
-
-  defp saved_response(ctx, key_files, identifier \\ "W2844") do
-    ctx.root
-    |> Path.join(".stride/.last-api-response.json")
-    |> write_json(%{"data" => %{"identifier" => identifier, "key_files" => key_files}})
-  end
-
-  defp body_claim(ctx) do
-    command =
-      ~S[U=https://stride.test; curl -sS -X POST "$U/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json]
-
-    run(ctx, "pre-bash", "Bash", %{"command" => command})
-  end
-
-  defp write_json(path, data) do
-    path |> Path.dirname() |> File.mkdir_p!()
-    File.write!(path, Jason.encode!(data))
-  end
-
-  defp task_file(ctx, task, fields) do
-    dir = Path.join(ctx.root, ".stride")
-    File.mkdir_p!(dir)
-    dir |> Path.join(".task-#{task}.json") |> File.write!(Jason.encode!(fields))
-  end
-
-  # Kotlin files beside the review screen, dated before the reviewer's run.
-  defp data_file(ctx, path, content) do
-    full = Path.join(ctx.root, path)
-    full |> Path.dirname() |> File.mkdir_p!()
-    File.write!(full, content)
-  end
-
-  defp add_review_kotlin(ctx, names) do
-    dir = Path.dirname(@review_screen)
-    for name <- names, do: add_test_file(ctx, Path.join(dir, "#{name}.kt"), "class #{name}\n")
-  end
-
-  defp break_it_record(ctx, task, entries) do
-    dir = Path.join(ctx.root, ".stride")
-    File.mkdir_p!(dir)
-    dir |> Path.join(".break-it-#{task}.json") |> File.write!(Jason.encode!(entries))
-  end
-
-  # The gate's digest of a test's lines, from first to last (from 1), with no indentation.
-  defp digest(lines, first, last) do
-    body = lines |> Enum.slice((first - 1)..(last - 1)//1) |> Enum.map_join("\n", &String.trim/1)
-    :sha256 |> :crypto.hash(body) |> Base.encode16(case: :lower) |> binary_part(0, 16)
-  end
-
-  defp proven(test) do
-    %{
-      "test" => test,
-      "break" => "returned early at ReviewScreen.kt:3",
-      "command" => "./gradlew :feature:review:testDebugUnitTest",
-      "failing_line" => "expected true",
-      "failed_when_broken" => true,
-      "passes_when_restored" => true
-    }
-  end
-
-  # The review test and its break-it record, for a task that lists two edge cases.
-  defp edge_case_branch(ctx) do
-    add_test_file(ctx, @review_test, @kotlin_test)
-    break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:10")])
-    task_file(ctx, "W1", %{"testing_strategy" => %{"edge_cases" => @edge_cases}})
-  end
-
-  # W5's completion commit: `count` Kotlin files in feature/review.
-  defp complete_w5(ctx, count) do
-    files =
-      for n <- 1..count, into: %{}, do: {"#{@review_dir_files}/File#{n}.kt", "class File#{n}\n"}
-
-    commit!(ctx.root, files, "Completed task W5: Build")
-  end
-
-  defp complete(ctx), do: run(ctx, "pre-bash", "Bash", %{"command" => @complete})
-
-  # The report of an exploratory session of the task.
-  defp session_report(ctx, task, round, report) do
-    dir = Path.join(ctx.root, ".stride")
-    File.mkdir_p!(dir)
-    dir |> Path.join(".exploratory-#{task}-r#{round}.json") |> File.write!(Jason.encode!(report))
-  end
-
-  # Changes one file, named <repo>/<path>, in a plugin repository nested in the project, on the
-  # task's branch there; returns the repository.
-  defp plugin_change(ctx, path) do
-    repo = Path.join(ctx.root, path |> Path.split() |> hd())
-    file = Path.join(ctx.root, path)
-    file |> Path.dirname() |> File.mkdir_p!()
-    init_repo(repo)
-    File.write!(file, "changed\n")
-    repo
-  end
-
-  defp defects_record(ctx, text),
-    do: ctx.root |> Path.join(".stride/.defects-W1.md") |> File.write!(text)
-
-  defp edge_cases_record(ctx, task, text) do
-    dir = Path.join(ctx.root, ".stride")
-    File.mkdir_p!(dir)
-    dir |> Path.join(".edge-cases-#{task}.md") |> File.write!(text)
-  end
-
-  # A size record written at `at` seconds from the transcript's start, where a claim at 0 is the start.
-  defp dated_size_note(ctx, task, text, at) do
-    size_note(ctx, task, text)
-    ctx.root |> Path.join(".stride/.size-#{task}.md") |> File.touch!(unix(ctx, at))
-  end
-
-  defp write_old(path) do
-    path |> Path.dirname() |> File.mkdir_p!()
-    File.write!(path, "---\nname: fake\n---\n")
-    File.touch!(path, ~U[2026-01-01 00:00:00Z] |> DateTime.to_unix())
-  end
-
-  # Writes the files and commits them, forcing past the test repo's ignored .claude/.
-  defp commit!(root, files, message) do
-    for {path, content} <- files do
-      full = Path.join(root, path)
-      full |> Path.dirname() |> File.mkdir_p!()
-      File.write!(full, content)
-      git!(root, ["add", "-f", path])
-    end
-
-    git!(root, ["commit", "--quiet", "-m", message])
-  end
-
-  defp init_repo(root) do
-    git!(root, ["init", "--quiet", "--initial-branch", "main"])
-    git!(root, ["config", "user.name", "t"])
-    git!(root, ["config", "user.email", "t@t"])
-    root |> Path.join(".gitignore") |> File.write!(".claude/\n")
-    git!(root, ["add", "-A"])
-    git!(root, ["commit", "--quiet", "-m", "init"])
-    git!(root, ["checkout", "--quiet", "-b", "W1"])
   end
 end

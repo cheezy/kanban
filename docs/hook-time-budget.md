@@ -24,37 +24,52 @@ every section, and any value is clamped to 890 s.
 A personal Claude Code settings file can set `STRIDE_HOOK_TIMEOUT_OVERRIDE`. A
 value of 290 dates from when the plugin's ceiling was 290 s. With plugin 1.88.0
 it *lowers* the budget from 600 s to 290 s. Whether to keep it is the
-developer's decision. The layout below aims to finish in **70% of 290 s
-(203 s)**, so it fits either way.
+developer's decision, but `after_doing` no longer fits it: the suite has grown
+to 30,960 tests. The layout below aims to finish in **70% of 600 s (420 s)**.
 
 ## The suite runs as three partitions
 
 ExUnit runs every `async: false` module one at a time, after all the async
-modules. In this suite that serial tail is about 197 s of a 280 s run, so a
-single `mix test` cannot fit a 203 s target however fast the async half gets.
+modules. That serial tail alone is about 740 s of test time, so a single
+`mix test` cannot fit a 420 s target however fast the async half gets.
 
 [`test/partitioned_test.sh`](../test/partitioned_test.sh) runs the suite as
-`mix test --partitions 3` in three VMs at once:
+four `mix test` runs at once, each in its own VM (three before W3488; the
+heading keeps its number because links outside this repository may use it):
 
 - Each VM gets a disjoint share of the test files, so each one runs about a
-  third of the serial tail. Every test still runs exactly once, with its
+  quarter of the serial tail. Every test still runs exactly once, with its
   assertions unchanged.
+- The script shares the files out by time, not by number. It does not use
+  `mix test --partitions`, which gives every third file to a VM whatever the
+  file costs: that left one VM running for almost twice as long as the others
+  (see [The slowest tests](#the-slowest-tests)).
+  [`test/partition_times.txt`](../test/partition_times.txt) lists the seconds
+  of each file that takes 0.1 or more. The slowest file goes first, each to the
+  partition with the least time so far. Each VM runs its async modules first and
+  its serial ones after them, so the two kinds of seconds are shared out on
+  their own: a file with serial tests by its serial seconds, any other by its
+  async seconds.
+- The files come from the disk, not from the list. A test file that is not
+  listed counts as a fast one and runs, and a listed file that is gone is
+  ignored. The script stops before any test when the shares do not add up to
+  every test file exactly once.
 - `config/test.exs` already names the database `kanban_test<N>` from
   `MIX_TEST_PARTITION`, so each VM has its own database. The `test` alias
   creates and migrates it, so the first run on a machine is slower.
 - The script compiles once, with `--warnings-as-errors`, before the VMs start,
   so they never compile `_build/test` at the same time.
 - Each VM gets `--max-cases` of twice the core count divided by the number of
-  VMs, rounded up (6 on an 8-core machine). So the VMs together run about as
+  VMs, rounded up (4 on an 8-core machine). So the VMs together run about as
   many async tests at once as one `mix test` does. With ExUnit's default in
   every VM, three VMs ran three times as many. Timing-sensitive tests, such as
   ones with a fixed sleep or a PDF render, then failed in two of six runs.
-- Each VM also runs with `+S` set to (`--max-cases` + 3) / 2 schedulers, 4 on
+- Each VM also runs with `+S` set to (`--max-cases` + 3) / 2 schedulers, 3 on
   an 8-core machine. `config/test.exs` sizes the Repo pool at twice the
   schedulers online, so with the default of 8 each VM opened 17 database
   connections and one run held 51. Two runs at once then passed Postgres's
-  `max_connections` of 100, and every partition of both failed. With 4
-  schedulers each VM's pool is 8.
+  `max_connections` of 100, and every partition of both failed. With 3
+  schedulers each VM's pool is 6, and one run of four VMs held 30 connections.
 - It exits `0` only when every partition passes. Each partition is reported
   as soon as it ends: a failed one's full output, a passing one's summary
   lines.
@@ -63,12 +78,14 @@ single `mix test` cannot fit a 203 s target however fast the async half gets.
   that had not been reported yet is not lost.
 - It passes its arguments to `mix test`. `TEST_PARTITIONS` changes the number
   of VMs, `TEST_MAX_CASES` the per-VM concurrency and `TEST_SCHEDULERS` the
-  per-VM schedulers. It is for the whole suite: given fewer test files than
-  partitions, a partition gets none and fails, so run a few files with
-  `mix test`.
+  per-VM schedulers. It is for the whole suite, so give it options only: a path
+  would run in every partition. Run a few files with `mix test`.
 
-Three VMs was the fastest count measured on an 8-core machine. Four was slower,
-because one partition drew most of the slow serial modules:
+Four VMs is the fastest count measured since the files are shared out by time.
+Three took 397 s, because in the serial phase three VMs run only three tests at
+once, which leaves most of 8 cores idle. Four took 358 s, with as many
+database connections. Before, with the files shared out by number, three was the
+fastest: one of four partitions drew most of the slow serial modules (W2723):
 
 | VMs | Wall clock | Slowest partition's serial time |
 |---|---|---|
@@ -78,8 +95,9 @@ because one partition drew most of the slow serial modules:
 | 4 | 143 s | 102 s |
 
 The 2-VM figure includes creating the partition databases for the first time.
-These counts were measured with ExUnit's default concurrency in every VM. The
-Measurements section below has the figures with the per-VM `--max-cases`.
+These older counts were measured with ExUnit's default concurrency in every VM,
+on the smaller suite of that time. The Measurements section below has the
+figures with the per-VM `--max-cases`.
 
 ## after_doing
 
@@ -160,10 +178,9 @@ W2723, because `precommit` has never run sobelow.
 
 **The fallback costs a full partitioned suite on top of the static legs.** When
 `origin/main` moved during the goal, `after_goal` runs the `mix do` line and then
-the suite. Timed once on an idle machine, before the scheduler cap below, that
-took 62 s plus 130 s, 192 s before the push, inside 203 s. With the cap the
-suite took 119 s to 132 s, which puts the fallback at about 181 s to 194 s. If
-it ever does not fit, it fails closed: the push does not run.
+the suite. The `mix do` line took 62 s in W2723, `credo` alone takes about 23 s
+longer today, and the suite takes about 358 s, so the fallback needs about 445 s
+of the 600 s. If it ever does not fit, it fails closed: the push does not run.
 
 ## Gates before and after W2723
 
@@ -180,53 +197,66 @@ guards.
 
 ## Measurements
 
-Median of three runs on an idle 8-core machine (no other `mix test` running,
-checked with `pgrep -f "mix test"`). Each command was timed on its own, in
-seconds.
+W3488 measured the whole `after_doing` section three times on an 8-core machine
+with no other `mix test` running (checked with `pgrep -f "mix test"`), in seconds:
 
-| Command | Before | After |
+| Command | Before | After (three runs) | Median |
+|---|---|---|---|
+| Test suite (`test/partitioned_test.sh`) | 520, 536, 538 | 362, 349, 358 | 358 |
+| `format --check-formatted` | not timed | 2, 2, 3 | 2 |
+| `credo --strict` | 37 | 42, 39, 39 | 39 |
+| `sobelow --config` | not timed | 5, 5, 4 | 5 |
+| **`after_doing` total** | **569, 578, 586** | **411, 395, 404** | **404** |
+
+The "before" totals are the hook's own record of the three tasks before W3488.
+The "before" times of the suite are from the last of those and from two more
+runs of the same tree. The time of each partition, shortest first:
+
+| Run | Partitions | Longest against shortest |
 |---|---|---|
-| Test suite | 283.6 (`mix test`) | 129.4 (`test/partitioned_test.sh`) |
-| `format --check-formatted` | 1.3 | 1.3 |
-| `credo --strict` | 16.5 | 16.4 |
-| `sobelow --config` | 3.4 | 3.4 |
-| **`after_doing` total** | **304.8** | **150.5** |
-| `git fetch origin main` | — | 0.3 |
-| `after_goal` legs before the push, suite skipped | 304.7 (`mix precommit`) | 61.5 (`mix do`) |
-| `mix precommit` (the alias, unchanged) | 304.7 | 301.3 |
+| Before, three partitions | 273, 288, 520 | 90% longer |
+| Before, three partitions | 293, 305, 538 | 84% longer |
+| After, four partitions | 316, 330, 337, 356 | 13% longer |
+| After, four partitions | 316, 330, 331, 344 | 9% longer |
+| After, four partitions | 328, 338, 340, 355 | 8% longer |
 
-The partitioned suite took 119.2 s, 129.4 s and 132.4 s across the three
-runs, with 4 schedulers per VM. The slowest run put the whole `after_doing`
-section at 153.5 s, under 203 s. Before the scheduler cap the same script
-took 129.9 s to 169.3 s, because three VMs of 8 schedulers each competed for
-8 cores. The serial suite took 280.7 s to 284.3 s.
+A run without other programs beside it is the exception on a developer's
+machine. Chrome starting slowly under load is what fails first: one PDF export
+timed out in one of the twelve full runs made in W3488.
 
-The format, credo and sobelow "before" figures were taken in `MIX_ENV=test`,
-because compiling `dev` beside a running dev server is not allowed. The hook
-ran them in `dev`, and when the dev build was stale that added a compile, so
-the real "before" figures were at least this high.
+When W2723 introduced the partitions, the suite took 283.6 s as one `mix test`
+and 129.4 s in three VMs, and the whole section 150.5 s.
 
 ### The slowest tests
 
-`MIX_ENV=test mix test --slowest 25` before W2723 named 25 tests taking 54.6 s,
-19.4% of the suite's total test time. The ten slowest:
+Before W3488 the third partition took 520 to 538 s and the other two 273 to
+305 s. A recorder of each module's start and end showed two reasons:
 
-| Test | Time |
-|---|---|
-| `test/kanban/docs_relative_links_test.exs:21` | 6.3 s |
-| `test/kanban/chromic_pdf_cleanup_test.exs:75` | 5.5 s |
-| `test/kanban/chrome_watchdog_test.exs:125` | 4.9 s |
-| `test/kanban/application_test.exs:94` | 3.5 s |
-| `test/kanban/audit_log/signing_test.exs:286` | 3.4 s |
-| `test/kanban/chrome_watchdog_test.exs:133` | 3.3 s |
-| `test/kanban/chrome_watchdog_test.exs:145` | 3.1 s |
-| `test/kanban/chrome_watchdog_test.exs:118` | 2.3 s |
-| `test/kanban/accounts/two_factor_test.exs:218` | 2.1 s |
-| `test/kanban/attachments/storage/s3_test.exs:598` | 2.1 s |
+- **One async module ran alone for 136 s.** `Kanban.ClaudeSkillGateTest` held
+  245 tests that each start the gate script, python and often git. It took 137 s
+  on its own. ExUnit runs the tests of one module one after another, so the
+  partition's other async modules had ended after 123 s and the serial phase
+  could not start before 259 s. It is now seven modules of at most 15 s each in
+  the same file. Each start of the gate also became 80 ms faster: Xcode's
+  `python3` has no compiled copy of its standard library, so every start
+  compiled it again, and the tests now give python a cache folder in `_build`.
+- **The serial phase was 276 s, against 176 s and 172 s.** The third partition
+  held more of the slow `async: false` files. These were the slowest:
 
-W2723 changes no existing test, so the same tests are the slowest after it. No
-single test is worth more than a few seconds: the time is in the serial tail as a
-whole, which is why the fix is partitioning rather than speeding tests up.
+| Test file | Serial seconds | Why |
+|---|---|---|
+| `metrics_pdf_controller_test.exs` | 38 | Each export starts a real Chrome |
+| `mapping_test.exs` | 17 | A page load that the test holds on purpose takes 5 s to stop, three times |
+| `comment_thread_component_test.exs` | 12 | 75 tests, each mounts the page; no single test takes over 0.6 s |
+| `api/task_controller_test.exs` | 11 | 541 tests |
+| `board_live/show_test.exs` | 10 | 266 tests, each mounts the board page |
+| `legal_holds/database_guards_cost_test.exs` | 9 | Deletes a board of 10,000 tasks, twice |
+| `agents_channel_activity_test.exs` | 9 | Waits up to 2 s for an agent to pass its silent limit |
+| `agents_live_test.exs` | 8 | 80 tests, some with fixed waits of 0.4 s |
+| `attachments/storage/s3_test.exs` | 8 | Lets a slow store pass its deadline, once for 4.5 s |
+
+These tests are unchanged. What made the partition slow is that it held them
+all, so the files are now shared out by time.
 
 ### Cold builds and a shared machine
 
@@ -235,14 +265,17 @@ Exploratory sessions measured the layout away from an idle, warm machine:
 - **A cold `_build/test`** (after `mix clean`, or a `deps.get` that brings in
   new versions) adds a compile of about 85-90 s before the first test. Three
   cold runs of the whole `after_doing` section took 246 s, about 278 s and
-  more than 290 s. Under a 290 s budget that can time out; under the 600 s
-  default every cold run fits with about 300 s to spare.
+  more than 290 s. That was with the suite of W2723 and has not been measured
+  again. Added to today's time, such a compile still fits the 600 s default,
+  with about 105 s to spare.
 - **Two `after_doing` runs at once** passed Postgres's `max_connections`
   before the scheduler cap, peaking at 103 connections, and failed every
   partition of both. With the cap, two runs 30 s apart peaked at 67
-  connections in all, dev server included, and none was refused.
+  connections in all, dev server included, and none was refused. That was with
+  three VMs. Four hold as many: one run adds about 30 connections to the dev
+  server's 17, so two runs need about 77.
 - **Two runs at once still share the partition databases**, because both
-  name them `kanban_test1` to `kanban_test3`. A test that commits data outside
+  name them `kanban_test1` to `kanban_test4`. A test that commits data outside
   the sandbox can then see the other run's rows: in that overlapped pair, the
   second run failed two such tests and exited `1`. Two plain `mix test` runs
   share `kanban_test` the same way, so this predates W2723, and the gate fails
@@ -316,10 +349,9 @@ the task branch changed since it left `main`:
   locale's `mobile.po` and `test/kanban/mobile/strings_test.exs`. Nothing in
   the web app reads the `mobile` domain. When any of them changed, it runs the
   same tests, then `format --check-formatted` and `credo --strict` on the
-  Elixir files among them. This saves the two and a half minutes warm, and up
-  to about five cold, that the whole suite takes (the measurements above) on
-  every task that adds a visible string. The web's own `.po` files
-  and the code in `lib/kanban/mobile/strings.ex` still run the whole suite.
+  Elixir files among them. This saves the minutes that the whole suite takes
+  (the measurements above) on every task that adds a visible string. The web's
+  own `.po` files and the code in `lib/kanban/mobile/strings.ex` still run the whole suite.
 - The guard tests the script lists count as part of the mobile apps too: a
   change to one runs the same tests, plus the format check and credo on it.
   `docs/**/*.md` and `README.md` count as well; a change to one of them, or to
@@ -332,13 +364,12 @@ the task branch changed since it left `main`:
 `after_doing` writes no green-tree marker, because a task that changed only the
 iOS app did not run the whole suite. So `after_goal` runs the suite before the
 push, unless an older marker from the Stride set names exactly the tree being
-pushed. That is the fallback cost given above, about 181 s to 194 s.
+pushed. That is the fallback cost given above, about 445 s.
 
 Times on one 8-core machine, one run each: `mix ios.test` took 35 s when little
 had to be built, and the same `xcodebuild` call took 92 s in an earlier run. A task
 that also changes Elixir code adds the Stride set's `after_doing`, measured at
-150.5 s above and at 253 s on W2782, so the two together can pass 290 s. They
-fit the plugin's 600 s default.
+404 s above. The two together fit the plugin's 600 s default.
 
 ## The Android hook set
 
@@ -496,6 +527,17 @@ checkout whose other Gradle checks had just passed, the first run with it took
 - To measure again, check that no other `mix test` is running, then time each
   command on its own, three times, and compare the median with 70% of the
   budget in force.
+- The script prints how long each partition took. When the slowest takes more
+  than 25% longer than the fastest, run
+  `bash test/partitioned_test.sh --record-times` on an idle machine and commit
+  `test/partition_times.txt`. It writes the list again from that run, and only
+  when every partition passed. Never put the option in a hook: the hook commits
+  whatever is left in the tree. A new test file needs no entry before then.
+- An async module runs its tests one after another, and `mix test` starts the
+  modules in random order. So one long module that starts late keeps its
+  partition in the async phase while nothing else runs beside it. Split a
+  module that takes more than about 15 s on its own.
 - When the suite grows back towards the target, the next levers are the
-  slowest `async: false` modules (`mix test --slowest-modules 25` names them)
-  and a fourth partition once the serial modules spread more evenly.
+  slowest `async: false` modules, which `test/partition_times.txt` names in its
+  first column, and a fifth partition. Before adding one, check Postgres's
+  connections and the timing-sensitive tests, as both failed that way before.
