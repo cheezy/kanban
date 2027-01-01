@@ -233,6 +233,210 @@ struct AppRouterTests {
         #expect(asked.withLock { $0 } == 2)
     }
 
+    // MARK: The push token on the way back to the front
+
+    /// A router signed in on a device whose prompt is answered, with the
+    /// launch's own look at iOS's permission over.
+    private static func signedIn(
+        _ authorizer: RecordingPushAuthorizing,
+        api: (any StrideAPI)? = nil,
+        store: (any SignInStoring)? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async -> AppRouter {
+        let router = AppRouter(
+            api: api,
+            pushAuthorizer: authorizer,
+            notifyPrompt: NotifyPromptState(answered: true),
+            signInStore: store
+        )
+        router.follow(.shell)
+        let launch: [RecordingPushAuthorizing.Step] = authorizer.current == .allowed ? [.check, .register] : [.check]
+        await waitUntil(sourceLocation: sourceLocation) { authorizer.steps == launch }
+        return router
+    }
+
+    @Test("coming back to the front with notifications newly allowed asks for the push token", arguments: [PushPermission.refused, .neverAsked])
+    func comingBackAllowed(from before: PushPermission) async {
+        let authorizer = RecordingPushAuthorizing(current: before, answer: before)
+        let router = await Self.signedIn(authorizer)
+
+        // The person allowed them in iOS Settings.
+        authorizer.current = .allowed
+        await router.cameToFront()
+
+        #expect(authorizer.steps == [.check, .check, .register])
+        #expect(router.sheet == nil)
+    }
+
+    @Test("coming back to the front reads the person again beside the push token")
+    func comingBackRefreshes() async {
+        let authorizer = RecordingPushAuthorizing(isGranted: true)
+        let heard = HeardRequests()
+        let router = await Self.signedIn(authorizer, api: heard.fixtures().client)
+        #expect(heard.operations.isEmpty)
+
+        await router.cameToFront()
+
+        #expect(heard.operations.contains(Operations.GetMe.id))
+        #expect(router.person != nil)
+        #expect(authorizer.steps == [.check, .register, .check, .register])
+    }
+
+    @Test("coming back to the front with no allowance asks for nothing", arguments: [PushPermission.refused, .neverAsked])
+    func comingBackNotAllowed(permission: PushPermission) async {
+        let authorizer = RecordingPushAuthorizing(current: permission, answer: .allowed)
+        let router = await Self.signedIn(authorizer)
+
+        await router.cameToFront()
+
+        // Neither the person nor the token, and the prompt stays closed.
+        #expect(authorizer.steps == [.check, .check])
+        #expect(router.sheet == nil)
+    }
+
+    @Test("coming back to the front at Sign in asks for nothing", arguments: [RootScreen.signIn, .waiting])
+    func comingBackSignedOut(screen: RootScreen) async {
+        let authorizer = RecordingPushAuthorizing(isGranted: true)
+        let router = await Self.signedIn(authorizer)
+        router.follow(screen)
+
+        await router.cameToFront()
+
+        #expect(authorizer.steps == [.check, .register])
+    }
+
+    @Test("coming back to the front before anybody signed in asks for nothing")
+    func comingBackBeforeSignIn() async {
+        let authorizer = RecordingPushAuthorizing(isGranted: true)
+        let router = AppRouter(api: nil, pushAuthorizer: authorizer, notifyPrompt: NotifyPromptState(answered: true))
+
+        await router.cameToFront()
+
+        #expect(authorizer.steps.isEmpty)
+    }
+
+    @Test("coming back to the front with the prompt open leaves the token to its Turn on")
+    func comingBackToThePrompt() async {
+        let authorizer = RecordingPushAuthorizing(isGranted: true)
+        let router = AppRouter(api: nil, pushAuthorizer: authorizer, notifyPrompt: NotifyPromptState())
+        router.follow(.shell)
+
+        await router.cameToFront()
+
+        #expect(authorizer.steps.isEmpty)
+        #expect(router.sheet == .notify)
+    }
+
+    @Test("a sign-out while iOS answers a way back asks for no push token")
+    func comingBackThenSignedOut() async {
+        let gate = RequestGate()
+        let authorizer = RecordingPushAuthorizing(current: .refused, answer: .refused)
+        let router = await Self.signedIn(authorizer)
+        authorizer.current = .allowed
+        authorizer.readGate = gate
+        defer { gate.open() }
+
+        let comingBack = Task { await router.cameToFront() }
+        await gate.untilHeld()
+        router.follow(.signIn)
+        gate.open()
+        await comingBack.value
+
+        #expect(authorizer.steps == [.check, .check])
+    }
+
+    @Test("coming back to the front while signing out asks for no push token")
+    func comingBackWhileSigningOut() async {
+        let gate = RequestGate()
+        let authorizer = RecordingPushAuthorizing(isGranted: true)
+        let api = FixtureAPI(hold: { id in
+            if id == Operations.SignOutCurrentDevice.id { await gate.wait() }
+        }).client
+        let router = await Self.signedIn(authorizer, api: api, store: MemorySignInStore(signedIn: true))
+        defer { gate.open() }
+
+        let signingOut = Task { await router.settingsModel().signOut() }
+        await gate.untilHeld()
+        await router.cameToFront()
+        #expect(authorizer.steps == [.check, .register])
+        gate.open()
+        await signingOut.value
+        // Cleared, and the app has not yet moved to Sign in.
+        await router.cameToFront()
+
+        #expect(authorizer.steps == [.check, .register, .unregister])
+    }
+
+    @Test("a sign-out that starts while iOS answers a way back asks for no push token")
+    func signOutWhileComingBack() async {
+        let gate = RequestGate()
+        let authorizer = RecordingPushAuthorizing(current: .refused, answer: .refused)
+        let router = await Self.signedIn(authorizer, store: MemorySignInStore(signedIn: true))
+        authorizer.current = .allowed
+        authorizer.readGate = gate
+        defer { gate.open() }
+
+        let comingBack = Task { await router.cameToFront() }
+        await gate.untilHeld()
+        await router.settingsModel().signOut()
+        gate.open()
+        await comingBack.value
+
+        #expect(authorizer.steps == [.check, .check, .unregister])
+    }
+
+    @Test("coming back after a sign-out the Keychain refused asks for the push token again")
+    func comingBackAfterRefusedSignOut() async {
+        let authorizer = RecordingPushAuthorizing(isGranted: true)
+        let router = await Self.signedIn(authorizer, store: RefusingSignInStore())
+        await router.settingsModel().signOut()
+
+        await router.cameToFront()
+
+        #expect(authorizer.steps == [.check, .register, .unregister, .check, .register])
+    }
+
+    @Test("the next sign-in asks for the push token after a sign-out")
+    func nextSignInAfterSignOut() async {
+        let authorizer = RecordingPushAuthorizing(isGranted: true)
+        let router = await Self.signedIn(authorizer, store: MemorySignInStore(signedIn: true))
+        await router.settingsModel().signOut()
+        router.follow(.signIn)
+
+        router.follow(.shell)
+        await waitUntil { authorizer.steps.suffix(3) == [.unregister, .check, .register] }
+
+        #expect(authorizer.steps == [.check, .register, .unregister, .check, .register])
+    }
+
+    @Test("an answer that arrives after a sign-out asks for no push token", arguments: [false, true])
+    func answerAfterSignOut(signsInAgain: Bool) async {
+        let gate = RequestGate()
+        let authorizer = RecordingPushAuthorizing(current: .neverAsked, answer: .allowed)
+        authorizer.askGate = gate
+        let router = await Self.signedIn(authorizer)
+        let model = router.settingsModel()
+        await model.notificationAccess.read()
+        defer { gate.open() }
+
+        // The server ended the sign-in, so the app shows Sign in under
+        // iOS's prompt, and perhaps the next person's shell.
+        let asking = Task { await model.turnOnNotifications() }
+        await gate.untilHeld()
+        router.follow(.signIn)
+        if signsInAgain {
+            router.follow(.shell)
+            await waitUntil { authorizer.steps.count(where: { $0 == .check }) == 3 }
+        }
+        gate.open()
+        await asking.value
+        // Kept: the models hold the router weakly.
+        withExtendedLifetime(router) {}
+
+        #expect(authorizer.steps.contains(.ask))
+        #expect(authorizer.steps.contains(.register) == false)
+    }
+
     @Test("a sign-out closes the live updates and drops their state")
     func signOutForgetsLive() async {
         let live = LiveChannel(

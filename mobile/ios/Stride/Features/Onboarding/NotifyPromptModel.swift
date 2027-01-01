@@ -39,6 +39,8 @@ final class NotifyPromptModel {
     @ObservationIgnored private let authorizer: (any PushAuthorizing)?
     @ObservationIgnored private let state: NotifyPromptState
     @ObservationIgnored private let deviceZone: TimeZone
+    /// Whether the person who opened the prompt is still signed in.
+    @ObservationIgnored private let isSignedIn: () -> Bool
     @ObservationIgnored private let done: () -> Void
     /// The person changed a choice, so a later answer leaves the choices.
     @ObservationIgnored private var touched = false
@@ -48,12 +50,14 @@ final class NotifyPromptModel {
         authorizer: (any PushAuthorizing)?,
         state: NotifyPromptState,
         deviceZone: TimeZone = .current,
-        done: @escaping () -> Void = {}
+        done: @escaping () -> Void = {},
+        isSignedIn: @escaping () -> Bool = { true }
     ) {
         self.api = api
         self.authorizer = authorizer
         self.state = state
         self.deviceZone = deviceZone
+        self.isSignedIn = isSignedIn
         self.done = done
     }
 
@@ -107,17 +111,24 @@ final class NotifyPromptModel {
     }
 
     /// Asks permission, asks for the token once it is given, and saves the
-    /// choices. The prompt closes once they are saved.
+    /// choices. The prompt closes once they are saved. A sign-out on the way
+    /// ends it there: the token and the choices belong to the session that
+    /// has ended, never to the next person's, whose own prompt still waits.
     func turnOn() async {
         guard canAnswer else { return }
 
         isSaving = true
         saveFailed = false
         defer { isSaving = false }
-        if let authorizer, await authorizer.requestAuthorization() {
-            authorizer.registerForRemoteNotifications()
+        if let authorizer {
+            let permission = await authorizer.requestAuthorization()
+            guard isSignedIn() else { return }
+
+            if permission == .allowed { authorizer.registerForRemoteNotifications() }
         }
-        guard await save() else {
+        let isSaved = await save()
+        guard isSignedIn() else { return }
+        guard isSaved else {
             saveFailed = true
             return
         }
@@ -145,7 +156,7 @@ final class NotifyPromptModel {
     private func save() async -> Bool {
         guard let api else { return false }
         if settingsRead == false { await load() }
-        guard settingsRead else { return false }
+        guard settingsRead, isSignedIn() else { return false }
 
         let update = Components.Schemas.NotificationSettingsUpdate(
             mode: mode.payload,

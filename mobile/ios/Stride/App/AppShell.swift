@@ -34,7 +34,7 @@ struct AppShell: View {
         // fold builds the Now screen again (W2974 review).
         .nowSheet(router.nowActions)
         .task(id: scenePhase) {
-            if scenePhase == .active { await router.refresh() }
+            if scenePhase == .active { await router.cameToFront() }
         }
         .task {
             await withDiscardingTaskGroup { group in

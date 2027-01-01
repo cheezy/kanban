@@ -195,6 +195,7 @@ extension AuditedScreen {
         StubAudit(state: "-StrideStubGoals empty", test: AuditedTest("GoalsUITests", "testAnEmptyFilterShowsItsEmptyState")),
         StubAudit(state: "-StrideStubNotify grant", test: AuditedTest("NotifyUITests", "testShowsOnceSignedInWithDecisionsOnlyChosen")),
         StubAudit(state: "-StrideStubNotify fail", test: AuditedTest("NotifyUITests", "testAFailedSaveKeepsThePromptAndSaysSo")),
+        StubAudit(state: "-StrideStubNotify notnow", test: AuditedTest("SettingsUITests", "testTurnOnNotificationsBecomesTheLinkOnceAnswered")),
         StubAudit(state: "-StrideStubOpenReview review", test: AuditedTest("ReviewUITests", "testOpensAFlaggedFileFromTheFilesList")),
         StubAudit(state: "-StrideStubOpenReview changes", test: AuditedTest("RequestChangesUITests", "testAPlanThatLapsedOffersThePlans")),
         StubAudit(state: "-StrideStubOpenTask top", test: AuditedTest("TaskUITests", "testOpensAtItsTopInBothAppearances")),

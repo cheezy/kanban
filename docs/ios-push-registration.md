@@ -2,8 +2,8 @@
 
 This document is for contributors who work on the native iOS and iPadOS app in
 `mobile/ios`. It describes the Turn on notifications prompt the app shows once
-after the first sign-in, how the app asks iOS for permission and the device's
-push token, and how `PushRegistration` in StrideKit sends that token to the
+after the first sign-in, how the app asks iOS for permission, there or later
+from Settings, and for the device's push token, and how `PushRegistration` in StrideKit sends that token to the
 server. The server's side is in [The device routes](api/me_devices.md) and
 [Notification settings](api/me_notification_settings.md); the prompt is
 section 6.2 of the [Phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)
@@ -45,15 +45,27 @@ closes only through its buttons.
   notifications in iOS Settings later. A save that fails keeps the prompt
   with a notice, and Turn on tries again. Both buttons wait while a save is on
   its way.
-- **Not now** saves nothing.
+- **Not now** saves nothing and leaves iOS unasked. Settings then offers
+  **Turn on notifications** ([iOS Settings](ios-settings.md)).
 - **Once.** Either answer is kept in the app's defaults
   (`NotifyPromptState`, `notify.promptAnswered`) and survives a sign-out, so
-  the prompt never shows again on that install. On every later start, when
-  iOS says notifications are allowed, the router asks iOS for the token again,
-  since iOS can hand out a new one; `PushRegistration` sends it only when it
-  changed.
+  the prompt never shows again on that install. On every later start, and each
+  time the app comes back to the front with somebody signed in
+  (`AppRouter.cameToFront()`), the router looks at iOS's permission and, when
+  notifications are allowed, asks iOS for the token again: iOS can hand out a
+  new one, and the person may have just allowed them in iOS Settings (D607).
+  `PushRegistration` sends it only when it changed. The router never asks the
+  person, whatever iOS holds.
 - **A sign-out.** An answer that set out before a sign-out closes nothing of
-  the next session's prompt.
+  the next session's prompt. When the sign-in ends while iOS asks or the
+  settings are read, Turn on asks for no token and saves no choices, which
+  would go to the next person's account, and that person's own prompt still
+  waits for an answer. Coming back to the front while Settings signs out asks
+  for no token either.
+
+The permission is one of three (`PushPermission`): never asked, allowed or
+refused. Never asked and refused are kept apart, since iOS shows its question
+only once and a refusal can be changed only in iOS Settings.
 
 ## Sending the token
 
@@ -143,7 +155,8 @@ counts the prompt as answered, so other UI tests never meet it. Add
 `-StrideStubNotify` followed by `grant`, `deny` or `fail` to show it once
 signed in, with iOS's permission given, refused, or given with every save
 answered 503 (`StubNotify`). The stub's settings hold no time zone, so the
-prompt shows the device's, which a test sets with `TZ`.
+prompt shows the device's, which a test sets with `TZ`. `notnow` starts after
+**Not now** instead: no prompt, and Settings offers **Turn on notifications**.
 
 `RouteOpeningTests` cover the handler: called on the main thread and once for a
 tap, the Open action and a dismissal, after the route, for a push with no usable
@@ -160,7 +173,11 @@ races. `NotifyPromptModelTests` cover the preselected preset and quiet hours
 in half-hour zones, German, a 12-hour locale, what Turn on asks and sends with
 permission given and refused, a failed save, one save at a time, the prompt
 showing once, the token asked for again on a later start, the sign-out, a token asked for
-again after Sign out of this device and an answer from before one. `NotificationPayloadTests` in StrideKit cover a
+again after Sign out of this device, and an answer from before one, iOS's or the
+server's. `AppRouterTests` cover coming back to the front with notifications
+newly allowed, still refused or never asked, with the prompt open, signed out
+and during a sign-out; `SettingsModelTests` and
+`NotificationAccessTests` cover turning on from Settings. `NotificationPayloadTests` in StrideKit cover a
 category for every event with Open only, the badge from the count, an unknown
 or missing kind, a missing or malformed count, the text left as sent and the
 quiet-hours summary; `PendingDeliveryTests` the one delivery when the time

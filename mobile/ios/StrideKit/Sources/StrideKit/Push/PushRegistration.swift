@@ -5,13 +5,14 @@ import Foundation
 /// it: `PUT /api/me/devices/current` with the token in hex and the APNs
 /// environment it belongs to.
 ///
-/// The app hands it every token iOS gives, at each launch and after the
-/// person allows notifications. It sends one only when it differs from the
-/// last one the server took, which it remembers as a digest in
-/// `PushTokenMemory`, never as the token. `unregister()` clears the token on
-/// the server while the device is still signed in; `forget()` drops the
-/// digest after any sign-out, so the next sign-in, which is a new device on
-/// the server, registers the same token again.
+/// The app hands it every token iOS gives, at each launch, each time the app
+/// comes back to the front and after the person allows notifications. It
+/// sends one only when it differs from the last one the server took, which it
+/// remembers as a digest in `PushTokenMemory`, never as the token.
+/// `unregister()` clears the token on the server while the device is still
+/// signed in; `forget()` drops the digest after any sign-out, so the next
+/// sign-in, which is a new device on the server, registers the same token
+/// again.
 ///
 /// Never log, print or show a token or its digest.
 public actor PushRegistration {
@@ -45,7 +46,7 @@ public actor PushRegistration {
 
     /// Sends `token` unless the server already has it. Returns whether the
     /// server has it now. A failure records nothing, so the next launch
-    /// tries again.
+    /// or return to the front tries again.
     @discardableResult
     public func register(token: Data) async -> Bool {
         guard let api, token.isEmpty == false else { return false }

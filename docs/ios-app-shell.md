@@ -794,8 +794,10 @@ server's field error (`StubCapture`), which `CaptureUITests` checks on screen.
 The first time the shell shows after a sign-in, the router opens the Turn on
 notifications sheet (design 6.2), which closes only through its Turn on and
 Not now buttons and never shows again on that install once answered. On every
-later start with notifications allowed, the router asks iOS for the push token
-again. [iOS Push Registration](ios-push-registration.md) has the prompt, the
+later start, and each time the app comes back to the front
+(`AppRouter.cameToFront()`, which also calls `refresh()`), the router asks iOS
+for the push token again when notifications are allowed. After Not now,
+[Settings](ios-settings.md) offers **Turn on notifications**. [iOS Push Registration](ios-push-registration.md) has the prompt, the
 token and the `-StrideStubNotify` stub.
 
 ## Seeing and testing it

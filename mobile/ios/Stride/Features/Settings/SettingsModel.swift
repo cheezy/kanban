@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import StrideKit
-import UIKit
 
 /// The Settings sheet the avatar opens (design 6.12 and 7.9): the person,
 /// the two presets, the nine push switches, quiet hours and their zone, and
@@ -14,7 +13,8 @@ import UIKit
 /// time, each built against the settings the server last answered; what
 /// shows is the server's answer with every change still on its way applied.
 /// A change the server refuses, or that fails, is dropped, so its switch
-/// goes back, and a notice says why.
+/// goes back, and a notice says why. iOS's own permission is apart from all
+/// of these (`NotificationAccess`): turning notifications on changes none.
 @MainActor
 @Observable
 final class SettingsModel {
@@ -42,6 +42,8 @@ final class SettingsModel {
     var isConfirmingSignOutInAlert = false
     /// The Time zone list shows.
     var isPickingZone = false
+    /// iOS's permission, and the row that turns it on or links to it.
+    let notificationAccess: NotificationAccess
 
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
@@ -49,6 +51,9 @@ final class SettingsModel {
     @ObservationIgnored private let deviceSignOut: DeviceSignOut
     @ObservationIgnored private let deviceZone: TimeZone
     @ObservationIgnored private let now: @Sendable () -> Date
+    /// Told true as Sign out starts, and false when the Keychain refuses it,
+    /// so nothing outside this sheet registers the device again meanwhile.
+    @ObservationIgnored private let signingOut: (Bool) -> Void
 
     /// Numbers each read, so an older answer never replaces a newer one.
     @ObservationIgnored private var reads = 0
@@ -68,15 +73,19 @@ final class SettingsModel {
         cache: Cache? = nil,
         connectivity: Connectivity = .system,
         signOut: DeviceSignOut,
+        notificationAccess: NotificationAccess,
         deviceZone: TimeZone = .current,
-        now: @escaping @Sendable () -> Date = { .now }
+        now: @escaping @Sendable () -> Date = { .now },
+        signingOut: @escaping (Bool) -> Void = { _ in }
     ) {
         self.api = api
         self.cache = cache
         self.connectivity = connectivity
         deviceSignOut = signOut
+        self.notificationAccess = notificationAccess
         self.deviceZone = deviceZone
         self.now = now
+        self.signingOut = signingOut
     }
 
     // MARK: What the sheet shows
@@ -113,9 +122,10 @@ final class SettingsModel {
     /// Whether `mode`'s row carries the check: the preset the switches match.
     func isChosen(_ mode: NotifyMode) -> Bool { chosenMode == mode }
 
-    /// This app's page in iOS Settings, where the sounds and banners are set;
-    /// nil hides the row.
-    var systemSettingsURL: URL? { URL(string: UIApplication.openNotificationSettingsURLString) }
+    /// Turn on notifications waits while iOS asks and while signing out. It
+    /// needs no connection: iOS asks the person on the device, and the push
+    /// token goes to the server once it can.
+    var canTurnOnNotifications: Bool { !notificationAccess.isAsking && !isSigningOut }
 
     /// The zone quiet hours follow: the server's, or the device's until the
     /// server holds one.
@@ -325,6 +335,15 @@ final class SettingsModel {
         }
     }
 
+    /// Has iOS ask for its permission. It sends none of the settings, so the
+    /// person's choices stay as they saved them. A second tap while iOS asks
+    /// does nothing (`NotificationAccess`).
+    func turnOnNotifications() async {
+        guard isSigningOut == false else { return }
+
+        await notificationAccess.turnOn()
+    }
+
     // MARK: Signing out
 
     /// Asks before signing out: in an alert when `inAlert`, which the view
@@ -351,8 +370,12 @@ final class SettingsModel {
         isConfirmingSignOut = false
         isConfirmingSignOutInAlert = false
         dropPending()
+        signingOut(true)
         let signedOut = await deviceSignOut.run(online: isOnline)
-        if signedOut == false { isSigningOut = false }
+        guard signedOut == false else { return }
+
+        isSigningOut = false
+        signingOut(false)
     }
 
     private func dropPending() {

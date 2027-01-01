@@ -149,6 +149,44 @@ struct LaunchStubTests {
         #expect(router.sheet == .notify)
     }
 
+    @Test("after a stub Not now, Settings opens and offers Turn on notifications")
+    func stubNotNowOffersTurnOn() async {
+        let arguments = Self.signIn + ["-StrideStubOpenSettings", "-StrideStubNotify", "notnow"]
+        let router = AppRouter.atLaunch(arguments: arguments, api: nil)
+        router.follow(.shell)
+        #expect(router.sheet == .settings)
+
+        let access = router.settingsModel().notificationAccess
+        await access.read()
+        #expect(access.row == .turnOn)
+        await access.turnOn()
+
+        #expect(access.row != .turnOn)
+        #expect(access.row != nil)
+    }
+
+    @Test("without a stub answer, Settings keeps the link to iOS Settings")
+    func stubSettingsLinks() async {
+        let router = AppRouter.atLaunch(arguments: Self.signIn + ["-StrideStubOpenSettings"], api: nil)
+        router.follow(.shell)
+
+        let access = router.settingsModel().notificationAccess
+        await access.read()
+
+        #expect(access.row != .turnOn)
+        #expect(access.row != nil)
+    }
+
+    @Test("only the stub answers that show the prompt take the settings' zone away")
+    func stubNotNowKeepsTheSettings() {
+        let settingsID = Operations.GetMyNotificationSettings.id
+        let prompt = StubNotify.pathAnswer(arguments: ["Stride", "-StrideStubNotify", "deny"])
+        let notNow = StubNotify.pathAnswer(arguments: ["Stride", "-StrideStubNotify", "notnow"])
+
+        #expect(prompt(settingsID, "")?.status == 200)
+        #expect(notNow(settingsID, "") == nil)
+    }
+
     @Test("without a stub, the shell opens on Now with no sheet")
     func noStubOpensNothing() {
         let router = AppRouter.atLaunch(arguments: Self.signIn, api: nil)

@@ -11,6 +11,12 @@ extension ScreenCase {
         ScreenCase("Settings", "settings", pad: .column(640), inGerman: true) {
             await settingsScreen(ScreenFixtures.api) { $0.state == .settings }
         },
+        ScreenCase("Settings", "never asked for notifications", pad: .column(640), inGerman: true) {
+            let neverAsked = RecordingPushAuthorizing(current: .neverAsked, answer: .allowed)
+            return await settingsScreen(ScreenFixtures.api, authorizer: neverAsked) {
+                $0.state == .settings && $0.notificationAccess.row == .turnOn
+            }
+        },
         ScreenCase("Settings", "loading") {
             await settingsScreen(ScreenFixtures.held(), loads: false) { $0.state == .loading }
         },
@@ -53,10 +59,12 @@ extension ScreenCase {
     ]
 
     /// The Settings sheet. An offline device says so only through the
-    /// model's own watch, so an offline screen waits for it.
+    /// model's own watch, so an offline screen waits for it. With no
+    /// `authorizer` iOS's permission shows as the link to its Settings.
     @MainActor
     private static func settingsScreen(
         _ api: any StrideAPI,
+        authorizer: RecordingPushAuthorizing? = nil,
         offline: Bool = false,
         loads: Bool = true,
         holds: @escaping @MainActor (SettingsModel) -> Bool
@@ -64,8 +72,15 @@ extension ScreenCase {
         let signOut = DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: MemorySignInStore())
         let london = TimeZone(identifier: "Europe/London") ?? .gmt
         let connectivity = offline ? Connectivity.offline : ScreenFixtures.online
-        let model = SettingsModel(api: api, connectivity: connectivity, signOut: signOut, deviceZone: london)
+        let model = SettingsModel(
+            api: api,
+            connectivity: connectivity,
+            signOut: signOut,
+            notificationAccess: NotificationAccess(authorizer: authorizer),
+            deviceZone: london
+        )
         if loads { await model.load() }
+        await model.notificationAccess.read()
         if offline {
             let watching = Task { await model.observe() }
             await waitUntil { model.isOnline == false }

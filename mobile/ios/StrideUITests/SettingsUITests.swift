@@ -264,6 +264,84 @@ final class SettingsUITests: XCTestCase {
         }
     }
 
+    /// While iOS was never asked, as after Not now, the last quiet hours row
+    /// is Turn on notifications, in place of the link to iOS Settings; it
+    /// has iOS ask, and the link takes its place once iOS has an answer. The
+    /// audit passes over the row in both appearances.
+    @MainActor
+    func testTurnOnNotificationsBecomesTheLinkOnceAnswered() throws {
+        try forEachAppearance {
+            let app = launchIntoSettings(arguments: ["-StrideStubNotify", "notnow"])
+            let turnOn = app.buttons["settings-turn-on"]
+            let link = app.descendants(matching: .any)["settings-system-sounds"].firstMatch
+            XCTAssertTrue(turnOn.waitForExistence(timeout: 10), "no Turn on notifications")
+            XCTAssertEqual(turnOn.label, "Turn on notifications")
+            XCTAssertFalse(link.exists, "the link to iOS Settings shows before iOS was asked")
+            let part = app.scroll(turnOn, intoAuditedPartOf: app.sheetScrollView)
+            XCTAssertTrue(part.contains(turnOn.frame), "the row \(turnOn.frame) is not in the shown part \(part)")
+            XCTAssertGreaterThanOrEqual(turnOn.frame.height, 44, "the row is too low to tap")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+
+            turnOn.tap()
+
+            XCTAssertTrue(link.waitForExistence(timeout: 10), "no link to iOS Settings after the answer")
+            XCTAssertEqual(link.label, "Sounds and banners in iOS Settings")
+            XCTAssertTrue(turnOn.waitForNonExistence(timeout: 10), "Turn on notifications stayed after the answer")
+        }
+    }
+
+    /// At the largest text the row reads in German, with no soft hyphen in
+    /// its label though "Benachrichtigungen" breaks, can be reached, and the
+    /// audit passes on the way down to it.
+    @MainActor
+    func testTurnOnNotificationsReadsInGermanAtTheLargestText() throws {
+        let app = launchIntoSettings(
+            locale: "de",
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
+            arguments: ["-StrideStubNotify", "notnow"]
+        )
+        let turnOn = app.buttons["settings-turn-on"]
+        XCTAssertTrue(turnOn.waitForExistence(timeout: 10), "no Turn on notifications")
+        XCTAssertEqual(turnOn.label, "Benachrichtigungen aktivieren", turnOn.label.debugDescription)
+
+        try app.auditScrolling(downTo: turnOn, inScrollViewTitled: "sheet-title") { self.ignoringKnownIssues($0) }
+
+        let part = app.scroll(turnOn, intoAuditedPartOf: app.sheetScrollView)
+        XCTAssertTrue(part.contains(turnOn.frame), "the row \(turnOn.frame) is not in the shown part \(part)")
+        turnOn.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["settings-system-sounds"].firstMatch.waitForExistence(timeout: 10),
+            "no link to iOS Settings after the answer"
+        )
+    }
+
+    /// The way a person gets there by taps: Not now in the first prompt,
+    /// then the avatar, then Turn on notifications, which iOS's refusal
+    /// turns into the link, and opening Settings again keeps it.
+    @MainActor
+    func testNotNowThenTurnOnFromSettings() {
+        let app = launchSignedIn(arguments: ["-StrideStubNotify", "deny"])
+        let notNow = app.buttons["notify-not-now"]
+        XCTAssertTrue(notNow.wait(for: \.isHittable, toEqual: true, timeout: 30), "no first prompt")
+        notNow.tap()
+        XCTAssertTrue(app.staticTexts["notify-title"].waitForNonExistence(timeout: 10), "the prompt stayed after Not now")
+
+        let settings = openSettingsByTaps(in: app)
+        let turnOn = settings.buttons["settings-turn-on"]
+        let link = settings.descendants(matching: .any)["settings-system-sounds"].firstMatch
+        XCTAssertTrue(turnOn.waitForExistence(timeout: 10), "Settings offers no Turn on notifications after Not now")
+        let part = settings.scroll(turnOn, intoAuditedPartOf: settings.sheetScrollView)
+        XCTAssertTrue(part.contains(turnOn.frame), "the row \(turnOn.frame) is not in the shown part \(part)")
+        turnOn.tap()
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "no link to iOS Settings after a refusal")
+        XCTAssertFalse(settings.staticTexts["notify-title"].exists, "the first prompt came back")
+
+        closeSettings(settings)
+        let reopened = openSettingsByTaps(in: app)
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "no link when Settings opens again")
+        XCTAssertFalse(reopened.buttons["settings-turn-on"].exists, "Turn on notifications came back after a refusal")
+    }
+
     /// Cancel keeps the device signed in; Sign out ends the sign-in and
     /// shows the Sign in screen.
     @MainActor

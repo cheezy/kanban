@@ -100,6 +100,7 @@ final class StrideAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         Task { await push.register(token: deviceToken) }
     }
 
-    /// Without a token nothing is sent; the next launch asks again.
+    /// Without a token nothing is sent; the next launch or return to the
+    /// front asks again.
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {}
 }

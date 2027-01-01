@@ -3,12 +3,14 @@ import SwiftUI
 
 /// The Settings sheet the avatar opens (design 6.12 and 7.9, the
 /// Settings artboard): the person, Notify me, the nine switches, quiet
-/// hours, this device and Sign out. Close and the title sit in the sheet's
-/// content, not a navigation bar, as on the other sheets.
+/// hours with iOS's own permission under them, this device and Sign out.
+/// Close and the title sit in the sheet's content, not a navigation bar, as
+/// on the other sheets.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: SettingsModel
 
     init(model: SettingsModel) {
@@ -68,6 +70,11 @@ struct SettingsView: View {
         }
         .task { await model.load() }
         .task { await model.observe() }
+        // As the sheet opens, and again when the person comes back, perhaps
+        // from iOS Settings.
+        .task(id: scenePhase) {
+            if scenePhase == .active { await model.notificationAccess.read() }
+        }
     }
 
     // MARK: The top row
@@ -205,9 +212,13 @@ struct SettingsView: View {
                 SettingsZoneRow(zoneName: model.zoneName(in: locale), open: model.pickZone)
                     .disabled(!model.canChange)
             }
-            if let url = model.systemSettingsURL {
+            if let row = model.notificationAccess.row {
                 SettingsDivider()
-                SettingsLinkRow(title: .settingsSystemSounds, url: url, identifier: "settings-system-sounds")
+                SettingsNotificationAccessRow(
+                    row: row,
+                    canTurnOn: model.canTurnOnNotifications,
+                    turnOn: model.turnOnNotifications
+                )
             }
         }
     }
@@ -215,12 +226,20 @@ struct SettingsView: View {
 
 #if DEBUG
 #Preview("Light") {
-    SettingsView(model: SettingsModel(api: FixtureAPI().client, signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: MemorySignInStore())))
+    SettingsView(model: SettingsModel(
+        api: FixtureAPI().client,
+        signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: MemorySignInStore()),
+        notificationAccess: NotificationAccess(authorizer: nil)
+    ))
         .preferredColorScheme(.light)
 }
 
 #Preview("Dark, German") {
-    SettingsView(model: SettingsModel(api: FixtureAPI().client, signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: MemorySignInStore())))
+    SettingsView(model: SettingsModel(
+        api: FixtureAPI().client,
+        signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: MemorySignInStore()),
+        notificationAccess: NotificationAccess(authorizer: nil)
+    ))
         .environment(\.locale, Locale(identifier: "de"))
         .preferredColorScheme(.dark)
 }

@@ -5,14 +5,17 @@ import StrideKit
 /// A debug build that signs in through the stub shows the notifications
 /// prompt once signed in only when started with `-StrideStubNotify` followed
 /// by `grant`, `deny` or `fail`: iOS's permission given, refused, or given
-/// with the save of the choices failing. Without it the prompt counts as
-/// answered, so the other UI tests never meet it. The stub's settings hold
-/// no time zone, so the prompt shows the device's, which a test sets with
-/// `TZ`.
+/// with the save of the choices failing. `notnow` starts after Not now: the
+/// prompt is answered, iOS was never asked, and it gives its permission once
+/// Settings' Turn on notifications asks. Without the argument the prompt
+/// counts as answered and iOS as refused, so the other UI tests never meet
+/// either. With `grant`, `deny` and `fail` the stub's settings hold no time
+/// zone, so the prompt shows the device's, which a test sets with `TZ`.
 nonisolated enum StubNotify: String, CaseIterable {
     case grant
     case deny
     case fail
+    case notNow = "notnow"
 
     static let argument = "-StrideStubNotify"
 
@@ -23,12 +26,17 @@ nonisolated enum StubNotify: String, CaseIterable {
         self.init(rawValue: arguments[index + 1])
     }
 
-    var isGranted: Bool { self != .deny }
+    /// What iOS answers once it is asked.
+    var answer: PushPermission { self == .deny ? .refused : .allowed }
+
+    /// Whether the prompt shows once signed in.
+    var showsPrompt: Bool { self != .notNow }
 
     /// The answer a request gets in place of the fixtures': the settings with
-    /// no time zone, and for `fail` a 503 to every save; otherwise none.
+    /// no time zone while the prompt shows, and for `fail` a 503 to every
+    /// save; otherwise none.
     static func pathAnswer(arguments: [String]) -> @Sendable (String, String) -> (status: Int, body: Data)? {
-        guard let stub = StubNotify(arguments: arguments) else { return { _, _ in nil } }
+        guard let stub = StubNotify(arguments: arguments), stub.showsPrompt else { return { _, _ in nil } }
 
         let settings = Data(
             #"""
@@ -44,21 +52,5 @@ nonisolated enum StubNotify: String, CaseIterable {
             }
         }
     }
-}
-
-/// iOS's permission and push token for the stub sign-in: the answer
-/// `StubNotify` chose, at once, and a made-up token handed to `register`.
-@MainActor
-struct StubPushAuthorizing: PushAuthorizing {
-    let isGranted: Bool
-    let register: @MainActor @Sendable () -> Void
-
-    func requestAuthorization() async -> Bool { isGranted }
-
-    func isAuthorized() async -> Bool { isGranted }
-
-    func registerForRemoteNotifications() { register() }
-
-    func unregisterForRemoteNotifications() {}
 }
 #endif

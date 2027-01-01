@@ -2,8 +2,9 @@ import Foundation
 
 /// Whether the person has answered the Turn on notifications prompt, which
 /// shows once on this device (design 6.2). Turn on and Not now both answer
-/// it, so a later launch never asks again; a sign-out keeps the answer,
-/// since iOS keeps its own. The app keeps it in its defaults; tests,
+/// it, so the prompt never opens by itself again, and after Not now Settings
+/// offers Turn on notifications (`NotificationAccess`). A sign-out keeps the
+/// answer, since iOS keeps its own. The app keeps it in its defaults; tests,
 /// previews and the stub sign-in keep it in memory.
 @MainActor
 final class NotifyPromptState {

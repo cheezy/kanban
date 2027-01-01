@@ -3,16 +3,15 @@ import UserNotifications
 
 /// The device's own permission prompt and push token.
 struct SystemPushAuthorizing: PushAuthorizing {
-    func requestAuthorization() async -> Bool {
-        // A failure, such as a missing entitlement, is a refusal.
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
+    func requestAuthorization() async -> PushPermission {
+        // What iOS holds afterwards is the answer, whatever the call says: a
+        // failure leaves it never asked, and the person can try again.
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
+        return await permission()
     }
 
-    func isAuthorized() async -> Bool {
-        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
-        case .authorized, .provisional, .ephemeral: true
-        default: false
-        }
+    func permission() async -> PushPermission {
+        PushPermission(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
     }
 
     func registerForRemoteNotifications() {

@@ -70,6 +70,10 @@ final class AppRouter {
 
     /// Bumped by every sign-out, so an answer that set out before one is dropped.
     @ObservationIgnored private var session = 0
+    /// The shell is the screen, so somebody is signed in.
+    @ObservationIgnored private var showsShell = false
+    /// Settings' Sign out is on its way, and the shell still shows.
+    @ObservationIgnored private var isSigningOut = false
 
     #if DEBUG
     /// A screen a debug build shows the first time the shell appears
@@ -361,13 +365,16 @@ final class AppRouter {
     }
 
     /// The model for the Settings sheet, whose Sign out clears the push
-    /// token, revokes the device and wipes the cache and the Keychain.
+    /// token, revokes the device and wipes the cache and the Keychain, and
+    /// whose Turn on notifications asks for no push token once one starts.
     func settingsModel() -> SettingsModel {
         SettingsModel(
             api: api,
             cache: cache,
             connectivity: connectivity,
-            signOut: DeviceSignOut(api: api, push: push, authorizer: pushAuthorizer, cache: cache, store: signInStore)
+            signOut: DeviceSignOut(api: api, push: push, authorizer: pushAuthorizer, cache: cache, store: signInStore),
+            notificationAccess: NotificationAccess(authorizer: pushAuthorizer, isSignedIn: sessionCheck()),
+            signingOut: { [weak self] in self?.isSigningOut = $0 }
         )
     }
 
@@ -376,31 +383,53 @@ final class AppRouter {
     /// The model for the notifications prompt, which closes the prompt once
     /// it is answered, unless a sign-out came first.
     func notifyPromptModel() -> NotifyPromptModel {
-        let asked = session
-        return NotifyPromptModel(api: api, authorizer: pushAuthorizer, state: notifyPrompt) { [weak self] in
-            guard let self, asked == session, sheet == .notify else { return }
+        let isSignedIn = sessionCheck()
+        return NotifyPromptModel(
+            api: api,
+            authorizer: pushAuthorizer,
+            state: notifyPrompt,
+            done: { [weak self] in
+                guard let self, isSignedIn(), sheet == .notify else { return }
 
-            sheet = nil
+                sheet = nil
+            },
+            isSignedIn: isSignedIn
+        )
+    }
+
+    /// Whether the session open now still is, and no sign-out is on its way,
+    /// for an answer that may arrive after one.
+    private func sessionCheck() -> @MainActor () -> Bool {
+        let asked = session
+        return { [weak self] in
+            guard let self else { return false }
+
+            return session == asked && isSigningOut == false
         }
     }
 
     /// Once the shell shows: the prompt, the first time on this device, and
-    /// otherwise a request for the push token when notifications are allowed,
-    /// as Apple asks at every launch. `PushRegistration` sends it only when
-    /// it has changed.
+    /// otherwise the push token.
     private func askForNotifications() {
-        guard notifyPrompt.isAnswered else {
+        if notifyPrompt.isAnswered {
+            Task { await requestPushToken() }
+        } else {
             sheet = .notify
-            return
         }
-        guard let pushAuthorizer else { return }
+    }
 
-        let asked = session
-        Task {
-            guard await pushAuthorizer.isAuthorized(), asked == session else { return }
+    /// Asks iOS for the push token when notifications are allowed, never the
+    /// person: at every launch, as Apple asks, and when the app comes back
+    /// to the front, since they may have allowed them in iOS Settings.
+    /// `PushRegistration` sends it only when it has changed. Until the
+    /// prompt is answered, its own Turn on asks instead, and a sign-out on
+    /// its way asks for none, which would undo it.
+    private func requestPushToken() async {
+        let isSignedIn = sessionCheck()
+        guard showsShell, isSignedIn(), notifyPrompt.isAnswered, let pushAuthorizer else { return }
+        guard await pushAuthorizer.permission() == .allowed, isSignedIn() else { return }
 
-            pushAuthorizer.registerForRemoteNotifications()
-        }
+        pushAuthorizer.registerForRemoteNotifications()
     }
 
     // MARK: Signing in and out
@@ -408,7 +437,8 @@ final class AppRouter {
     /// Keeps the shell only while the shell is the screen. Any other screen
     /// clears everything the person saw, so a sign-out leaves nothing behind.
     func follow(_ screen: RootScreen) {
-        guard screen != .shell else {
+        showsShell = screen == .shell
+        guard showsShell == false else {
             askForNotifications()
             #if DEBUG
             showLaunchRoute()
@@ -417,6 +447,7 @@ final class AppRouter {
         }
 
         session += 1
+        isSigningOut = false
         selectedTab = .now
         paths = TabPaths()
         sheet = nil
@@ -436,6 +467,14 @@ final class AppRouter {
             await live?.forget()
             await push?.forget()
         }
+    }
+
+    /// The app is at the front with the shell on screen: the push token, and
+    /// everything `refresh()` reads.
+    func cameToFront() async {
+        async let token: Void = requestPushToken()
+        await refresh()
+        await token
     }
 
     /// Asks the server for the person's name, how much waits on them, the

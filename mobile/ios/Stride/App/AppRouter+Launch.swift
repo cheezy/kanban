@@ -18,13 +18,13 @@ extension AppRouter {
     /// (`StubOpenSettings`), the Goals list's filters, or every one empty
     /// (`StubGoals`), the New task sheet offline or with its title refused
     /// (`StubCapture`), the notifications prompt with each of iOS's
-    /// answers (`StubNotify`), and the Settings sheet's failed, offline and
-    /// plan states (`StubSettings`), its changes kept by a stand-in server
-    /// (`SettingsFixtureServer`) and its Sign out clearing the stub's store,
-    /// each review decision refused as needing a plan, refused with
-    /// another 403 or answered 404 (`StubPlanRequired`), and a request for
-    /// changes held on its way until the device turns and back
-    /// (`StubHoldDecision`).
+    /// answers, or answered with Not now (`StubNotify`), and the Settings
+    /// sheet's failed, offline and plan states (`StubSettings`), its changes
+    /// kept by a stand-in server (`SettingsFixtureServer`) and its Sign out
+    /// clearing the stub's store, each review decision refused as needing a
+    /// plan, refused with another 403 or answered 404 (`StubPlanRequired`),
+    /// and a request for changes held on its way until the device turns and
+    /// back (`StubHoldDecision`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -81,11 +81,14 @@ extension AppRouter {
                     ? .offline : StubCapture.connectivity(arguments: arguments),
                 approvals: StubApprovalSigning(arguments: arguments),
                 push: push,
-                pushAuthorizer: StubPushAuthorizing(isGranted: notify?.isGranted ?? false) {
+                pushAuthorizer: StubPushAuthorizing(
+                    permission: notify == nil ? .refused : .neverAsked,
+                    answer: notify?.answer ?? .refused
+                ) {
                     // A made-up token, which the fixtures take.
                     Task { await push.register(token: Data([0x5A, 0x7E, 0x00, 0x01])) }
                 },
-                notifyPrompt: NotifyPromptState(answered: notify == nil),
+                notifyPrompt: NotifyPromptState(answered: notify?.showsPrompt != true),
                 signInStore: StubSignIn.store
             )
             let review = StubOpenReview(arguments: arguments)

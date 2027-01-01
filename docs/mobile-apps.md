@@ -77,7 +77,8 @@ will ask you to sign in again, and every device signs in again at least every
 ## Notifications and quiet hours
 
 The app sends push notifications for the events you choose, once you allow
-them when it asks after your first sign-in:
+them when it asks after your first sign-in. If you chose **Not now** then, tap
+**Turn on notifications** in the iPhone or iPad app's Settings:
 
 - **Decisions only**, the default, pushes when a review is requested, a task is
   released, a claim expires or a goal's hook fails.

@@ -30,8 +30,8 @@ and `SettingsView` shows it, top to bottom:
   (W2970): updates held in quiet hours arrive when quiet hours end, and
   decisions wait for one summary then, with no time named, since the server
   sends at the end of the person's own window; and while it is on, **Starts**,
-  **Ends** and **Time zone**. The link to iOS's own notification settings,
-  for sounds and banners, is always there.
+  **Ends** and **Time zone**. Under them is the row for iOS's own
+  permission, below.
 - **This device**: its name and when it signed in ("Signed in 2 Nov 2026",
   with "your admin can sign it out" for a member of an Organization who is
   not its admin),
@@ -45,6 +45,32 @@ and a link row's, breaks a word wider than its line with a hyphen
 (`HyphenatingText`): SwiftUI hyphenates only the system font, never Geist, so
 on the iPhone Duo's outer display at the largest text "Benutzerdefiniert"
 broke as "Benutzerdefinie" and "rt" with its line to itself.
+
+## Turning on iOS's notifications
+
+The last row of quiet hours follows what iOS holds of the person's answer
+(`NotificationAccess`, D607). iOS shows its question only while it was never
+asked, and lists the app's notifications in its Settings only once it was, so
+after **Not now** in the first prompt the link alone led nowhere.
+
+| iOS's permission | The row | A tap | Coming back to the front |
+|---|---|---|---|
+| Not read yet | None | | |
+| Never asked | **Turn on notifications** | iOS asks the person, and the app asks for the push token when they allow it | Asks for nothing |
+| While iOS asks | **Turn on notifications**, off | Nothing | Asks for nothing |
+| Refused | The link **Sounds and banners in iOS Settings** | Opens iOS Settings | Asks for nothing |
+| Allowed | The same link | Opens iOS Settings | Asks iOS for the push token again |
+
+The sheet reads the permission each time it opens or comes back to the front,
+and an older read never replaces a newer answer. Turning on sends none of the
+settings, so the person's choices stay as they saved them, and it works
+offline: the token goes to the server once it can. An answer from iOS once a
+sign-out is on its way, or the server has ended the sign-in, asks for no token,
+and neither does coming back to the front meanwhile, until the Keychain refuses
+the sign-out. A question iOS could not show leaves the row to try again. Signed
+out, the row is not there and coming back asks for nothing.
+
+[iOS Push Registration](ios-push-registration.md) has the token's side.
 
 ## Saving a change
 
@@ -142,6 +168,10 @@ which takes no value, to open the sheet once the shell first shows
 (`StubOpenSettings`, `AppRouter.launchSheet`), so a UI test starts on Settings
 without tapping the avatar or the sidebar's last row; it never replaces a sheet
 already open, such as the notifications prompt; `LaunchStubTests` covers it.
+The stub counts iOS's permission as refused, so the link to iOS Settings shows.
+Add `-StrideStubNotify notnow` to start after Not now, with iOS never asked:
+Settings then offers **Turn on notifications**, and the stub allows them when
+it asks (`StubPushAuthorizing`).
 `launchIntoSettings` in
 `StubSignIn.swift` uses it; `SettingsUITests.testAModeAndASwitchSave` reopens
 Settings by tapping and `testASwitchRowIsTheSwitchAtTheLargestText` opens it by
@@ -149,16 +179,21 @@ tapping (W3013).
 
 `SettingsModelTests` covers the presets, a switch that differs from its preset,
 a save that fails or is refused, quiet hours in their zone, the offline and
-plan states, which row carries the check, the two links, and Sign out
+plan states, which row carries the check, the web's device link, the row for
+iOS's permission and what turning on asks and leaves alone, and Sign out
 revoking, stopping pushes and wiping, whether the server takes both calls,
 refuses the revoke or refuses both, offline and with a Keychain that refuses,
 after which a new change is still sent. `NotifyPromptModelTests` covers the
-next sign-in asking iOS for a token again after a Sign out. `SettingsValueTests` covers the clock times, the
+next sign-in asking iOS for a token again after a Sign out.
+`NotificationAccessTests` covers the permission's edge cases: each iOS status,
+reads and asks that overlap, a change made in iOS Settings, a question iOS
+could not show and a sign-out while iOS asks. `SettingsValueTests` covers the clock times, the
 presets, the payloads and the zone search. `SettingsUITests` audits the sheet
 in both appearances and at the largest text in German, and covers a mode and a
 switch saving, the zone search, the stub states, the offline sheet with its
-rows off in both appearances, and Sign out with Cancel and with its
-confirmation.
+rows off in both appearances, Turn on notifications becoming the link, in both
+appearances, in German at the largest text and after Not now by taps, and Sign
+out with Cancel and with its confirmation.
 
 ## Where each part lives
 
@@ -166,6 +201,7 @@ confirmation.
 |---|---|
 | The model | `Stride/Features/Settings/SettingsModel.swift` |
 | The values, changes and notices | `SettingsValues.swift`, `SettingsChange.swift`, `SettingsNotice.swift`, `PushSwitchSet.swift`, `PushEvent.swift`, `ClockTime.swift` |
+| iOS's permission and its row | `NotificationAccess.swift`, `NotificationAccessRow.swift`, `SettingsNotificationAccessRow.swift`, `SettingsActionRow.swift` |
 | Sign out | `Stride/Features/Settings/DeviceSignOut.swift` |
 | The sheet and its rows | `SettingsView.swift` and the views beside it |
 | The Time zone list | `TimeZonePicker.swift`, `TimeZoneSearch.swift` |

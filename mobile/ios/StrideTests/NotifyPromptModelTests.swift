@@ -182,8 +182,9 @@ struct NotifyPromptModelTests {
             api: api,
             authorizer: authorizer,
             state: state,
-            deviceZone: try Self.zone("Asia/Kolkata")
-        ) { closed += 1 }
+            deviceZone: try Self.zone("Asia/Kolkata"),
+            done: { closed += 1 }
+        )
         await model.load()
 
         await model.turnOn()
@@ -232,7 +233,7 @@ struct NotifyPromptModelTests {
         let authorizer = RecordingPushAuthorizing(isGranted: false, push: push)
         let state = NotifyPromptState()
         var closed = 0
-        let model = NotifyPromptModel(api: api, authorizer: authorizer, state: state) { closed += 1 }
+        let model = NotifyPromptModel(api: api, authorizer: authorizer, state: state, done: { closed += 1 })
         await model.load()
 
         await model.turnOn()
@@ -257,9 +258,12 @@ struct NotifyPromptModelTests {
         }).client
         let state = NotifyPromptState()
         var closed = 0
-        let model = NotifyPromptModel(api: api, authorizer: RecordingPushAuthorizing(isGranted: true), state: state) {
-            closed += 1
-        }
+        let model = NotifyPromptModel(
+            api: api,
+            authorizer: RecordingPushAuthorizing(isGranted: true),
+            state: state,
+            done: { closed += 1 }
+        )
 
         await model.turnOn()
         #expect(model.saveFailed)
@@ -463,12 +467,13 @@ struct NotifyPromptModelTests {
     @Test("an answer from before a sign-out leaves the next prompt open")
     func answerAfterSignOut() async throws {
         let gate = RequestGate()
+        let state = NotifyPromptState()
         let router = AppRouter(
             api: FixtureAPI(hold: { id in
                 if id == Self.settingsID { await gate.wait() }
             }).client,
             pushAuthorizer: RecordingPushAuthorizing(isGranted: false),
-            notifyPrompt: NotifyPromptState()
+            notifyPrompt: state
         )
         router.follow(.shell)
         let model = router.notifyPromptModel()
@@ -482,5 +487,87 @@ struct NotifyPromptModelTests {
         await saved
 
         #expect(router.sheet == .notify)
+        #expect(state.isAnswered == false)
+    }
+
+    @Test("a sign-out while Turn on reads the settings saves nothing for the next person")
+    func signOutWhileReading() async throws {
+        let gate = RequestGate()
+        let heard = HeardRequests()
+        let api = heard.fixtures(hold: { id in
+            if id == Operations.GetMyNotificationSettings.id { await gate.wait() }
+        }).client
+        let state = NotifyPromptState()
+        let authorizer = RecordingPushAuthorizing(isGranted: false)
+        let router = AppRouter(api: api, pushAuthorizer: authorizer, notifyPrompt: state)
+        router.follow(.shell)
+        // No read has answered yet, so Turn on makes one before it saves.
+        let model = router.notifyPromptModel()
+        defer { gate.open() }
+
+        let turningOn = Task { await model.turnOn() }
+        await gate.untilHeld()
+        router.follow(.signIn)
+        router.follow(.shell)
+        gate.open()
+        await turningOn.value
+
+        #expect(authorizer.steps == [.ask])
+        #expect(heard.bodies(of: Self.settingsID).isEmpty)
+        #expect(state.isAnswered == false)
+        #expect(model.saveFailed == false)
+        #expect(router.sheet == .notify)
+    }
+
+    @Test("an answer from iOS after a sign-out asks for no token and saves nothing", arguments: [PushPermission.allowed, .refused])
+    func iOSAnswersAfterSignOut(answer: PushPermission) async throws {
+        let gate = RequestGate()
+        let heard = HeardRequests()
+        let authorizer = RecordingPushAuthorizing(current: .neverAsked, answer: answer)
+        authorizer.askGate = gate
+        let state = NotifyPromptState()
+        let router = AppRouter(api: heard.fixtures().client, pushAuthorizer: authorizer, notifyPrompt: state)
+        router.follow(.shell)
+        let model = router.notifyPromptModel()
+        defer { gate.open() }
+
+        // The server ended the sign-in under iOS's prompt, and the next
+        // person signed in: neither the token nor the choices are theirs.
+        let turningOn = Task { await model.turnOn() }
+        await gate.untilHeld()
+        router.follow(.signIn)
+        router.follow(.shell)
+        gate.open()
+        await turningOn.value
+
+        #expect(authorizer.steps == [.ask])
+        #expect(heard.bodies(of: Self.settingsID).isEmpty)
+        // The next person's prompt still waits for an answer of its own.
+        #expect(state.isAnswered == false)
+        #expect(router.sheet == .notify)
+    }
+
+    @Test("after Not now, coming back to the front opens no prompt, asks nothing and saves nothing")
+    func notNowThenBack() async throws {
+        let heard = HeardRequests()
+        let authorizer = RecordingPushAuthorizing(current: .neverAsked, answer: .allowed)
+        let router = AppRouter(
+            api: heard.fixtures().client,
+            pushAuthorizer: authorizer,
+            notifyPrompt: NotifyPromptState()
+        )
+        router.follow(.shell)
+        router.notifyPromptModel().notNow()
+        #expect(router.sheet == nil)
+
+        await router.cameToFront()
+
+        #expect(authorizer.steps == [.check])
+        #expect(router.sheet == nil)
+        #expect(heard.bodies(of: Self.settingsID).isEmpty)
+        // Settings offers it instead.
+        let settings = router.settingsModel()
+        await settings.notificationAccess.read()
+        #expect(settings.notificationAccess.row == .turnOn)
     }
 }

@@ -474,8 +474,8 @@ struct SnapshotTests {
         #expect(germanInk != englishInk, "the German bar draws the English bar's ink, \(germanInk) pixels")
     }
 
-    /// Orange or orange ink, which only a switch's track or a mode's check
-    /// draws in the Settings rows below.
+    /// Orange or orange ink, which only a switch's track, a mode's check or
+    /// Turn on notifications' title draws in the Settings rows below.
     private static func isWarm(_ pixel: [UInt8]) -> Bool {
         Int(pixel[0]) - Int(pixel[2]) > 100
     }
@@ -593,6 +593,30 @@ struct SnapshotTests {
 
         #expect(lines.count == 2, "lines \(lines)")
         try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isInk)
+    }
+
+    @Test("Turn on notifications breaks its German word with a hyphen and keeps its orange")
+    func settingsActionHyphenates() throws {
+        // "Benachrichtigungen" is wider than a phone's row at the largest
+        // text, and wider still in the row's semibold.
+        let row = SettingsActionRow(title: .notifyTurnOn, identifier: "row") {}
+            .frame(width: 358, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+
+        // The helper checks that the word broke onto a second line.
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isWarm)
+    }
+
+    @Test("Turn on notifications turns from orange to grey while it is off")
+    func settingsActionOffIsGrey() throws {
+        let row = SettingsActionRow(title: .notifyTurnOn, identifier: "row") {}
+        let on = try Self.reviewPart(row, textSize: .large)
+        let off = try Self.reviewPart(row.disabled(true), textSize: .large)
+
+        #expect(on.rows(where: Self.isWarm).isEmpty == false, "no orange while it is on")
+        #expect(off.rows(where: Self.isWarm).isEmpty, "still orange while it is off")
+        #expect(off.drawnRows > 0, "nothing drawn while it is off")
     }
 
     @Test("a review check row's name breaks a word too wide for it with a hyphen")

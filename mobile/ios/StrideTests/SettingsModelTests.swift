@@ -46,6 +46,7 @@ struct SettingsModelTests {
             cache: cache,
             connectivity: connectivity,
             signOut: DeviceSignOut(api: api, push: push, authorizer: authorizer, cache: cache, store: store),
+            notificationAccess: NotificationAccess(authorizer: authorizer),
             deviceZone: try #require(TimeZone(identifier: deviceZone), sourceLocation: sourceLocation)
         )
     }
@@ -276,13 +277,129 @@ struct SettingsModelTests {
         #expect(model.quietHoursDetail(in: Locale(identifier: "en_GB")) == "22:00 to 7:00, United Kingdom Time")
     }
 
-    @Test("the links open this app's notification settings and the web's device list")
-    func links() throws {
+    @Test("the devices link opens the web's device list")
+    func devicesLink() throws {
         let model = try Self.model(server: try SettingsFixtureServer())
 
-        // iOS's page for this app's notifications, not its general page.
-        #expect(model.systemSettingsURL?.absoluteString == "app-settings:notifications")
         #expect(model.devicesURL == StrideWeb.devices)
+    }
+
+    // MARK: iOS's permission
+
+    /// iOS's page for this app's notifications, not its general page.
+    private static func systemSettings(sourceLocation: SourceLocation = #_sourceLocation) throws -> NotificationAccessRow {
+        .systemSettings(try #require(URL(string: "app-settings:notifications"), sourceLocation: sourceLocation))
+    }
+
+    @Test("the row offers Turn on notifications while iOS was never asked")
+    func rowOffersTurnOn() async throws {
+        let authorizer = RecordingPushAuthorizing(current: .neverAsked, answer: .allowed)
+        let model = try Self.model(server: try SettingsFixtureServer(), authorizer: authorizer)
+
+        await model.notificationAccess.read()
+
+        #expect(model.notificationAccess.row == .turnOn)
+        #expect(model.canTurnOnNotifications)
+        // Opening Settings never asks the person, nor for a token.
+        #expect(authorizer.steps == [.check])
+    }
+
+    @Test("the row links to iOS Settings once iOS has an answer, allowed or refused", arguments: [PushPermission.allowed, .refused])
+    func rowLinksOnceAnswered(permission: PushPermission) async throws {
+        let authorizer = RecordingPushAuthorizing(current: permission, answer: permission)
+        let model = try Self.model(server: try SettingsFixtureServer(), authorizer: authorizer)
+        await model.notificationAccess.read()
+        #expect(model.notificationAccess.row == (try Self.systemSettings()))
+
+        // A tap that came as the row changed asks nothing.
+        await model.turnOnNotifications()
+
+        #expect(authorizer.steps == [.check])
+    }
+
+    @Test("turning on asks iOS once and asks for the push token when it is allowed")
+    func turningOnAsksOnce() async throws {
+        let heard = HeardRequests()
+        let push = PushRegistration(api: heard.fixtures().client, environment: .sandbox, memory: RecordingPushTokenMemory())
+        let authorizer = RecordingPushAuthorizing(current: .neverAsked, answer: .allowed, push: push)
+        let model = try Self.model(server: try SettingsFixtureServer(), push: push, authorizer: authorizer)
+        await model.notificationAccess.read()
+
+        await model.turnOnNotifications()
+        await model.turnOnNotifications()
+
+        #expect(authorizer.steps == [.check, .ask, .register])
+        #expect(model.notificationAccess.row == (try Self.systemSettings()))
+        // The phone is registered without a restart.
+        let registration = try #require(authorizer.registrations.first)
+        #expect(await registration.value)
+        #expect(try Self.sent(Self.deviceID, in: heard).count == 1)
+    }
+
+    @Test("a refusal asks for no push token and the row becomes the iOS Settings link")
+    func refusalLinks() async throws {
+        let authorizer = RecordingPushAuthorizing(current: .neverAsked, answer: .refused)
+        let model = try Self.model(server: try SettingsFixtureServer(), authorizer: authorizer)
+        await model.notificationAccess.read()
+
+        await model.turnOnNotifications()
+
+        #expect(authorizer.steps == [.check, .ask])
+        #expect(model.notificationAccess.row == (try Self.systemSettings()))
+    }
+
+    @Test("a second tap while iOS is asking does nothing")
+    func secondTapWhileAsking() async throws {
+        let gate = RequestGate()
+        let authorizer = RecordingPushAuthorizing(current: .neverAsked, answer: .allowed)
+        authorizer.askGate = gate
+        let model = try Self.model(server: try SettingsFixtureServer(), authorizer: authorizer)
+        await model.notificationAccess.read()
+        defer { gate.open() }
+
+        let asking = Task { await model.turnOnNotifications() }
+        await gate.untilHeld()
+        #expect(model.canTurnOnNotifications == false)
+        #expect(model.notificationAccess.row == .turnOn)
+        await model.turnOnNotifications()
+        #expect(authorizer.steps == [.check, .ask])
+        gate.open()
+        await asking.value
+
+        #expect(authorizer.steps == [.check, .ask, .register])
+    }
+
+    @Test("turning on changes no saved notification setting")
+    func turningOnSavesNothing() async throws {
+        let heard = HeardRequests()
+        let model = try Self.model(
+            server: try SettingsFixtureServer(),
+            heard: heard,
+            authorizer: RecordingPushAuthorizing(current: .neverAsked, answer: .allowed)
+        )
+        await model.load()
+        await model.notificationAccess.read()
+        let stored = try #require(model.stored)
+        let operations = heard.operations
+
+        await model.turnOnNotifications()
+        await model.settled()
+
+        #expect(model.stored == stored)
+        #expect(model.pending.isEmpty)
+        #expect(heard.operations == operations)
+    }
+
+    @Test("no authorizer keeps the iOS Settings link")
+    func noAuthorizerLinks() async throws {
+        let model = try Self.model(server: try SettingsFixtureServer())
+        #expect(model.notificationAccess.row == (try Self.systemSettings()))
+
+        await model.notificationAccess.read()
+        await model.turnOnNotifications()
+
+        #expect(model.notificationAccess.row == (try Self.systemSettings()))
+        #expect(model.notificationAccess.isAsking == false)
     }
 
     // MARK: Offline
@@ -452,7 +569,8 @@ struct SettingsModelTests {
         ).client
         let model = SettingsModel(
             api: api,
-            signOut: DeviceSignOut(api: api, push: nil, authorizer: nil, cache: nil, store: MemorySignInStore(signedIn: true))
+            signOut: DeviceSignOut(api: api, push: nil, authorizer: nil, cache: nil, store: MemorySignInStore(signedIn: true)),
+            notificationAccess: NotificationAccess(authorizer: nil)
         )
         await model.load()
 
@@ -491,7 +609,8 @@ struct SettingsModelTests {
         ).client
         let model = SettingsModel(
             api: api,
-            signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: RefusingSignInStore())
+            signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: RefusingSignInStore()),
+            notificationAccess: NotificationAccess(authorizer: nil)
         )
         await model.load()
         defer { gate.open() }
@@ -536,7 +655,11 @@ struct SettingsModelTests {
                 if id == meID { await meGate.wait() }
             }
         ).client
-        let model = SettingsModel(api: api, signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: nil))
+        let model = SettingsModel(
+            api: api,
+            signOut: DeviceSignOut(api: nil, push: nil, authorizer: nil, cache: nil, store: nil),
+            notificationAccess: NotificationAccess(authorizer: nil)
+        )
         await model.load()
         let before = try #require(server.answer(readID))
         let name = try #require(model.account?.name)
