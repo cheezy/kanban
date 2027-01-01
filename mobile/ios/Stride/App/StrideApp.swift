@@ -36,6 +36,9 @@ struct StrideApp: App {
         return PushRegistration(api: api, environment: environment, memory: DefaultsPushTokenMemory())
     }()
 
+    /// Sends the device's time zone to the server when it changes.
+    static let zone = api.map { DeviceZone(api: $0, memory: DefaultsDeviceZoneMemory()) }
+
     /// The routes of the notifications, widget taps and links the person
     /// opens, which the shell opens once it shows.
     static let routes = RouteInbox()

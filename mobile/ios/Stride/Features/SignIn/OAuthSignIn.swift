@@ -28,5 +28,13 @@ enum OAuthSignIn {
         } catch {
             throw .failed
         }
+        guard let zone = services.zone else { return }
+
+        // Only once the tokens are kept: until then the device has its last
+        // sign-in's, whose zone the memory holds. A new approval key signs in
+        // under the shell, which can send a zone with those meanwhile, so
+        // the zone is looked at again. The sign-in never waits for that.
+        await zone.signedIn(sent: services.device.timeZone)
+        Task { await zone.tell() }
     }
 }

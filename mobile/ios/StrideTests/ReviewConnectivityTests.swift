@@ -76,10 +76,4 @@ struct ReviewConnectivityTests {
         #expect(model.canOpenOnWeb == false, "a review that went still opens on the web")
         #expect(model.changesSheet == nil, "the Request changes sheet stayed open over a review that went")
     }
-
-    /// Gives an ask that should not set out time to do so, so the count after
-    /// it is an upper bound too.
-    private func settle() async {
-        for _ in 0..<100 { await Task.yield() }
-    }
 }

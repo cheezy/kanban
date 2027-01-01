@@ -45,6 +45,32 @@ enum DecisionFixtures {
         return try JSONSerialization.data(withJSONObject: root)
     }
 
+    /// A change of fourteen renamed files, with no changed line, that this
+    /// device may not approve.
+    static func renamesReview() throws -> Data {
+        try reviewData { review in
+            review["approvable_here"] = false
+            review["approvable_here_reason"] = "too_large_for_phone"
+            let files = try #require(review["files"] as? [[String: Any]])
+            let file = try #require(files.first)
+            review["files"] = (0..<14).map { index in
+                file.merging([
+                    "index": index,
+                    "path": "docs/renamed/part-\(index + 1).md",
+                    "additions": 0,
+                    "deletions": 0,
+                ]) { $1 }
+            }
+            review["size"] = [
+                "files": 14,
+                "files_unknown": false,
+                "changed_lines": 0,
+                "truncated": false,
+                "large_change": true,
+            ] as [String: Any]
+        }
+    }
+
     /// A client that answers `listMyDecisions` with `data`.
     static func api(_ data: Data) -> some StrideAPI {
         FixtureAPI(replacing: [Operations.ListMyDecisions.id: data]).client
@@ -110,31 +136,33 @@ final class ConnectivitySwitch: Sendable {
 
     var connectivity: Connectivity {
         Connectivity { [report, startsOnline] send in
-            report.set(send)
+            report.add(send)
             send(startsOnline)
             return {}
         }
     }
 
     /// Whether the model has started listening, so a change reaches it.
-    var isListening: Bool { report.get() != nil }
+    var isListening: Bool { listeners > 0 }
 
+    /// How many have started to follow the switch.
+    var listeners: Int { report.all.count }
+
+    /// Tells everything that follows the switch, as iOS does.
     func set(online: Bool) {
-        report.get()?(online)
+        for report in report.all { report(online) }
     }
 }
 
-/// Holds the switch's reporter behind a lock.
+/// Holds the reporters of everything that follows the switch behind a lock.
 final class ReporterBox: Sendable {
-    private let lock = OSAllocatedUnfairLock<(@Sendable (Bool) -> Void)?>(initialState: nil)
+    private let lock = OSAllocatedUnfairLock<[@Sendable (Bool) -> Void]>(initialState: [])
 
-    func set(_ report: @escaping @Sendable (Bool) -> Void) {
-        lock.withLock { $0 = report }
+    func add(_ report: @escaping @Sendable (Bool) -> Void) {
+        lock.withLock { $0.append(report) }
     }
 
-    func get() -> (@Sendable (Bool) -> Void)? {
-        lock.withLock { $0 }
-    }
+    var all: [@Sendable (Bool) -> Void] { lock.withLock { $0 } }
 }
 
 /// A directory that stands for the app group container, removed with the object.
@@ -149,6 +177,13 @@ final class TemporaryContainer {
     deinit {
         try? FileManager.default.removeItem(at: url)
     }
+}
+
+/// Gives a request that should not set out, or an answer on its way, time to
+/// do so, so a count after it is an upper bound too.
+@MainActor
+func settle() async {
+    for _ in 0..<100 { await Task.yield() }
 }
 
 /// Waits up to five seconds for `condition`, and records an issue at the

@@ -33,6 +33,9 @@ struct AppShell: View {
         // A Now card's reply or hook attempt, here for the same reason: a
         // fold builds the Now screen again (W2974 review).
         .nowSheet(router.nowActions)
+        // Initial too: a sign-in can finish, and show the shell, after the
+        // person left the app.
+        .onChange(of: scenePhase, initial: true) { router.sceneChanged(to: scenePhase) }
         .task(id: scenePhase) {
             if scenePhase == .active { await router.cameToFront() }
         }
@@ -42,6 +45,7 @@ struct AppShell: View {
                 group.addTask { await router.reviews.observe() }
                 group.addTask { await router.boards.observe() }
                 group.addTask { await router.agents.observe() }
+                group.addTask { await router.followDeviceZone() }
             }
         }
     }

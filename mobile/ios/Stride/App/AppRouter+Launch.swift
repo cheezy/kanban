@@ -109,6 +109,7 @@ extension AppRouter {
             approvals: approvals(store: store, api: api),
             lastCaptureBoard: LastCaptureBoard(defaults: .standard),
             push: StrideApp.push,
+            zone: StrideApp.zone,
             pushAuthorizer: SystemPushAuthorizing(),
             notifyPrompt: NotifyPromptState(defaults: .standard),
             signInStore: store,
@@ -125,7 +126,8 @@ extension AppRouter {
             store: store,
             api: api,
             keyMaker: SecureEnclaveKeyMaker(),
-            device: .current()
+            device: .current(),
+            zone: StrideApp.zone
         )
         return DeviceApprovalSigning(store: store, services: services)
     }

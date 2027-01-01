@@ -1,3 +1,5 @@
+import SwiftUI
+
 extension AppRouter {
     /// The Review tab's stack as the iPad's review workspace. Setting it
     /// writes the stack back, so a phone and an iPad share one selection.
@@ -11,6 +13,24 @@ extension AppRouter {
     /// workspace beside it.
     func selectReview(_ taskID: Int) {
         paths[.review] = [.review(taskID)]
+    }
+
+    /// The app's scene moved to `phase`. Once it is in the back, no review
+    /// open can be decided until it has been read again, which
+    /// `cameToFront()` asks for. An inactive scene is still on screen, as
+    /// under Face ID's prompt or Control Center, and changes nothing.
+    func sceneChanged(to phase: ScenePhase) {
+        guard phase == .background else { return }
+
+        isInTheBack = true
+        for review in openReviews { review.wentToTheBack() }
+    }
+
+    /// The reviews on the tabs' stacks, and the one whose Request changes
+    /// sheet shows, which a route can have taken off its stack. Most often
+    /// that one is on both, and each call on a review twice is as one.
+    var openReviews: [ReviewModel] {
+        screenModels.reviews + [changesPresenter.owner as? ReviewModel].compactMap { $0 }
     }
 
     /// The reviews before and after `taskID` in the queue, for J and K.

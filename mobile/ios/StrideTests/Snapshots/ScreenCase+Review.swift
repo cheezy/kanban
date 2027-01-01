@@ -30,12 +30,25 @@ extension ScreenCase {
                 $0.state == .review && $0.offlineBanner != nil && $0.canAct == false
             }
         },
+        // Back from the background or a screen that covered it: the buttons
+        // are off, with no banner, until the review is read again.
+        ScreenCase("Review", "waiting to be read again") {
+            await reviewScreen(ScreenFixtures.api, goesToTheBack: true) {
+                $0.state == .review && $0.canAct == false && $0.offlineBanner == nil
+            }
+        },
         ScreenCase("Review", "unavailable") {
             await reviewScreen(ScreenFixtures.gone(Operations.GetMyReview.id)) { $0.state == .unavailable }
         },
         ScreenCase("Review", "too large for a phone", pad: .column(640)) {
             await reviewScreen(ScreenFixtures.replacing(try FixtureAPI.largeReview)) {
                 $0.state == .review && $0.largeChange != nil
+            }
+        },
+        ScreenCase("Review", "renames too large for a phone", pad: .column(640), inGerman: true) {
+            let renames = try DecisionFixtures.renamesReview()
+            return await reviewScreen(ScreenFixtures.replacing([Operations.GetMyReview.id: renames])) {
+                $0.state == .review && $0.largeChange?.changedLines == 0
             }
         },
         ScreenCase("Review", "already decided") {
@@ -105,11 +118,13 @@ extension ScreenCase {
         cache: Cache? = nil,
         retaining retained: [Any] = [],
         loads: Bool = true,
+        goesToTheBack: Bool = false,
         deciding conflict: Components.Schemas.ReviewConflict? = nil,
         holds: @escaping @MainActor (ReviewModel) -> Bool
     ) async -> ScreenSubject {
         let model = ReviewModel(taskID: 4812, api: api, cache: cache, connectivity: ScreenFixtures.online)
         if loads { await model.load() }
+        if goesToTheBack { model.wentToTheBack() }
         if let conflict { model.show(conflict) }
 
         return ScreenSubject(ReviewView(model: model), retaining: retained) { holds(model) }

@@ -19,7 +19,7 @@ final class RequestChangesPresenter {
     /// a route can leave a sheet that is sending over another screen and drop
     /// the review's screen, and a send refused then must still show its
     /// problem in a sheet whose Send and Cancel work (W2974 review).
-    @ObservationIgnored private var owner: AnyObject?
+    @ObservationIgnored private(set) var owner: AnyObject?
 
     /// The sheet `review` opened, while it shows; nil when another review
     /// opened the sheet shown, or none shows.

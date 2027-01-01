@@ -12,6 +12,8 @@ final class ReviewServer: Sendable {
         var review: Data?
         var isGone = false
         var asks = 0
+        /// Holds the next asks, one each, in order.
+        var gates: [RequestGate] = []
     }
 
     private let answers = OSAllocatedUnfairLock(initialState: Answers())
@@ -40,17 +42,31 @@ final class ReviewServer: Sendable {
         answers.withLock { $0.isGone = true }
     }
 
+    /// Holds the next ask for the review until the test opens the gate
+    /// returned. Each call holds one ask.
+    func holdNextAsk() -> RequestGate {
+        let gate = RequestGate()
+        answers.withLock { $0.gates.append(gate) }
+        return gate
+    }
+
     /// A model of review 4812 that asks this server, follows `connection`
     /// and can approve, as a device with a key that Face ID matches.
+    /// `pauseBeforeRetry` stands for the wait after a failed reload.
     @MainActor
-    func model(following connection: ConnectivitySwitch, now: @escaping @Sendable () -> Date) -> ReviewModel {
+    func model(
+        following connection: ConnectivitySwitch,
+        now: @escaping @Sendable () -> Date,
+        pauseBeforeRetry: @escaping @Sendable () async -> Void = ReviewModel.tenSeconds
+    ) -> ReviewModel {
         let api = api
         return ReviewModel(
             taskID: 4812,
             api: api,
             connectivity: connection.connectivity,
             now: now,
-            approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match)
+            approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match),
+            pauseBeforeRetry: pauseBeforeRetry
         )
     }
 
@@ -73,6 +89,12 @@ final class ReviewServer: Sendable {
                 guard id == Operations.GetMyReview.id else { return }
 
                 answers.withLock { $0.asks += 1 }
+            },
+            hold: { id in
+                guard id == Operations.GetMyReview.id else { return }
+
+                let gate = answers.withLock { $0.gates.isEmpty ? nil : $0.gates.removeFirst() }
+                await gate?.wait()
             }
         ).client
     }

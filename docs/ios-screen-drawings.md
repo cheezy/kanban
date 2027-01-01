@@ -84,6 +84,9 @@ case:
 - A saved copy shown offline, with the offline banner over it, on every
   screen but Now, Review and Boards, and Settings offline with its settings
   read.
+- A review on its way again after the connection came back, which draws as
+  the offline copy does until the answer shows
+  (`ReviewModelTests`, "Approve is off between reconnecting and the fresh answer").
 - The review workspace offline with nothing saved or unavailable, and the
   states of its file pane other than a loaded file. The phone's Review and
   Diff cases draw those states.

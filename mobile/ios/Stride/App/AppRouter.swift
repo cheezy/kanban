@@ -58,6 +58,8 @@ final class AppRouter {
 
     /// Sends the device's push token; forgotten at sign-out.
     @ObservationIgnored private let push: PushRegistration?
+    /// Sends the device's time zone when it changed; forgotten at sign-out.
+    @ObservationIgnored private let zone: DeviceZone?
     /// iOS's notification permission and push token.
     @ObservationIgnored private let pushAuthorizer: (any PushAuthorizing)?
     /// Whether the notifications prompt was answered on this device.
@@ -72,6 +74,9 @@ final class AppRouter {
     @ObservationIgnored private var session = 0
     /// The shell is the screen, so somebody is signed in.
     @ObservationIgnored private var showsShell = false
+    /// The app is in the background: from `sceneChanged(to:)` to
+    /// `cameToFront()`.
+    @ObservationIgnored var isInTheBack = false
     /// Settings' Sign out is on its way, and the shell still shows.
     @ObservationIgnored private var isSigningOut = false
 
@@ -96,6 +101,7 @@ final class AppRouter {
         approvals: (any ApprovalSigning)? = nil,
         lastCaptureBoard: LastCaptureBoard? = nil,
         push: PushRegistration? = nil,
+        zone: DeviceZone? = nil,
         pushAuthorizer: (any PushAuthorizing)? = nil,
         notifyPrompt: NotifyPromptState? = nil,
         signInStore: (any SignInStoring)? = nil,
@@ -104,6 +110,7 @@ final class AppRouter {
         self.api = api
         self.signInStore = signInStore
         self.push = push
+        self.zone = zone
         self.pushAuthorizer = pushAuthorizer
         // Unless told otherwise, a router has had its prompt answered, so
         // only the app and the tests that ask for it show the prompt.
@@ -122,11 +129,13 @@ final class AppRouter {
 
     /// The model for one review's screen on `tab`, which reads the same API
     /// and cache as the queue. The screen keeps it while the review is on
-    /// the tab's stack, so a fold keeps a Request changes draft.
+    /// the tab's stack, so a fold keeps a Request changes draft. One opened
+    /// in the background, as when the server answers a notification's route
+    /// after the person left, is read again at the front like the rest.
     func reviewModel(for taskID: Int, on tab: AppTab) -> ReviewModel {
         screenModels.review(taskID, on: tab, in: paths) {
             let flow = api.flatMap { api in approvals.map { ApproveFlow(api: api, signer: $0) } }
-            return ReviewModel(
+            let review = ReviewModel(
                 taskID: taskID,
                 api: api,
                 cache: cache,
@@ -134,6 +143,8 @@ final class AppRouter {
                 approvals: flow,
                 presenter: changesPresenter
             )
+            if isInTheBack { review.wentToTheBack() }
+            return review
         }
     }
 
@@ -460,21 +471,49 @@ final class AppRouter {
         agents.forget()
         lastCaptureBoard.forget()
         // The live channels drop the last person's state too, and the next
-        // sign-in, a new device on the server, sends the push token again.
-        let live = live
-        let push = push
+        // sign-in, a new device on the server, sends the push token again
+        // and its own time zone.
+        let (live, push, zone) = (live, push, zone)
         Task {
             await live?.forget()
             await push?.forget()
+            await zone?.forget()
         }
     }
 
-    /// The app is at the front with the shell on screen: the push token, and
-    /// everything `refresh()` reads.
+    /// The app is at the front with the shell on screen: the reviews open when
+    /// it went to the back, the push token, the device's time zone when it
+    /// changed, and everything `refresh()` reads, which waits for none of them.
     func cameToFront() async {
+        isInTheBack = false
+        for review in openReviews { review.cameToTheFront() }
         async let token: Void = requestPushToken()
+        async let changedZone: Void = tellDeviceZone()
         await refresh()
         await token
+        await changedZone
+    }
+
+    /// Tells the server the device's time zone when it changed, while
+    /// somebody is signed in and no sign-out is on its way. Once the server
+    /// took it, the targets are read again: it works out their statuses and
+    /// estimates in that zone, and a list asked for beside the send could
+    /// still be in the old one.
+    private func tellDeviceZone() async {
+        let isSignedIn = sessionCheck()
+        guard showsShell, isSignedIn() else { return }
+        guard await zone?.tell() == true, isSignedIn() else { return }
+
+        await agents.targets.load()
+    }
+
+    /// Tells the server the device's time zone each time the connection is
+    /// there, the first time included, for as long as the shell shows, so a
+    /// zone that changed or failed to go out while offline reaches it.
+    func followDeviceZone() async {
+        for await state in connectivity.states() where state == .online {
+            await tellDeviceZone()
+        }
     }
 
     /// Asks the server for the person's name, how much waits on them, the

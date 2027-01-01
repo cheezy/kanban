@@ -335,7 +335,8 @@ banner; with nothing cached offline it says so, and with no targets it says
 one shows once someone sets one on the web. A refresh that fails keeps the
 list and shows the banner. An answer that set out before a newer one, or
 before a sign-out, is never shown. `refresh()` loads the targets with the
-roster, and `follow(_:)` forgets them.
+roster, and `follow(_:)` forgets them. They are read again once the server took
+a new [time zone](ios-push-registration.md#the-time-zone) from the device.
 
 ### The Target screen
 
@@ -463,13 +464,29 @@ notes are shown as plain text, and `completion_notes` is never read.
 The model keeps each review in the cache under `.review(taskID:)`, which holds
 the last 20 opened, and shows the cached copy with the offline banner while
 offline; the buttons wait for a connection. When the connection comes back the
-model asks for the review once more. A 404 means the review no longer
-waits on the person, and the screen says so: nothing can then approve it or
+model asks for the review once more, and until that answer shows the screen
+stays as it was offline, banner and all: Approve, Request changes and their
+keyboard shortcuts act only on a review read since the last connection
+(`ReviewFreshness`). An answer asked for before the connection was lost shows
+but turns nothing on, and a connection lost and regained during the reload asks
+again. The buttons also wait for the review to be read again after **Reload**
+on a resubmitted one, on coming back from a screen that covered it, and on
+coming back from the background (`AppRouter.sceneChanged(to:)`, then
+`cameToFront()`), since nobody would have heard of a lost connection in either;
+no offline banner shows for those, unless the connection was lost as well. An
+answer that lands while the review is covered or the app is in the background
+leaves the buttons off for the same reason. Notes typed in an open Request
+changes sheet stay, and its Send waits the same way. When reading the review
+again fails though the device is online, or a refresh fails under an open
+sheet, the app tries again every ten seconds while the review or its sheet
+shows, since a sheet has no pull to refresh.
+A 404 means the review no longer waits on the person, and the screen says so: nothing can then approve it or
 send it back, the keyboard shortcuts included, and an open Request changes
 sheet closes (W2821). A decision the server refuses with
 a 409 reaches `ReviewModel.show(_:)`: **Already decided** names who decided and
-what, and how long ago, and **Resubmitted** asks the person to reload, which fetches the new
-version. A file with a stored diff pushes `.reviewFile(ReviewFileTarget)`,
+what, and how long ago, and stays through a lost connection or a trip to the
+background, and **Resubmitted** asks the person to reload, which fetches the
+new version. A file with a stored diff pushes `.reviewFile(ReviewFileTarget)`,
 which carries the task, the file's index, the list's `files_version` and the
 review's files, flagged first, so the diff screen can page through them.
 
@@ -536,8 +553,9 @@ Only the server decides whether this device may approve a review: the app
 reads the review's `approvable_here` and never works out a limit from the size
 (`ReviewModel.approvableHere`). When it is false, a notice above the verdicts
 (`ReviewLargeNotice`) says **Too large to approve on a phone**, the change's
-size from the response's `size` ("14 files and 652 changed lines", or the lines
-alone when `files_unknown` is true, `ReviewChangeSize`) and where it can be
+size from the response's `size` ("14 files and 652 changed lines", the lines
+alone when `files_unknown` is true, or the files alone when no line changed, as
+in a change that only renames files, `ReviewChangeSize`) and where it can be
 approved, and the bottom bar's **Approve on tablet or web** replaces Approve.
 That button opens the web's Review page with the task selected,
 `StrideWeb.review(taskID:)` (`/review?task=ID&web=1` on the Stride host, only when
@@ -795,7 +813,8 @@ The first time the shell shows after a sign-in, the router opens the Turn on
 notifications sheet (design 6.2), which closes only through its Turn on and
 Not now buttons and never shows again on that install once answered. On every
 later start, and each time the app comes back to the front
-(`AppRouter.cameToFront()`, which also calls `refresh()`), the router asks iOS
+(`AppRouter.cameToFront()`, which also calls `refresh()` and sends the device's
+time zone when it changed), the router asks iOS
 for the push token again when notifications are allowed. After Not now,
 [Settings](ios-settings.md) offers **Turn on notifications**. [iOS Push Registration](ios-push-registration.md) has the prompt, the
 token and the `-StrideStubNotify` stub.

@@ -75,7 +75,8 @@ iOS hands the token to `StrideAppDelegate`, which passes it to
 - **Where.** It sends the token only to the device endpoint,
   `PUT /api/me/devices/current`, as `push_token` in lower-case hex with
   `push_environment` set to `sandbox` in a debug build and `production` in a
-  release build. The device's locale and zone already go with the sign-in.
+  release build. The device's locale and zone already go with the sign-in,
+  and a zone that changes later goes on its own ([The time zone](#the-time-zone)).
 - **Only when it changed.** It keeps a digest of the environment and the
   token (`PushTokenMemory`, `push.registeredDigest` in the app's defaults),
   never the token itself, and sends nothing when the digest matches. A failed
@@ -96,6 +97,38 @@ iOS hands the token to `StrideAppDelegate`, which passes it to
   token for is never shown; the next sign-in asks iOS for a token again.
 - **Secrets.** Never log, print or snapshot the token; the tests use made-up
   bytes.
+
+## The time zone
+
+The server works out a target's today, and the agents' and programs' dates,
+from the zone it holds for the device. The sign-in sends the zone once, so
+`StrideApp.zone`, the app's one `DeviceZone`, sends it again when it changes,
+as `time_zone` alone to the same `PUT /api/me/devices/current`:
+
+- **When.** Each time the app comes to the front with somebody signed in
+  (`AppRouter.cameToFront()`), and each time the connection returns while the
+  shell shows (`AppRouter.followDeviceZone()`), whether notifications are
+  allowed or not. Once after each sign-in is kept too, in case the device moved
+  since its details were read. Never with another request.
+- **Only when it differs** from the last zone the server took, which
+  `DeviceZoneMemory` keeps across starts (`device.sentTimeZone` in the app's
+  defaults). A sign-in records the zone its token exchange sent, so the next
+  start sends nothing. An app signed in before it kept the zone sends it once.
+- **A failed send records nothing**, so the next return to the app or to the
+  network tries again with the zone the device is in then. The old zone is
+  forgotten as the send sets out, since the server may have taken a zone whose
+  answer was lost; a device back in its old zone then sends that one again. One
+  send goes at a time, so an older zone never lands after a newer one.
+- **The Targets list is read again** once the server took a new zone, because
+  the list `refresh()` asks for at the same moment can still be worked out in
+  the old one. A Target screen that is already open keeps what it shows until it
+  loads again: on a pull to refresh, when it is opened again or when the
+  connection returns.
+- **A sign-out** forgets the zone (`AppRouter.follow(_:)`) and drops the answer
+  to a send on its way.
+
+Quiet hours keep the zone the server holds for them, whatever zone the phone is
+in ([iOS Settings](ios-settings.md)).
 
 ## Notification categories and the service extension
 
@@ -167,6 +200,7 @@ To see it happen, allow notifications on a simulator, send a push with
 the app closed; a crash leaves a `Stride-*.ips` file in
 `~/Library/Logs/DiagnosticReports/`.
 
+`DeviceZoneTests` cover when the zone goes and what is remembered of it, and
 `PushRegistrationTests` in StrideKit cover the body, the environments, a
 changed token, the next start, a failed send, `forget`, `unregister` and the
 races. `NotifyPromptModelTests` cover the preselected preset and quiet hours

@@ -69,6 +69,18 @@ final class ReviewModel {
     /// never replaces it, whichever arrives first.
     @ObservationIgnored private var requests = 0
     @ObservationIgnored private var shownRequest = 0
+    /// Whether the review shown was read since the last connection, which
+    /// every decision on it needs.
+    private var freshness = ReviewFreshness()
+    /// How many follow the connection: the screen, and an open Request
+    /// changes sheet.
+    @ObservationIgnored private var followers = 0
+    /// Between the app's way to the back and its return to the front.
+    @ObservationIgnored private var isInTheBack = false
+    /// Somebody would hear of a connection lost now.
+    private var isWatched: Bool { followers > 0 && !isInTheBack }
+    /// Waits before a failed reload is asked for again.
+    @ObservationIgnored private let pauseBeforeRetry: @Sendable () async -> Void
 
     init(
         taskID: Int,
@@ -78,8 +90,10 @@ final class ReviewModel {
         now: @escaping @Sendable () -> Date = { .now },
         approvals: ApproveFlow? = nil,
         changes: RequestChangesFlow? = nil,
-        presenter: RequestChangesPresenter
+        presenter: RequestChangesPresenter,
+        pauseBeforeRetry: @escaping @Sendable () async -> Void = ReviewModel.tenSeconds
     ) {
+        self.pauseBeforeRetry = pauseBeforeRetry
         self.taskID = taskID
         self.presenter = presenter
         self.api = api
@@ -93,8 +107,12 @@ final class ReviewModel {
 
     // MARK: What the screen shows
 
-    /// Offline, or the server could not be reached.
-    var isOffline: Bool { !isOnline || lastLoadFailed }
+    /// Offline, or the server could not be reached, or the connection is back
+    /// and the copy from before it was lost still shows.
+    var isOffline: Bool { isUnreachable || freshness.showsAsOffline }
+
+    /// Offline, or the last request failed.
+    private var isUnreachable: Bool { !isOnline || lastLoadFailed }
 
     var offlineBanner: OfflineBannerContent? {
         guard isOffline, let fetchedAt else { return nil }
@@ -105,13 +123,16 @@ final class ReviewModel {
     var state: ReviewScreenState {
         if isUnavailable { return .unavailable }
         if content != nil { return .review }
-        return isOffline ? .nothingSaved : .loading
+        return isUnreachable ? .nothingSaved : .loading
     }
 
-    /// Approving and requesting changes need the server and a review that
-    /// still waits: not one that went (a 404) after it was shown, whose
-    /// content stays behind the unavailable state.
-    var canAct: Bool { !isOffline && conflict == nil && content != nil && !isUnavailable }
+    /// Approving and requesting changes need the server, a review read since
+    /// the last connection (`ReviewFreshness`) and one that still waits: not
+    /// one that went (a 404) after it was shown, whose content stays behind
+    /// the unavailable state.
+    var canAct: Bool {
+        !isOffline && !freshness.isStale && conflict == nil && content != nil && !isUnavailable
+    }
 
     /// The server lets this device approve the review shown: its
     /// `approvable_here`, until the server refuses an approval of that same
@@ -197,9 +218,22 @@ final class ReviewModel {
     /// refresh or a reconnect would replace the toast and Next with "gone", or
     /// cache the review again.
     func load() async {
-        guard !isDecided else { return }
+        guard let request = nextRequest() else { return }
+
+        await load(request)
+    }
+
+    /// The number of a request that sets out now, or nil once the review is
+    /// decided here. Taking it in the same step that decides to ask keeps a
+    /// second follower from asking too.
+    private func nextRequest() -> Int? {
+        guard !isDecided else { return nil }
+
         requests += 1
-        let request = requests
+        return requests
+    }
+
+    private func load(_ request: Int) async {
         guard let api else { return }
 
         let epoch = await cache?.epoch
@@ -209,6 +243,7 @@ final class ReviewModel {
         switch answer {
         case .review(let detail):
             shownRequest = request
+            noteAnswer(to: request)
             show(detail, fetchedAt: now())
             #if DEBUG
             openLaunchRequestChanges()
@@ -219,6 +254,7 @@ final class ReviewModel {
             await keep(detail, since: epoch)
         case .gone:
             shownRequest = request
+            noteAnswer(to: request)
             isUnavailable = true
             lastLoadFailed = false
             // Notes typed for a review that went have nowhere to go.
@@ -229,23 +265,119 @@ final class ReviewModel {
             await forgetCached()
         case .failed:
             await fail(request: request)
+            askAgainLater(after: request)
+        }
+    }
+
+    /// The wait before a failed reload is asked for again.
+    nonisolated static func tenSeconds() async {
+        try? await Task.sleep(for: .seconds(10))
+    }
+
+    /// Asks once more, after a pause, for a review in doubt or under its open
+    /// Request changes sheet once `request` failed, unless something asked
+    /// meanwhile, nobody watches or the device is offline: the typed notes
+    /// would otherwise wait for a pull to refresh that the sheet covers.
+    private func askAgainLater(after request: Int) {
+        Task { [weak self, pauseBeforeRetry] in
+            await pauseBeforeRetry()
+            guard let self, requests == request, needsRetry, isWatched, isOnline,
+                  let next = nextRequest() else { return }
+
+            await load(next)
+        }
+    }
+
+    /// A failed request leaves something nobody else asks for.
+    private var needsRetry: Bool { freshness.isStale || changesSheet != nil }
+
+    /// The server answered `request`. An answer that lands while nobody would
+    /// hear of a connection lost after it, with no follower or with the app in
+    /// the back, leaves an old review in doubt until one asked for later.
+    private func noteAnswer(to request: Int) {
+        if isWatched {
+            freshness.answered(request)
+        } else if freshness.isStale {
+            freshness.expire(after: requests)
         }
     }
 
     /// Follows the connection until the caller stops, asking again when it
     /// comes back so a review that changed while offline shows its new state.
+    /// The review shown cannot be decided until that answer, and a connection
+    /// lost and regained while it is on its way asks once more. Nobody
+    /// knows of a connection lost while no one follows, such as under a file
+    /// screen, so after the last one stops the review is read again too.
     func observe() async {
+        followers += 1
+        var last: ConnectivityState?
         for await state in connectivity.states() {
-            let cameBack = !isOnline && state == .online
-            isOnline = state == .online
-            if cameBack { await load() }
+            follow(state, after: last)
+            last = state
         }
+        followers -= 1
+        if followers == 0 { expireUnlessDecided() }
+    }
+
+    /// Takes the connection's new `state` after the follower's `last` one.
+    /// Online twice in a row is a loss the follower was too slow to hear of.
+    private func follow(_ state: ConnectivityState, after last: ConnectivityState?) {
+        let wasOnline = isOnline && last != .online
+        isOnline = state == .online
+        guard isOnline else { return }
+
+        if !wasOnline { expireUnlessDecided(showsAsOffline: true) }
+        readAgainIfStale()
+    }
+
+    /// The app went to the back, where iOS stops it and tells it of no
+    /// connection lost and regained, so the review shown cannot be decided
+    /// until it is read again.
+    func wentToTheBack() {
+        isInTheBack = true
+        expireUnlessDecided()
+    }
+
+    /// The app is at the front again: reads the review again, whatever was
+    /// asked for in the back. One nobody follows, under another screen, waits
+    /// until its screen shows, and one offline until the connection is back.
+    /// Nothing happens when the app never went to the back, as at a start or
+    /// after Face ID's prompt.
+    func cameToTheFront() {
+        guard isInTheBack else { return }
+
+        isInTheBack = false
+        expireUnlessDecided()
+        guard isOnline, followers > 0 else { return }
+
+        readAgainIfStale()
+    }
+
+    /// Doubts the review shown, unless it was decided here or elsewhere: an
+    /// answer would then only put "gone" in place of who decided what.
+    private func expireUnlessDecided(showsAsOffline: Bool = false) {
+        guard !isDecided else { return }
+        if case .alreadyDecided = conflict { return }
+
+        freshness.expire(after: requests, showsAsOffline: showsAsOffline)
+    }
+
+    /// Asks for the review unless the one shown is fresh, a request that will
+    /// tell is on its way or the app is in the back, whose return asks. The
+    /// request is the model's own, not its follower's: the screen can go while
+    /// the Request changes sheet still follows and waits for the answer.
+    private func readAgainIfStale() {
+        guard !isInTheBack, freshness.needsRequest(after: requests), let request = nextRequest() else { return }
+
+        Task { await load(request) }
     }
 
     /// Shows the server's 409: the review was decided or resubmitted since it
-    /// loaded. Approve and Request changes call this.
+    /// loaded. Approve and Request changes call this. Who decided it shows
+    /// even when a reload found the review gone first.
     func show(_ conflict: Components.Schemas.ReviewConflict) {
         self.conflict = ReviewConflictState(conflict)
+        if case .alreadyDecided = self.conflict { isUnavailable = false }
     }
 
     /// Approves the review shown: a challenge, Face ID and the approval. `web`
@@ -265,6 +397,9 @@ final class ReviewModel {
         switch await approvals.approve(content, reason: reason, web: web) {
         case .approved(let holdsUp):
             approved = holdsUp
+            // A reload that overtook the answer found the review gone, since
+            // this approval had already landed.
+            isUnavailable = false
             await forgetDecided()
         case .cancelled:
             break
@@ -290,6 +425,7 @@ final class ReviewModel {
         changesSheet = RequestChangesModel(
             content: content,
             isOffline: { [weak self] in self?.isOffline ?? true },
+            isReadingAgain: { [weak self] in self?.freshness.isStale ?? true },
             follow: { [weak self] in await self?.observe() },
             send: { [weak self] notes in
                 // A model gone with its screen sends nothing. Never write
@@ -314,6 +450,8 @@ final class ReviewModel {
         switch await changes.send(notes, for: content) {
         case .sent:
             changesRequested = true
+            // As for an approval: this request took the review off the queue.
+            isUnavailable = false
             changesSheet = nil
             await forgetDecided()
         case .conflict(let conflict):
@@ -335,8 +473,10 @@ final class ReviewModel {
         approveProblem = nil
     }
 
-    /// Loads the new version after a resubmission.
+    /// Loads the new version after a resubmission. The old one still shows
+    /// until it answers, and cannot be decided.
     func reload() async {
+        if conflict != nil { freshness.expire(after: requests) }
         conflict = nil
         approveProblem = nil
         await load()
@@ -348,9 +488,12 @@ final class ReviewModel {
     /// load already on its way set out before it, so its answer, a 404 or the
     /// review as it was, must not land or store the review again, and the
     /// cached review and its diffs are dropped so it never reopens offline as
-    /// still waiting.
+    /// still waiting. Nothing asks again, so a request that failed meanwhile
+    /// must not leave it shown as an offline copy.
     private func forgetDecided() async {
         shownRequest = requests
+        freshness.clear()
+        lastLoadFailed = false
         await forgetCached()
     }
 

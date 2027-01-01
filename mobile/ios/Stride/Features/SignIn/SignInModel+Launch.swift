@@ -26,6 +26,7 @@ extension SignInModel {
                 keyMaker: SecureEnclaveKeyMaker(),
                 device: .current(),
                 cache: cache,
+                zone: StrideApp.zone,
                 reloadWidgets: WidgetReload.decisions
             )
         )

@@ -115,8 +115,10 @@ cannot approve twice. A second loss says the approval failed; the next tap
 starts again from a new challenge, so a signature is never kept or sent late.
 A `signature_rejected` answer says the challenge ran out (`expired`, `reused`)
 or the device's signature was refused (`invalid`, `missing`), and Approve stays
-on. Approve is off while the device is offline, while an approval is on its
-way and after it went through; the toast then says which held-up tasks can
+on. Approve is off while the device is offline, after the connection comes
+back, the app comes back from the background or another screen covered the
+review until the review has been read again, while an approval is on its way
+and after it went through; the toast then says which held-up tasks can
 start, and Next opens the next review in the queue. Once approved, the screen
 asks the server nothing more, since the review no longer waits and a refresh
 would say it is gone, and `Cache.forget` drops its cached copy, so it never

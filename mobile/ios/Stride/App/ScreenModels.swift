@@ -37,6 +37,9 @@ struct ScreenModels {
         models[Key(tab: tab, route: .review(taskID))] as? ReviewModel
     }
 
+    /// Every review's model kept, on any tab.
+    var reviews: [ReviewModel] { models.values.compactMap { $0 as? ReviewModel } }
+
     /// The file screen's model for `target` on `tab`, made by `make` the
     /// first time, and kept only while the file is on the tab's stack in
     /// `paths`. It is kept by the file the screen was opened on, though it

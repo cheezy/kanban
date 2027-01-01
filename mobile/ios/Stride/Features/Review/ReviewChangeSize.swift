@@ -18,12 +18,15 @@ struct ReviewChangeSize: Hashable, Sendable {
     }
 
     /// "14 files and 652 changed lines", or "652 changed lines" when the
-    /// files could not be counted.
+    /// files could not be counted. A change with no changed lines, such as
+    /// one that only renames files, reads as its files alone: "1 file".
     func text(in locale: Locale) -> String {
         let lines = LocalizedStringResource.reviewLargeLines(count: changedLines).resolved(in: locale)
         guard let files else { return lines }
 
         let fileCount = LocalizedStringResource.reviewQueueFiles(count: files).resolved(in: locale)
+        guard changedLines > 0 else { return fileCount }
+
         return LocalizedStringResource.reviewLargeSize(files: fileCount, lines: lines).resolved(in: locale)
     }
 }

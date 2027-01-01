@@ -24,6 +24,7 @@ final class RequestChangesModel: Identifiable {
     private(set) var problem: RequestChangesProblem?
 
     @ObservationIgnored private let offline: @MainActor () -> Bool
+    @ObservationIgnored private let reading: @MainActor () -> Bool
     @ObservationIgnored private let submit: @MainActor (String) async -> RequestChangesProblem?
     @ObservationIgnored private let follow: @MainActor () async -> Void
 
@@ -33,6 +34,7 @@ final class RequestChangesModel: Identifiable {
         agentName: String?,
         findings: [ReviewFinding],
         isOffline: @escaping @MainActor () -> Bool,
+        isReadingAgain: @escaping @MainActor () -> Bool = { false },
         follow: @escaping @MainActor () async -> Void = {},
         send: @escaping @MainActor (String) async -> RequestChangesProblem?
     ) {
@@ -41,6 +43,7 @@ final class RequestChangesModel: Identifiable {
         self.agentName = agentName
         self.findings = findings
         offline = isOffline
+        reading = isReadingAgain
         self.follow = follow
         submit = send
     }
@@ -49,6 +52,7 @@ final class RequestChangesModel: Identifiable {
     convenience init(
         content: ReviewContent,
         isOffline: @escaping @MainActor () -> Bool,
+        isReadingAgain: @escaping @MainActor () -> Bool = { false },
         follow: @escaping @MainActor () async -> Void = {},
         send: @escaping @MainActor (String) async -> RequestChangesProblem?
     ) {
@@ -58,6 +62,7 @@ final class RequestChangesModel: Identifiable {
             agentName: content.agent?.name,
             findings: content.findings,
             isOffline: isOffline,
+            isReadingAgain: isReadingAgain,
             follow: follow,
             send: send
         )
@@ -79,8 +84,9 @@ final class RequestChangesModel: Identifiable {
     var isTooLong: Bool { notes.unicodeScalars.count > Self.limit }
 
     /// Send needs some visible text, no more than the limit, and a connection,
-    /// and waits while the notes are on their way.
-    var canSend: Bool { hasText && !isTooLong && !isSending && !isOffline }
+    /// and waits while the notes are on their way or the review, which may
+    /// have changed, is read again.
+    var canSend: Bool { hasText && !isTooLong && !isSending && !isOffline && !reading() }
 
     /// A finding's chip adds its note once.
     func canAdd(_ finding: ReviewFinding) -> Bool {
