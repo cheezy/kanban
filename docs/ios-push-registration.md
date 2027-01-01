@@ -127,6 +127,15 @@ tap and a universal link, so a review that was decided since the push opens
 the read-only task saying so. [The app shell](ios-app-shell.md#taps-and-links)
 has the table.
 
+iOS hands the delegate a handler to call once the notification is dealt with,
+and UIKit requires that call on the main thread. `opened(action:userInfo:completion:)`
+hands over the route, if there is one, and then calls the handler, once for
+each notification, a dismissed one included. It waits for neither the server
+nor a sign-in, since the route waits in `RouteInbox`. Keep the delegate method
+in the form with a completion handler: behind the `async` form Swift calls the
+handler from a background thread, UIKit raises an exception, and the tap closes
+the app instead of opening it (D606).
+
 ## Seeing and testing it
 
 A debug build that signs in through the stub (`-StrideStubSignIn allow`)
@@ -135,6 +144,15 @@ counts the prompt as answered, so other UI tests never meet it. Add
 signed in, with iOS's permission given, refused, or given with every save
 answered 503 (`StubNotify`). The stub's settings hold no time zone, so the
 prompt shows the device's, which a test sets with `TZ`.
+
+`RouteOpeningTests` cover the handler: called on the main thread and once for a
+tap, the Open action and a dismissal, after the route, for a push with no usable
+route or no data, and for two notifications in a row. One of them calls the
+delegate method as iOS does, with a response `NotificationResponseCoder` makes.
+To see it happen, allow notifications on a simulator, send a push with
+`xcrun simctl push <UDID> com.stridelikeaboss.app <file.apns>` and tap it with
+the app closed; a crash leaves a `Stride-*.ips` file in
+`~/Library/Logs/DiagnosticReports/`.
 
 `PushRegistrationTests` in StrideKit cover the body, the environments, a
 changed token, the next start, a failed send, `forget`, `unregister` and the

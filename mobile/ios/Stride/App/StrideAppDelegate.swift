@@ -33,7 +33,7 @@ final class StrideAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
     }
 
     /// Where an opened notification's route goes. A test sets a recorder
-    /// and calls `opened(action:userInfo:)`.
+    /// and calls `opened(action:userInfo:completion:)`.
     var receiveRoute: @MainActor (Route) -> Void = { StrideApp.routes.receive($0) }
 
     /// Registered before sign-in, since a category needs no permission, so a
@@ -50,28 +50,42 @@ final class StrideAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
 
     /// A tap on the banner and its Open action both open the push's screen;
     /// dismissing it opens nothing.
+    ///
+    /// Never the `async` form of this method: Swift then calls iOS's handler
+    /// from a background thread, where UIKit raises an exception, and the tap
+    /// closes the app instead of opening it (D606).
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        await opened(action: response.actionIdentifier, userInfo: response.notification.request.content.userInfo)
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        opened(
+            action: response.actionIdentifier,
+            userInfo: response.notification.request.content.userInfo,
+            completion: completionHandler
+        )
     }
 
-    /// Hands an opened notification's route to `receiveRoute`, and nothing
-    /// for an action that opens nothing. Internal for tests, which cannot
-    /// make a `UNNotificationResponse`.
-    nonisolated func opened(action: String, userInfo: [AnyHashable: Any]) async {
-        guard let route = Self.route(for: action, userInfo: userInfo) else { return }
+    /// Hands an opened notification's route to `receiveRoute`, or nothing for
+    /// an action that opens nothing, and then calls `completion` once, both on
+    /// the main thread whichever thread this is called on. It waits for
+    /// neither the server nor a sign-in: the route does that in `RouteInbox`.
+    /// Internal for tests, which pass it any action and push.
+    nonisolated func opened(
+        action: String,
+        userInfo: [AnyHashable: Any],
+        completion: @escaping @Sendable () -> Void
+    ) {
+        let route = Self.route(for: action, userInfo: userInfo)
 
-        await deliver(route)
-    }
-
-    private func deliver(_ route: Route) {
-        receiveRoute(route)
+        Task { @MainActor in
+            if let route { receiveRoute(route) }
+            completion()
+        }
     }
 
     /// The route of an opened notification, or nil for an action that opens
-    /// nothing. Internal for tests, which cannot make a response.
+    /// nothing. Internal for tests.
     nonisolated static func route(for action: String, userInfo: [AnyHashable: Any]) -> Route? {
         guard action == UNNotificationDefaultActionIdentifier || action == NotificationCategories.openAction else {
             return nil

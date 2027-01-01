@@ -13,7 +13,8 @@ import UserNotifications
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct RouteOpeningTests {
-    private static let review = ["kind": "review_requested", "task_id": "4812", "board_id": "55"]
+    private nonisolated static let review = ["kind": "review_requested", "task_id": "4812", "board_id": "55"]
+    private nonisolated static let reviewRoute = Route.review(TaskTarget(taskID: 4812, boardID: 55), from: .push)
 
     // MARK: The router
 
@@ -282,16 +283,14 @@ struct RouteOpeningTests {
     @Test(
         "an opened notification's route reaches the inbox, and a dismissed one's does not",
         arguments: [
-            (UNNotificationDefaultActionIdentifier, Route?.some(.review(TaskTarget(taskID: 4812, boardID: 55), from: .push))),
+            (UNNotificationDefaultActionIdentifier, Route?.some(reviewRoute)),
             (UNNotificationDismissActionIdentifier, nil),
         ]
     )
     func delivered(action: String, expected: Route?) async {
         let inbox = RouteInbox()
-        let delegate = StrideAppDelegate()
-        delegate.receiveRoute = { inbox.receive($0) }
 
-        await delegate.opened(action: action, userInfo: ["kind": "review_requested", "task_id": "4812", "board_id": "55"])
+        await open([(action, Self.review)], into: inbox)
 
         #expect(inbox.take() == expected)
     }
@@ -301,7 +300,245 @@ struct RouteOpeningTests {
         #expect(StrideAppDelegate.route(for: UNNotificationDismissActionIdentifier, userInfo: Self.review) == nil)
     }
 
-    @Test("the delegate takes the opened notifications from launch")
+    // MARK: The system's callback (D606)
+
+    @Test("The completion runs on the main thread after a tap on the banner")
+    func completionAfterTap() async {
+        let steps = await steps(opening: [(UNNotificationDefaultActionIdentifier, Self.review)])
+
+        #expect(steps == [.route(Self.reviewRoute), .finished(onMainThread: true)])
+    }
+
+    @Test("The completion runs on the main thread after the Open action")
+    func completionAfterOpenAction() async {
+        let steps = await steps(opening: [(NotificationCategories.openAction, Self.review)])
+
+        #expect(steps == [.route(Self.reviewRoute), .finished(onMainThread: true)])
+    }
+
+    @Test(
+        "The completion runs on the main thread, and no route is delivered, after a dismissal",
+        arguments: [UNNotificationDismissActionIdentifier, "approve", ""]
+    )
+    func completionAfterDismissal(action: String) async {
+        let steps = await steps(opening: [(action, Self.review)])
+
+        #expect(steps == [.finished(onMainThread: true)])
+    }
+
+    /// The delegate method iOS itself calls, with a response like its own: the
+    /// `async` form of that method passes every other test here, and finished
+    /// on a background thread, which closed the app on every tap.
+    @Test(
+        "iOS's call for an opened notification is answered once, on the main thread",
+        arguments: [
+            (UNNotificationDefaultActionIdentifier, [Step.route(reviewRoute), .finished(onMainThread: true)]),
+            (NotificationCategories.openAction, [.route(reviewRoute), .finished(onMainThread: true)]),
+            (UNNotificationDismissActionIdentifier, [.finished(onMainThread: true)]),
+        ]
+    )
+    func systemCall(action: String, expected: [Step]) async throws {
+        let log = OSAllocatedUnfairLock<[Step]>(initialState: [])
+        let delegate = StrideAppDelegate()
+        delegate.receiveRoute = { route in log.withLock { $0.append(.route(route)) } }
+        let response = try #require(NotificationResponseCoder.response(action: action, push: Self.review))
+        let center: any UNUserNotificationCenterDelegate = delegate
+
+        center.userNotificationCenter?(.current(), didReceive: response) { @Sendable in
+            log.withLock { $0.append(.finished(onMainThread: Thread.isMainThread)) }
+        }
+        await settle(log, responses: 1)
+
+        #expect(log.withLock { $0 } == expected)
+    }
+
+    @Test(
+        "The completion runs exactly once for each response",
+        arguments: [
+            [UNNotificationDefaultActionIdentifier],
+            [UNNotificationDefaultActionIdentifier, UNNotificationDismissActionIdentifier],
+            [NotificationCategories.openAction, UNNotificationDefaultActionIdentifier, UNNotificationDismissActionIdentifier],
+        ]
+    )
+    func completionOnce(actions: [String]) async {
+        let steps = await steps(opening: actions.map { ($0, Self.review) })
+
+        #expect(steps.count { $0 == .finished(onMainThread: true) } == actions.count)
+        #expect(steps.contains(.finished(onMainThread: false)) == false)
+    }
+
+    @Test(
+        "The completion still runs when the push carries no usable route, and Now opens at its top",
+        arguments: [
+            ["kind": "goal_archived", "task_id": "61"],
+            ["kind": "review_requested", "task_id": "4812"],
+            ["kind": "review_requested", "task_id": "-4812", "board_id": "55"],
+            ["task_id": "4812", "board_id": "55"],
+        ]
+    )
+    func completionWithoutUsableRoute(push: [String: String]) async {
+        let steps = await steps(opening: [(UNNotificationDefaultActionIdentifier, push)])
+
+        #expect(steps == [.route(.now(card: nil)), .finished(onMainThread: true)])
+    }
+
+    @Test(
+        "The completion still runs when the push data is empty, and Now opens at its top",
+        arguments: [UNNotificationDefaultActionIdentifier, NotificationCategories.openAction]
+    )
+    func completionWithEmptyData(action: String) async {
+        let steps = await steps(opening: [(action, [:])])
+
+        #expect(steps == [.route(.now(card: nil)), .finished(onMainThread: true)])
+    }
+
+    @Test(
+        "The completion still runs when a push with no usable route is dismissed, and no route is delivered",
+        arguments: [[:], ["kind": "goal_archived"], ["kind": "review_requested", "task_id": "x4812", "board_id": "55"]]
+    )
+    func completionAfterDismissalWithoutRoute(push: [String: String]) async {
+        let steps = await steps(opening: [(UNNotificationDismissActionIdentifier, push)])
+
+        #expect(steps == [.finished(onMainThread: true)])
+    }
+
+    @Test(
+        "The route reaches the inbox before the completion runs",
+        arguments: [UNNotificationDefaultActionIdentifier, NotificationCategories.openAction]
+    )
+    func routeBeforeCompletion(action: String) async throws {
+        let inbox = RouteInbox()
+
+        let steps = await open([(action, Self.review)], into: inbox)
+
+        let route = try #require(steps.firstIndex(of: .route(Self.reviewRoute)))
+        let finished = try #require(steps.firstIndex(of: .finished(onMainThread: true)))
+        #expect(route < finished)
+        #expect(inbox.take() == Self.reviewRoute)
+    }
+
+    @Test(
+        "Two responses one after the other deliver both routes in order and finish both callbacks",
+        arguments: [
+            (["kind": "goal_completed", "task_id": "61"], Route.goal(61, boardID: nil)),
+            (["kind": "agent_waiting"], .agents),
+            (review, reviewRoute),
+        ]
+    )
+    func twoResponses(second: [String: String], expected: Route) async {
+        let tap = UNNotificationDefaultActionIdentifier
+
+        let steps = await steps(opening: [(tap, Self.review), (tap, second)])
+
+        #expect(steps == [
+            .route(Self.reviewRoute), .finished(onMainThread: true),
+            .route(expected), .finished(onMainThread: true),
+        ])
+    }
+
+    @Test("A route delivered before the shell shows is still there when the shell asks for it")
+    func routeBeforeShell() async {
+        let inbox = RouteInbox()
+
+        await open([(UNNotificationDefaultActionIdentifier, Self.review)], into: inbox)
+
+        #expect(inbox.latest?.number == 1)
+        #expect(inbox.take() == Self.reviewRoute)
+        #expect(inbox.take() == nil)
+    }
+
+    @Test("A dismissal before the shell shows leaves the tapped notification's route waiting")
+    func dismissalBeforeShell() async {
+        let inbox = RouteInbox()
+
+        await open(
+            [(UNNotificationDefaultActionIdentifier, Self.review), (UNNotificationDismissActionIdentifier, ["kind": "agent_waiting"])],
+            into: inbox
+        )
+
+        #expect(inbox.take() == Self.reviewRoute)
+    }
+
+    @Test("Of two notifications opened before the shell shows, the later one's route waits")
+    func twoBeforeShell() async {
+        let inbox = RouteInbox()
+
+        await open(
+            [(UNNotificationDefaultActionIdentifier, ["kind": "agent_waiting"]), (NotificationCategories.openAction, Self.review)],
+            into: inbox
+        )
+
+        #expect(inbox.take() == Self.reviewRoute)
+        #expect(inbox.take() == nil)
+    }
+
+    /// What the delegate does for an opened notification.
+    enum Step: Equatable, Sendable {
+        case route(Route)
+        case finished(onMainThread: Bool)
+    }
+
+    /// What the delegate did, in order, for notifications opened one after the
+    /// other. It is called from a background thread, so a step on the main
+    /// thread is the delegate's own doing.
+    private func steps(
+        opening responses: [(action: String, push: [String: String])],
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async -> [Step] {
+        await open(responses, sourceLocation: sourceLocation) { _ in }
+    }
+
+    /// Opens the notifications with `inbox` taking their routes, as the app's
+    /// inbox does before its shell shows, and answers what the delegate did.
+    @discardableResult
+    private func open(
+        _ responses: [(action: String, push: [String: String])],
+        into inbox: RouteInbox,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async -> [Step] {
+        await open(responses, sourceLocation: sourceLocation) { inbox.receive($0) }
+    }
+
+    private func open(
+        _ responses: [(action: String, push: [String: String])],
+        sourceLocation: SourceLocation,
+        receive: @escaping @MainActor (Route) -> Void
+    ) async -> [Step] {
+        let log = OSAllocatedUnfairLock<[Step]>(initialState: [])
+        let delegate = StrideAppDelegate()
+        delegate.receiveRoute = { route in
+            receive(route)
+            log.withLock { $0.append(.route(route)) }
+        }
+
+        await Task.detached {
+            for response in responses {
+                delegate.opened(action: response.action, userInfo: response.push) {
+                    log.withLock { $0.append(.finished(onMainThread: Thread.isMainThread)) }
+                }
+            }
+        }.value
+        await settle(log, responses: responses.count, sourceLocation: sourceLocation)
+
+        return log.withLock { $0 }
+    }
+
+    /// Waits for each response to finish, then gives a second call of a
+    /// completion, which would be a fault, the time to show.
+    private func settle(
+        _ log: OSAllocatedUnfairLock<[Step]>,
+        responses: Int,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await waitUntil(sourceLocation: sourceLocation) {
+            log.withLock { steps in
+                steps.count { if case .finished = $0 { true } else { false } } >= responses
+            }
+        }
+        for _ in 0..<100 { await Task.yield() }
+    }
+
+    @Test("The app delegate is the notification centre's delegate once launch ends")
     func delegateAtLaunch() {
         let center = UNUserNotificationCenter.current()
         let previous = center.delegate

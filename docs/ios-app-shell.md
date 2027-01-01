@@ -719,10 +719,11 @@ check that is still on its way when the device signs out, or when a newer
 route arrives and cancels it, opens nothing.
 
 Pushes arrive through `StrideAppDelegate`, the notification centre's delegate
-from launch, which turns the banner tap and the Open action into a route and
-ignores a dismissal. Links arrive through `RootView`'s `onOpenURL`, which
-hands each to `RouteInbox.receive(url:)`: a Stride page the app has no screen
-for comes straight back, marked `web=1`, for the browser, signed in or not,
+from launch, which turns the banner tap and the Open action into a route, opens
+nothing for a dismissal, and then calls iOS's completion handler on the main
+thread ([Opening a push](ios-push-registration.md#opening-a-push)). Links
+arrive through `RootView`'s `onOpenURL`, which hands each to
+`RouteInbox.receive(url:)`: a Stride page the app has no screen for comes straight back, marked `web=1`, for the browser, signed in or not,
 and another site or scheme names nothing. Both hand the route to `RouteInbox`,
 which keeps the latest one until the shell is on screen, so a tap that opened the app before its sign-in finished still lands
 once the person is signed in.
@@ -809,7 +810,7 @@ launches straight into the queue's first review, audits it in light and dark and
 file; its Next test opens the review from the queue. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,
 audits it in light and dark and in German at the largest text, and pages with
-Previous file, Next file and a swipe. Add `-StrideStubOpenURL` followed by an address to hand it to the app at launch, as iOS hands over a universal link (`StubOpenURL`). `RouteResolverTests` covers each push event, each web path, the paths that stay in the browser, a decided review, a cleared card, the target a person may not view, archived, gone and unreachable tasks and goals, a board outside the person's boards and the offline fallbacks; `RouteOpeningTests` covers where the router opens each destination, Now's focus, the sheets, a sign-out during the check, the inbox and the notification delegate; and `RouteUITests` opens a review and a mention's comments from a link. `AppRouterTests` covers the screen
+Previous file, Next file and a swipe. Add `-StrideStubOpenURL` followed by an address to hand it to the app at launch, as iOS hands over a universal link (`StubOpenURL`). `RouteResolverTests` covers each push event, each web path, the paths that stay in the browser, a decided review, a cleared card, the target a person may not view, archived, gone and unreachable tasks and goals, a board outside the person's boards and the offline fallbacks; `RouteOpeningTests` covers where the router opens each destination, Now's focus, the sheets, a sign-out during the check, the inbox, the notification delegate and iOS's completion handler; and `RouteUITests` opens a review and a mention's comments from a link. `AppRouterTests` covers the screen
 choice, the stacks and the badge, a sign-out after the workspace dropped a decided review, and `ShellUITests` opens every tab in light
 and dark, the two sheets and the German tab names at the largest text size,
 auditing each for accessibility, hides the iPad's sidebar and brings it
