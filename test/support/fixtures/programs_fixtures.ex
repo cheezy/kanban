@@ -12,12 +12,15 @@ defmodule Kanban.ProgramsFixtures do
 
   `owner_id` is set server-side on the struct (it is not castable), matching
   how the application assigns ownership from the authenticated user.
+
+  The default date is always ahead of today, so a program with open work is not
+  missed. Give a `target_date` when the test states the date.
   """
   def program_fixture(owner, attrs \\ %{}) do
     attrs =
       Enum.into(attrs, %{
         name: "Program #{System.unique_integer([:positive])}",
-        target_date: ~D[2026-12-31]
+        target_date: Date.add(Date.utc_today(), 180)
       })
 
     {:ok, program} =

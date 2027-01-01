@@ -773,7 +773,7 @@ defmodule Kanban.TargetsTest do
       target = delivery_target_fixture(user)
       assert {:ok, _} = Targets.assign_goal(scope, goal, target)
 
-      # today early in the target's window (created ~now, target_date 2026-12-31)
+      # `now` is before the target's window (created today, due in 180 days)
       # with work at 1/2 = 0.5 => work leads elapsed => :on_track.
       assert [summary] = Targets.list_targets_with_status(scope, ~U[2026-07-07 00:00:00Z])
 

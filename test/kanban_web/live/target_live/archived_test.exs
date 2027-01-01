@@ -186,7 +186,8 @@ defmodule KanbanWeb.TargetLive.ArchivedTest do
     } do
       board = board_fixture(user)
       column = column_fixture(board)
-      target = visible_archived_target(scope, user, column, %{name: "Bare"})
+      attrs = %{name: "Bare", target_date: ~D[2026-12-31]}
+      target = visible_archived_target(scope, user, column, attrs)
 
       assert is_nil(target.description)
 
@@ -207,7 +208,8 @@ defmodule KanbanWeb.TargetLive.ArchivedTest do
     } do
       board = board_fixture(user)
       column = column_fixture(board)
-      target = visible_archived_target(scope, user, column, %{name: "Bare"})
+      attrs = %{name: "Bare", target_date: ~D[2026-12-31]}
+      target = visible_archived_target(scope, user, column, attrs)
 
       conn =
         Plug.Test.init_test_session(conn, %{
