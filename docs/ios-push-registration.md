@@ -23,8 +23,11 @@ closes only through its buttons.
 
 - **Decisions only is chosen.** The presets are the server's two modes,
   `decisions` ("Only when it blocks something") first and chosen, then
-  `every`. When the server already holds `every`, the prompt shows that, and
-  a choice the person makes before the server answers is kept.
+  `every`. Once the server answers, the preset its switches match is chosen, as
+  in Settings and on the web page, and a choice the person makes before that is
+  kept. When the switches match neither, which those two call Custom, the prompt
+  has no line for it and chooses the stored mode (W3454). The prompt shows no
+  switches; they are in Settings.
 - **Quiet hours.** The switch is on, as the server's defaults are, and its
   line reads the server's `quiet_start` and `quiet_end` as clock times in the
   zone, in the locale's own style ("22:00 to 7:00, India Standard Time", or
@@ -38,9 +41,13 @@ closes only through its buttons.
   the switch, as its own text.
 - **Turn on.** The model asks iOS for permission (alert, badge and sound) and,
   once it is given, asks iOS for the push token; then it saves the choices
-  with `PUT /api/me/notification_settings`: the mode, whose preset sets the
-  switches on the server, quiet hours, and the device's time zone only when
-  the server holds none, since the server refuses quiet hours without one. A
+  with `PUT /api/me/notification_settings`: quiet hours, a mode the person
+  tapped, with all eleven switches of its preset, and the device's time zone
+  only when the server holds none, since the server refuses quiet hours without
+  one. A mode nobody tapped is not sent, so turning notifications on never
+  changes a switch set on the web or another device. The switches go with a
+  tapped mode because the server leaves `agent_hook_failed` and `agent_silent`
+  alone when only a mode is named (W3454). A
   refused permission still saves the choices, for when the person allows
   notifications in iOS Settings later. A save that fails keeps the prompt
   with a notice, and Turn on tries again. Both buttons wait while a save is on
@@ -137,8 +144,9 @@ the review screen and Face ID (design section 6.13). At launch
 `StrideAppDelegate` registers one `UNNotificationCategory` per event type,
 named by the `kind` the server puts beside `aps`: the four decisions
 (`review_requested`, `task_unclaimed`, `claim_expired`, `after_goal_failed`),
-the five updates (`task_reviewed`, `goal_completed`,
-`target_status_changed`, `mentioned`, `agent_waiting`) and `quiet_hours_summary`
+the seven updates (`task_reviewed`, `goal_completed`,
+`target_status_changed`, `mentioned`, `agent_waiting`, `agent_hook_failed`,
+`agent_silent`) and `quiet_hours_summary`
 (`NotificationKind`). Each has one foreground action, `open`: "Open review"
 on a review and "Open" on the rest, from the `mobile` strings
 `notify_action_open_review` and `notify_action_open`. StrideKit has no
@@ -203,12 +211,13 @@ the app closed; a crash leaves a `Stride-*.ips` file in
 `DeviceZoneTests` cover when the zone goes and what is remembered of it, and
 `PushRegistrationTests` in StrideKit cover the body, the environments, a
 changed token, the next start, a failed send, `forget`, `unregister` and the
-races. `NotifyPromptModelTests` cover the preselected preset and quiet hours
-in half-hour zones, German, a 12-hour locale, what Turn on asks and sends with
-permission given and refused, a failed save, one save at a time, the prompt
-showing once, the token asked for again on a later start, the sign-out, a token asked for
-again after Sign out of this device, and an answer from before one, iOS's or the
-server's. `AppRouterTests` cover coming back to the front with notifications
+races. `NotifyPromptModelTests` cover the preselected preset, the one chosen
+when the switches and the stored mode differ, and quiet hours in half-hour
+zones, German, a 12-hour locale, what Turn on asks and sends with permission
+given and refused, a failed save, one save at a time, the prompt showing once,
+the token asked for again on a later start, the sign-out, a token asked for
+again after Sign out of this device, and an answer from before one, iOS's or
+the server's. `AppRouterTests` cover coming back to the front with notifications
 newly allowed, still refused or never asked, with the prompt open, signed out
 and during a sign-out; `SettingsModelTests` and
 `NotificationAccessTests` cover turning on from Settings. `NotificationPayloadTests` in StrideKit cover a

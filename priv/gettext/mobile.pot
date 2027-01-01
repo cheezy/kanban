@@ -2824,3 +2824,27 @@ msgid "Show %{count} not seen in %{hours} hours"
 msgid_plural "Show %{count} not seen in %{hours} hours"
 msgstr[0] ""
 msgstr[1] ""
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_hook_failed"
+msgid "Hook failed"
+msgstr ""
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_hook_failed_detail"
+msgid "An agent you follow fails a hook"
+msgstr ""
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_silent"
+msgid "Agent silent"
+msgstr ""
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_silent_detail"
+msgid "An agent you follow stops sending signals while working on a task"
+msgstr ""

@@ -2,7 +2,7 @@ import StrideKit
 import SwiftUI
 
 /// The Settings sheet the avatar opens (design 6.12 and 7.9, the
-/// Settings artboard): the person, Notify me, the nine switches, quiet
+/// Settings artboard): the person, Notify me, the eleven switches, quiet
 /// hours with iOS's own permission under them, this device and Sign out.
 /// Close and the title sit in the sheet's content, not a navigation bar, as
 /// on the other sheets.

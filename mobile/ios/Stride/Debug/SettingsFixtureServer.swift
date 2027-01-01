@@ -5,11 +5,17 @@ import StrideKit
 
 /// Stands in for the server's notification settings in a debug build and the
 /// tests: it starts from the `getMyNotificationSettings` fixture, takes each
-/// `PUT` as the server does (a new mode sets its preset first, and the
+/// `PUT` as the server does (a new mode sets its preset first, apart from
+/// the two switches the server changes only when they are named, and the
 /// switches sent with it then win) and answers both operations with what it
-/// holds, so a change reads back as saved. The fixtures alone answer a `PUT`
-/// with other settings.
+/// holds, so a change reads back as saved. The fixture leaves those two out,
+/// as an older server does, so they are absent until a `PUT` names them. The
+/// fixtures alone answer a `PUT` with other settings.
 nonisolated final class SettingsFixtureServer: Sendable {
+    /// The switches a mode leaves as they were unless the `PUT` names them
+    /// (`Kanban.Notifications.PushSettingsStore`).
+    private static let onlyWhenNamed: Set<PushEvent> = [.agentHookFailed, .agentSilent]
+
     private let settings: OSAllocatedUnfairLock<Components.Schemas.NotificationSettings>
 
     init(_ settings: Components.Schemas.NotificationSettings) {
@@ -55,7 +61,7 @@ nonisolated final class SettingsFixtureServer: Sendable {
         if let mode = update.mode, mode.rawValue != (settings.mode.value1?.rawValue ?? settings.mode.value2) {
             settings.mode = .init(value2: mode.rawValue)
             let every = mode == .every
-            for event in PushEvent.allCases {
+            for event in PushEvent.allCases where onlyWhenNamed.contains(event) == false {
                 set(event.rawValue, to: event.isDecision || every, in: &settings.switches)
             }
         }
@@ -79,6 +85,8 @@ nonisolated final class SettingsFixtureServer: Sendable {
         case .targetStatusChanged: switches.targetStatusChanged = isOn
         case .mentioned: switches.mentioned = isOn
         case .agentWaiting: switches.agentWaiting = isOn
+        case .agentHookFailed: switches.agentHookFailed = isOn
+        case .agentSilent: switches.agentSilent = isOn
         case nil: break
         }
     }

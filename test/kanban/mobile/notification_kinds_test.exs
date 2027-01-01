@@ -21,8 +21,8 @@ defmodule Kanban.Mobile.NotificationKindsTest do
   @summary_kind "quiet_hours_summary"
 
   # Turned on from the web only, until version 1.1 of each app knows them (W3417).
-  # An app that adds one takes it off its own list.
-  @not_on_ios ~w(agent_hook_failed agent_silent)
+  # An app that adds one takes it off its own list: the iPhone has both (W3454).
+  @not_on_ios ~w()
   @not_on_android ~w(agent_hook_failed agent_silent)
 
   # A Kotlin call's arguments, with the calls inside them.

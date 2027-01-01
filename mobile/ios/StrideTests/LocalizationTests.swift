@@ -42,6 +42,52 @@ struct LocalizationTests {
         }
     }
 
+    /// The hook failed and agent silent switches' keys, and the English text
+    /// of each.
+    private static let newSwitches = [
+        "settings_event_agent_hook_failed": "Hook failed",
+        "settings_event_agent_hook_failed_detail": "An agent you follow fails a hook",
+        "settings_event_agent_silent": "Agent silent",
+        "settings_event_agent_silent_detail": "An agent you follow stops sending signals while working on a task",
+    ]
+
+    @Test("both titles and details exist in seven languages", arguments: locales.keys.sorted())
+    func newSwitchText(locale: String) throws {
+        let shared = try SharedStrings(Self.locales[locale])
+        let language = Locale(identifier: locale)
+        let shown = [PushEvent.agentHookFailed, .agentSilent].flatMap { event in
+            [event.title.resolved(in: language), event.detail.resolved(in: language)]
+        }
+
+        let keys = Self.newSwitches.keys.sorted()
+        #expect(shown == keys.map { shared.strings[$0] })
+        // Each in its own words, not the English left behind.
+        #expect(Set(shown).count == 4)
+        for (key, text) in zip(keys, shown) {
+            #expect((text == Self.newSwitches[key]) == (locale == "en"), "\(key) in \(locale) is \(text)")
+        }
+    }
+
+    /// The widths a Settings row leaves its text at the accessibility sizes:
+    /// a 390-point phone's, and a 320-point window's.
+    @Test(
+        "every word of the two rows fits its line at the largest text, or breaks with a hyphen",
+        arguments: ["de", "en", "es", "fr", "pt"], [326.0, 256.0]
+    )
+    func newSwitchWordsFit(locale: String, width: Double) {
+        let language = Locale(identifier: locale)
+        for event in [PushEvent.agentHookFailed, .agentSilent] {
+            for (text, style) in [(event.title, StrideTextStyle.body), (event.detail, .footnote)] {
+                let measure = style.measurer(at: .accessibilityExtraExtraExtraLarge)
+                let marked = Hyphenation.marked(text.resolved(in: language), locale: language, width: width, measure: measure)
+                let pieces = marked.split { $0.isWhitespace || $0 == "-" || $0 == Hyphenation.softHyphen }
+                for piece in pieces {
+                    #expect(measure(String(piece)) <= width, "\(piece) in \(locale) runs past \(width) points")
+                }
+            }
+        }
+    }
+
     @Test("the Info.plist names Face ID's reason, in English")
     func faceIDReason() throws {
         let shared = try SharedStrings("en")

@@ -294,7 +294,7 @@ Set how you hear about failed hooks, **Silent**, completed tasks and waiting age
 
 An agent that waits for you can also push to the Stride apps for iPhone and Android. That starts off: turn *Agent waiting* on in the app's Settings, or the push switch of *Followed agent waiting for you* on the preferences page. A tap opens the app's **Agents** tab, since the apps have no screen for one agent.
 
-A failed hook and **Silent** can push to the Stride apps too. Both start off: turn on the push switches of *Followed agent hook failures* and *Followed agent silent* on the preferences page. The push names the task by its identifier and the hook that failed, never the task's title or the command. One that is over before it is sent, because the agent is back or the hook has run again, is not sent. The 1.0 apps have no switch for these two, which come with the mobile 1.1 release, and a tap on the push opens *Now* in the iPhone app. A completed task does not push.
+A failed hook and **Silent** can push to the Stride apps too. Both start off: turn on the push switches of *Followed agent hook failures* and *Followed agent silent* on the preferences page, or *Hook failed* and *Agent silent* in the iPhone and iPad app's Settings from version 1.1. The push names the task by its identifier and the hook that failed, never the task's title or the command. One that is over before it is sent, because the agent is back or the hook has run again, is not sent. A tap opens the **Agents** tab in the iPhone and iPad app from version 1.1. The 1.0 apps and the Android app have no switch for these two, and there a tap opens *Now*. A completed task does not push.
 
 ## Steps
 

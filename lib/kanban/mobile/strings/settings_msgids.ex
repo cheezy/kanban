@@ -45,7 +45,8 @@ defmodule Kanban.Mobile.Strings.SettingsMsgids do
     ]
   end
 
-  # The nine switches' names: four decisions, then five updates.
+  # The eleven switches' names: four decisions, then seven updates. Android
+  # gets the last two later (`Kanban.Mobile.AndroidStrings.ios_only/0`).
   defp event_msgids do
     [
       dpgettext_noop("mobile", "settings_event_review_requested", "Review requested"),
@@ -56,7 +57,9 @@ defmodule Kanban.Mobile.Strings.SettingsMsgids do
       dpgettext_noop("mobile", "settings_event_goal_completed", "Goal completed"),
       dpgettext_noop("mobile", "settings_event_target_status_changed", "Target status changed"),
       dpgettext_noop("mobile", "settings_event_mentioned", "Mentioned"),
-      dpgettext_noop("mobile", "settings_event_agent_waiting", "Agent waiting")
+      dpgettext_noop("mobile", "settings_event_agent_waiting", "Agent waiting"),
+      dpgettext_noop("mobile", "settings_event_agent_hook_failed", "Hook failed"),
+      dpgettext_noop("mobile", "settings_event_agent_silent", "Agent silent")
     ]
   end
 
@@ -107,6 +110,16 @@ defmodule Kanban.Mobile.Strings.SettingsMsgids do
         "mobile",
         "settings_event_agent_waiting_detail",
         "An agent you follow has waited 2 min for you"
+      ),
+      dpgettext_noop(
+        "mobile",
+        "settings_event_agent_hook_failed_detail",
+        "An agent you follow fails a hook"
+      ),
+      dpgettext_noop(
+        "mobile",
+        "settings_event_agent_silent_detail",
+        "An agent you follow stops sending signals while working on a task"
       )
     ]
   end

@@ -82,7 +82,7 @@ extension Route {
             return values["target_id"].flatMap(Self.id).map { .target($0, otherwise: .goals) }
         case .mentioned:
             return target(task, board).map { .task(atComments($0), from: .push) }
-        case .agentWaiting:
+        case .agentWaiting, .agentHookFailed, .agentSilent:
             // The app has no screen for one agent.
             return .agents
         case .quietHoursSummary:

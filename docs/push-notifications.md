@@ -323,13 +323,16 @@ and `agent_hook_failed` that a hook of its task failed. They push since W3417.
   gets this one, which is over when a later attempt succeeds or a person closes
   the goal.
 - **They start off for everyone**, a person who chose *Every event* before they
-  existed included, whose settings show *Custom* on the web. A mode saved by an
-  app does not change the two, since the 1.0 apps do not know them: only a request
+  existed included, whose settings show *Custom* on the web. A mode saved on its
+  own does not change the two, since the 1.0 apps do not know them: only a request
   that names a switch does. Picking *Every event* on the web turns them on with
   the others, and *Decisions only* there turns them off.
-- **The 1.0 apps** have no switch for the two, so they are turned on from the web.
-  iOS opens Now for them, and Android shows them in its *Other* channel. The
-  switches in the apps come with 1.1.
+- **In the apps.** The iPhone and iPad app has a switch for each from 1.1
+  (W3454), names both when a mode is chosen, as the web does, and opens the
+  Agents tab when one is tapped. The 1.0 apps and the Android app have no switch
+  for the two, so they are turned on from the web. The 1.0 iPhone app opens Now
+  for them, and Android shows them in its *Other* channel. Android's switches
+  come with its own 1.1.
 
 **Sending.** Jobs run on the `:push` Oban queue, unique per notification, with
 5 attempts. Each job reads everything again and, in order:

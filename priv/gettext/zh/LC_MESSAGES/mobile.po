@@ -2776,3 +2776,27 @@ msgctxt "agents_not_seen"
 msgid "Show %{count} not seen in %{hours} hours"
 msgid_plural "Show %{count} not seen in %{hours} hours"
 msgstr[0] "显示 %{hours} 小时内未出现的 %{count} 个"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_hook_failed"
+msgid "Hook failed"
+msgstr "钩子失败"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_hook_failed_detail"
+msgid "An agent you follow fails a hook"
+msgstr "你关注的智能体有钩子执行失败"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_silent"
+msgid "Agent silent"
+msgstr "智能体无信号"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_agent_silent_detail"
+msgid "An agent you follow stops sending signals while working on a task"
+msgstr "你关注的智能体在处理任务期间停止发送信号"

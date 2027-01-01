@@ -533,6 +533,44 @@ struct SnapshotTests {
         #expect(largestDot < largestTitle, "dot to row \(largestDot), title from row \(largestTitle)")
     }
 
+    @Test("the German rows wrap at the largest text size", arguments: [PushEvent.agentHookFailed, .agentSilent])
+    func germanAgentRowsWrap(event: PushEvent) throws {
+        let german = Locale(identifier: "de")
+        func row(detail: String?) -> some View {
+            SettingsSwitchRow(
+                title: event.title.resolved(in: german),
+                detail: detail,
+                dot: nil,
+                isOn: .constant(false),
+                identifier: "settings-switch"
+            )
+            .environment(\.locale, german)
+        }
+        let ink3 = Self.rgb(of: .ink3, in: .light).reduce(0) { $0 + Int($1) }
+        // Darker than halfway from ink-3 to the white behind it, which the
+        // turned-off switch's grey track is not.
+        let isText = { (pixel: [UInt8]) in pixel.reduce(0) { $0 + Int($1) } < (ink3 + 765) / 2 }
+
+        let normal = try Self.reviewPart(row(detail: nil), textSize: .large)
+        let title = try Self.reviewPart(row(detail: nil), textSize: .accessibilityExtraExtraExtraLarge)
+        let whole = try Self.reviewPart(
+            row(detail: event.detail.resolved(in: german)),
+            textSize: .accessibilityExtraExtraExtraLarge
+        )
+        let titleLines = Self.bands(title.rows(where: isText)).count
+        let wholeLines = Self.bands(whole.rows(where: isText)).count
+        #expect(Self.bands(normal.rows(where: isText)).count == 1)
+        #expect(titleLines == 2, "the title is on \(titleLines) lines")
+        #expect(wholeLines >= titleLines + 4, "the detail is on \(wholeLines - titleLines) lines")
+
+        // The row's text starts 32 points in and ends 32 points before the
+        // edge, so no line runs past the row.
+        let columns = whole.columns(where: isText)
+        let first = try #require(columns.first)
+        let last = try #require(columns.last)
+        #expect(first >= 30 && last < 360, "the text runs from column \(first) to \(last)")
+    }
+
     @Test("a chosen Settings mode puts its check above its text at the accessibility sizes")
     func settingsModeStacks() throws {
         let row = SettingsModeRow(
@@ -909,10 +947,11 @@ struct SnapshotTests {
         // zone adds a line ending in a hyphen only when its line hyphenates.
         func choices(zone: String) -> some View {
             NotifyChoices(
-                mode: .constant(.decisions),
+                mode: .decisions,
                 quietHoursEnabled: .constant(true),
                 quietHoursDetail: "22:00 bis 7:00, \(zone)",
-                isEnabled: true
+                isEnabled: true,
+                choose: { _ in }
             )
             .frame(width: 358)
             .environment(\.locale, Locale(identifier: "de"))
@@ -977,10 +1016,11 @@ struct SnapshotTests {
     /// phone, with Decisions chosen and quiet hours on.
     private static func notifyChoices(locale: String, in style: UIUserInterfaceStyle) throws -> Drawing {
         let choices = NotifyChoices(
-            mode: .constant(.decisions),
+            mode: .decisions,
             quietHoursEnabled: .constant(true),
             quietHoursDetail: "22:00 to 7:00, United Kingdom Time",
-            isEnabled: true
+            isEnabled: true,
+            choose: { _ in }
         )
         .environment(\.locale, Locale(identifier: locale))
         .frame(width: 358)

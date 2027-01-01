@@ -3,7 +3,7 @@ import Observation
 import StrideKit
 
 /// The Settings sheet the avatar opens (design 6.12 and 7.9): the person,
-/// the two presets, the nine push switches, quiet hours and their zone, and
+/// the two presets, the eleven push switches, quiet hours and their zone, and
 /// Sign out of this device.
 ///
 /// It reads `GET /api/me/notification_settings` and `GET /api/me`, keeps

@@ -25,6 +25,23 @@ struct NotifyPromptModelTests {
         return [Operations.GetMyNotificationSettings.id: try JSONSerialization.data(withJSONObject: root)]
     }
 
+    /// A prompt over `server`, which takes each save as the server does.
+    private static func model(
+        server: SettingsFixtureServer,
+        heard: HeardRequests = HeardRequests(),
+        status: @escaping @Sendable (String) -> Int? = { _ in nil }
+    ) -> NotifyPromptModel {
+        NotifyPromptModel(
+            api: heard.fixtures(
+                answering: { server.answer($0) },
+                status: status,
+                onRequest: { server.receive($0, body: $1) }
+            ).client,
+            authorizer: nil,
+            state: NotifyPromptState()
+        )
+    }
+
     /// The JSON object of each body sent to `operation`, in order.
     private static func sent(
         _ operation: String,
@@ -137,7 +154,7 @@ struct NotifyPromptModelTests {
         #expect(NotifySample.all.map(\.inset) == [0, 8, 16])
     }
 
-    @Test("a stored Every event is chosen, and a choice made before the answer is kept")
+    @Test("a stored Every event is checked, also when quiet hours were turned off before the answer")
     func storedMode() async throws {
         let stored = NotifyPromptModel(
             api: FixtureAPI(replacing: try Self.settings(zone: "Europe/London", mode: "every")).client,
@@ -164,8 +181,73 @@ struct NotifyPromptModelTests {
         gate.open()
         await loaded
 
-        #expect(held.mode == .decisions)
+        #expect(held.mode == .every)
         #expect(held.quietHoursEnabled == false)
+    }
+
+    /// Switches a person turned one by one, so the stored mode no longer says
+    /// what they are, and the preset the prompt then checks.
+    private nonisolated static let turnedOneByOne: [(stored: NotifyMode, on: [PushEvent], checked: NotifyMode)] = [
+        (.every, PushEvent.decisions, .decisions),
+        (.decisions, PushEvent.decisions + PushEvent.updates, .every),
+        // They match neither preset, which Settings and the web call Custom.
+        (.every, PushEvent.decisions + PushEvent.updates.dropLast(2), .every),
+        (.decisions, PushEvent.decisions + [.agentSilent], .decisions),
+        (.decisions, [], .decisions),
+    ]
+
+    @Test("the checked preset is the one the switches match, and the stored mode when they match neither", arguments: turnedOneByOne)
+    func checkedModeFollowsTheSwitches(stored: NotifyMode, on: [PushEvent], checked: NotifyMode) async throws {
+        var settings = try NamedOnlyPair.bothOff.settings(mode: stored)
+        let isOn = { (event: PushEvent) in on.contains(event) }
+        settings.switches = .init(
+            reviewRequested: isOn(.reviewRequested),
+            taskUnclaimed: isOn(.taskUnclaimed),
+            claimExpired: isOn(.claimExpired),
+            afterGoalFailed: isOn(.afterGoalFailed),
+            taskReviewed: isOn(.taskReviewed),
+            goalCompleted: isOn(.goalCompleted),
+            targetStatusChanged: isOn(.targetStatusChanged),
+            mentioned: isOn(.mentioned),
+            agentWaiting: isOn(.agentWaiting),
+            agentHookFailed: isOn(.agentHookFailed),
+            agentSilent: isOn(.agentSilent)
+        )
+        let server = SettingsFixtureServer(settings)
+        let model = Self.model(server: server)
+
+        await model.load()
+        #expect(model.mode == checked)
+        await model.turnOn()
+
+        // No preset was tapped, so none of the switches moved.
+        #expect(server.current.switches == settings.switches)
+    }
+
+    @Test("a mode tapped before the answer is kept, and quiet hours still follow the server's")
+    func modeTappedBeforeTheAnswer() async throws {
+        let gate = RequestGate()
+        var settings = try NamedOnlyPair.bothOn.settings(mode: .every)
+        settings.quietHoursEnabled = false
+        let server = SettingsFixtureServer(settings)
+        let model = NotifyPromptModel(
+            api: FixtureAPI(
+                answering: { server.answer($0) },
+                hold: { id in
+                    if id == Operations.GetMyNotificationSettings.id { await gate.wait() }
+                }
+            ).client,
+            authorizer: nil,
+            state: NotifyPromptState()
+        )
+        async let loaded: Void = model.load()
+        await gate.untilHeld()
+        model.choose(.decisions)
+        gate.open()
+        await loaded
+
+        #expect(model.mode == .decisions)
+        #expect(model.quietHoursEnabled == false)
     }
 
     // MARK: Turn on
@@ -198,10 +280,11 @@ struct NotifyPromptModelTests {
         #expect(device.first?["push_environment"] as? String == "sandbox")
         let settings = try Self.sent(Self.settingsID, in: heard)
         #expect(settings.count == 1)
-        #expect(settings.first?["mode"] as? String == "decisions")
+        // No preset was tapped, so the server's mode and switches stay.
+        #expect(settings.first?["mode"] == nil)
+        #expect(settings.first?["switches"] == nil)
         #expect(settings.first?["quiet_hours_enabled"] as? Bool == true)
         #expect(settings.first?["time_zone"] as? String == "Asia/Kolkata")
-        #expect(settings.first?["switches"] == nil)
         #expect(state.isAnswered)
         #expect(closed == 1)
     }
@@ -215,7 +298,7 @@ struct NotifyPromptModelTests {
             state: NotifyPromptState()
         )
         await model.load()
-        model.mode = .every
+        model.choose(.every)
         model.quietHoursEnabled = false
 
         await model.turnOn()
@@ -223,6 +306,98 @@ struct NotifyPromptModelTests {
         let body = try #require(try Self.sent(Self.settingsID, in: heard).first)
         #expect(body["mode"] as? String == "every")
         #expect(body["quiet_hours_enabled"] as? Bool == false)
+    }
+
+    /// Each preset over every way the server can hold the hook failed and
+    /// agent silent switches, with that mode stored and with the other.
+    private nonisolated static let tapped = NotifyMode.allCases.flatMap { tapped in
+        NotifyMode.allCases.flatMap { stored in
+            NamedOnlyPair.allCases.map { (tapped: tapped, stored: stored, pair: $0) }
+        }
+    }
+
+    @Test("a tapped mode sets its eleven switches on the server, the one already checked too", arguments: tapped)
+    func tappedModeNamesTheTwo(tapped: NotifyMode, stored: NotifyMode, pair: NamedOnlyPair) async throws {
+        let server = SettingsFixtureServer(try pair.settings(mode: stored))
+        let heard = HeardRequests()
+        let model = Self.model(server: server, heard: heard)
+        await model.load()
+        #expect(model.mode == stored)
+
+        model.choose(tapped)
+        #expect(model.mode == tapped)
+        await model.turnOn()
+
+        let body = try #require(try Self.sent(Self.settingsID, in: heard).first)
+        #expect(body["mode"] as? String == tapped.payload.rawValue)
+        #expect((body["switches"] as? [String: Bool])?.count == 11)
+        #expect(server.current.mode.value2 == tapped.payload.rawValue)
+        // What Settings and the web page then show as this mode.
+        #expect(SettingsValues(server.current).matchingMode == tapped)
+    }
+
+    @Test("with no mode tapped, switches set on the web stay as they are", arguments: NamedOnlyPair.allCases)
+    func untappedKeepsTheSwitches(pair: NamedOnlyPair) async throws {
+        var settings = try pair.settings(mode: .decisions)
+        settings.switches.mentioned = true
+        settings.switches.claimExpired = false
+        let server = SettingsFixtureServer(settings)
+        let heard = HeardRequests()
+        let model = Self.model(server: server, heard: heard)
+        await model.load()
+        model.quietHoursEnabled.toggle()
+
+        await model.turnOn()
+
+        let body = try #require(try Self.sent(Self.settingsID, in: heard).first)
+        #expect(body["mode"] == nil)
+        #expect(body["switches"] == nil)
+        #expect(server.current.switches == settings.switches)
+        #expect(server.current.quietHoursEnabled == (settings.quietHoursEnabled == false))
+    }
+
+    @Test("a mode changed on the web while the prompt shows is not written over")
+    func modeChangedMeanwhile() async throws {
+        let server = SettingsFixtureServer(try NamedOnlyPair.bothOff.settings(mode: .decisions))
+        let model = Self.model(server: server)
+        await model.load()
+        // The web's settings page saves Every event with all eleven.
+        let web = Components.Schemas.NotificationSettingsUpdate(mode: .every, switches: NotifyMode.every.preset.payload)
+        server.receive(Self.settingsID, body: try JSONEncoder().encode(web))
+
+        await model.turnOn()
+
+        #expect(server.current.mode.value2 == "every")
+        #expect(SettingsValues(server.current).matchingMode == .every)
+    }
+
+    @Test("a tapped mode goes again after a save that failed")
+    func tappedModeAfterAFailedSave() async throws {
+        let server = SettingsFixtureServer(try NamedOnlyPair.missing.settings(mode: .decisions))
+        let heard = HeardRequests()
+        let first = OSAllocatedUnfairLock(initialState: true)
+        let model = Self.model(server: server, heard: heard, status: { id in
+            guard id == Self.settingsID else { return nil }
+            return first.withLock { isFirst in
+                defer { isFirst = false }
+                return isFirst ? 503 : nil
+            }
+        })
+        await model.load()
+        model.choose(.every)
+
+        await model.turnOn()
+        #expect(model.saveFailed)
+        #expect(model.mode == .every)
+        await model.turnOn()
+
+        #expect(model.saveFailed == false)
+        let bodies = try Self.sent(Self.settingsID, in: heard)
+        #expect(bodies.count == 2)
+        for body in bodies {
+            #expect(body["mode"] as? String == "every")
+            #expect((body["switches"] as? [String: Bool])?["agent_silent"] == true)
+        }
     }
 
     @Test("denied permission saves settings without a token")

@@ -405,15 +405,19 @@ defmodule Kanban.LiveAgentViewDocsTest do
       end
     end
 
-    test "the app guide says that the app changes neither of the two web-only pushes" do
+    test "the app guide says which apps change the hook failed and agent silent pushes" do
       guide = "docs/mobile-apps.md" |> File.read!() |> String.replace(~r/\s+/, " ")
 
-      assert guide =~ "Two more are switched on and off only in that column on the web"
-      assert guide =~ "nothing you choose in the app changes them"
+      assert guide =~
+               "**Hook failed** and **Agent silent** in the iPhone and iPad app's Settings, " <>
+                 "start off for everyone"
 
       assert guide =~
-               "they still push after you choose **Decisions only** in the app or turn all " <>
-                 "its switches off"
+               "The Android app and version 1.0 on an iPhone have no switch for them, and " <>
+                 "nothing you choose there changes them"
+
+      assert guide =~ "they still push after you choose **Decisions only** there"
+      refute guide =~ "only in that column on the web"
     end
 
     test "none of them calls a comment a message to the agent" do

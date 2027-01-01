@@ -12,7 +12,9 @@ defmodule Kanban.Mobile.AndroidStrings do
     * The strings only the iOS app shows are left out (W2831): `ios_only/0`
       lists them. They name Face ID, Touch ID, the passcode, the App Store or
       iOS Settings, and where Android says the same thing it has a key of its
-      own, as `update_required_action_play` is.
+      own, as `update_required_action_play` is. The names and lines of the Hook
+      failed and Agent silent switches are left out too, until Android has
+      those switches (W3454).
     * A `{name}` placeholder becomes a positional argument, numbered by where it
       first appears in the English text, so a translation can put the arguments
       in another order. `{count}` and `{done}` are integers (`%1$d`), every other
@@ -56,6 +58,10 @@ defmodule Kanban.Mobile.AndroidStrings do
   @ios_only ~w(
     info_plist_face_id_usage
     review_approve_biometric
+    settings_event_agent_hook_failed
+    settings_event_agent_hook_failed_detail
+    settings_event_agent_silent
+    settings_event_agent_silent_detail
     settings_follows_ios
     settings_system_sounds
     sign_in_passcode_required

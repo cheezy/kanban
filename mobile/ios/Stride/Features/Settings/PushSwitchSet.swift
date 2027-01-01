@@ -1,7 +1,7 @@
 import Foundation
 import StrideKit
 
-/// The nine push switches, each on or off.
+/// The eleven push switches, each on or off.
 struct PushSwitchSet: Hashable, Sendable {
     private var on: Set<PushEvent>
 
@@ -10,6 +10,9 @@ struct PushSwitchSet: Hashable, Sendable {
         self.on = Set(on)
     }
 
+    /// The switches as the server answered them. An answer without the hook
+    /// failed and agent silent switches, from an older server or a copy the
+    /// app cached before it knew them, reads those two as off.
     init(_ server: Components.Schemas.PushSwitches) {
         let values: [PushEvent: Bool] = [
             .reviewRequested: server.reviewRequested,
@@ -21,6 +24,8 @@ struct PushSwitchSet: Hashable, Sendable {
             .targetStatusChanged: server.targetStatusChanged,
             .mentioned: server.mentioned,
             .agentWaiting: server.agentWaiting,
+            .agentHookFailed: server.agentHookFailed ?? false,
+            .agentSilent: server.agentSilent ?? false,
         ]
         self.init(on: values.filter(\.value).keys)
     }

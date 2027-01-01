@@ -36,10 +36,11 @@ struct NotifyPromptView: View {
                 }
 
                 NotifyChoices(
-                    mode: $model.mode,
+                    mode: model.mode,
                     quietHoursEnabled: $model.quietHoursEnabled,
                     quietHoursDetail: model.quietHoursDetail(in: locale),
-                    isEnabled: model.canAnswer
+                    isEnabled: model.canAnswer,
+                    choose: model.choose
                 )
 
                 if typeSize.isAccessibilitySize {

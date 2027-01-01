@@ -84,21 +84,26 @@ them when it asks after your first sign-in. If you chose **Not now** then, tap
   released, a claim expires or a goal's hook fails.
 - **Every event** adds a review being recorded, a goal being completed, a
   target's status changing, being mentioned and an agent you follow having
-  waited two minutes for its user.
+  waited two minutes for its user. In the iPhone and iPad app from version 1.1,
+  and on the web, it also adds an agent you follow failing a hook or going
+  **Silent**.
 
-Each of those nine can also be switched on or off on its own, in the Push
+Each of them can also be switched on or off on its own, in the Push
 column of your notification preferences on the web, and in the app's
 Settings, which your avatar opens, or the last row of the sidebar in a wide
 window ([iOS Settings](ios-settings.md)).
 
-Two more are switched on and off only in that column on the web: an agent you
-follow going **Silent**, and a hook of its task failing. They start off, and
-nothing you choose in the app changes them. If you turned them on, they still
-push after you choose **Decisions only** in the app or turn all its switches
-off.
+The last two, **Hook failed** and **Agent silent** in the iPhone and iPad app's
+Settings, start off for everyone, a person who chose **Every event** before they
+were added included. That person sees **Custom** until both are on. The Android
+app and version 1.0 on an iPhone have no switch for them, and nothing you choose
+there changes them: turn them on or off in that column on the web. If they are
+on, they still push after you choose **Decisions only** there.
 
-A tap on a waiting agent's push opens the Agents tab. If you chose **Every
-event** before that one was added, it is off until you turn it on.
+A tap on a waiting agent's push opens the Agents tab, and so does a tap on
+either of those two in the iPhone and iPad app from version 1.1. If you chose
+**Every event** before the waiting agent's push was added, it is off until you
+turn it on.
 
 A push shows only the kind of event, the task's identifier and title, the name
 of the hook that failed, a target's name and date, and counts. It never shows review notes, hook output,

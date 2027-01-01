@@ -65,6 +65,55 @@ struct RouteOpeningTests {
         #expect(router.agents.side == .agents)
     }
 
+    /// Where the app is when the person opens the notification.
+    enum Arrival: CaseIterable, Sendable {
+        /// Running, or back from the background, on another tab.
+        case running
+        /// Not running: the delegate has the route before the shell shows.
+        case closed
+        /// Running on the Sign in screen, so the route waits for the sign-in.
+        case signedOut
+    }
+
+    @Test("both kinds open Agents", arguments: ["agent_hook_failed", "agent_silent"], Arrival.allCases)
+    func bothKindsOpenAgents(kind: String, arrival: Arrival) async throws {
+        let heard = HeardRequests()
+        let inbox = RouteInbox()
+        let router = AppRouter(api: heard.fixtures().client)
+        router.agents.side = .targets
+        switch arrival {
+        case .running:
+            router.follow(.shell)
+            router.push(.review(4812), on: .review)
+            router.push(.target(3), on: .agents)
+        case .closed:
+            break
+        case .signedOut:
+            router.follow(.signIn)
+        }
+
+        let push = ["kind": kind, "route": "agents", "task_id": "4812", "board_id": "55"]
+        await open([(UNNotificationDefaultActionIdentifier, push)], into: inbox)
+        // The shell takes the route once it shows.
+        router.follow(.shell)
+        let route = try #require(inbox.take())
+        #expect(route == .agents)
+        #expect(await router.open(route) == nil)
+
+        #expect(router.selectedTab == .agents)
+        #expect(router.paths[.agents].isEmpty)
+        #expect(router.agents.side == .agents)
+        // Opening it only shows a screen: the server was asked nothing.
+        #expect(heard.operations.isEmpty)
+    }
+
+    @Test("both kinds open Agents whatever else the push carries", arguments: ["agent_hook_failed", "agent_silent"])
+    func bothKindsWithoutATask(kind: String) {
+        #expect(Route(push: ["kind": kind]) == .agents)
+        #expect(Route(push: ["kind": kind, "task_id": "x4812", "board_id": "-1"]) == .agents)
+        #expect(Route(push: ["kind": kind, "route": "boards"]) == .agents)
+    }
+
     @Test("Now opens at its top on the card, with every kind shown")
     func nowOnCard() async {
         let router = AppRouter(api: FixtureAPI().client)

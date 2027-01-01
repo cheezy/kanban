@@ -92,7 +92,7 @@ struct SettingsModelTests {
         let every = try #require(try Self.sent(Self.settingsID, in: heard).first)
         #expect(every["mode"] as? String == "every")
         let switches = try #require(every["switches"] as? [String: Bool])
-        #expect(switches.count == 9)
+        #expect(switches.count == 11)
         #expect(switches.values.allSatisfy { $0 })
         #expect(model.stored?.switches == PushSwitchSet(on: PushEvent.allCases))
 
@@ -104,6 +104,166 @@ struct SettingsModelTests {
         #expect(model.isChosen(.decisions))
         #expect(model.isChosen(.every) == false)
         #expect(PushSwitchSet(server.current.switches) == PushSwitchSet(on: PushEvent.decisions))
+    }
+
+    /// Each mode chosen over every way the server can hold the two switches
+    /// it changes only when a save names them, from the other mode stored.
+    private nonisolated static let chosenModes = NotifyMode.allCases.flatMap { mode in
+        NamedOnlyPair.allCases.map { (chosen: mode, pair: $0) }
+    }
+
+    @Test("a mode change names the two new switches", arguments: chosenModes)
+    func modeNamesTheTwo(chosen: NotifyMode, pair: NamedOnlyPair) async throws {
+        let server = SettingsFixtureServer(try pair.settings(mode: chosen == .every ? .decisions : .every))
+        let heard = HeardRequests()
+        let model = try Self.model(server: server, heard: heard)
+        await model.load()
+
+        model.choose(chosen)
+        await model.settled()
+
+        let bodies = try Self.sent(Self.settingsID, in: heard)
+        #expect(bodies.count == 1)
+        let switches = try #require(bodies.first?["switches"] as? [String: Bool])
+        #expect(switches["agent_hook_failed"] == (chosen == .every))
+        #expect(switches["agent_silent"] == (chosen == .every))
+        // On the server too, which would have left both as they were.
+        #expect(server.current.switches.agentHookFailed == (chosen == .every))
+        #expect(server.current.switches.agentSilent == (chosen == .every))
+        #expect(PushSwitchSet(server.current.switches) == chosen.preset)
+        #expect(model.chosenMode == chosen)
+        #expect(model.showsCustom == false)
+    }
+
+    @Test(
+        "choosing Every event again turns both on",
+        arguments: [NamedOnlyPair.bothOff, .missing, .hookOnly, .silentOnly]
+    )
+    func everyEventAgain(pair: NamedOnlyPair) async throws {
+        // As 1.0 leaves them: Every event stored, and the two not on.
+        let server = SettingsFixtureServer(try pair.settings(mode: .every))
+        let heard = HeardRequests()
+        let model = try Self.model(server: server, heard: heard)
+        await model.load()
+        #expect(model.values?.mode == .every)
+        #expect(model.showsCustom)
+        #expect(model.isChosen(.every) == false)
+
+        model.choose(.every)
+        await model.settled()
+
+        #expect(heard.bodies(of: Self.settingsID).count == 1)
+        #expect(server.current.switches.agentHookFailed == true)
+        #expect(server.current.switches.agentSilent == true)
+        #expect(PushSwitchSet(server.current.switches) == NotifyMode.every.preset)
+        #expect(model.isChosen(.every))
+        #expect(model.showsCustom == false)
+    }
+
+    @Test("choosing the mode every switch already follows sends nothing", arguments: NotifyMode.allCases)
+    func chosenModeAgain(mode: NotifyMode) async throws {
+        let pair: NamedOnlyPair = mode == .every ? .bothOn : .bothOff
+        let heard = HeardRequests()
+        let model = try Self.model(server: SettingsFixtureServer(try pair.settings(mode: mode)), heard: heard)
+        await model.load()
+
+        model.choose(mode)
+        await model.settled()
+
+        #expect(heard.bodies(of: Self.settingsID).isEmpty)
+        #expect(model.isChosen(mode))
+    }
+
+    @Test("saving another switch does not invent them", arguments: [PushEvent.mentioned, .reviewRequested, .agentWaiting])
+    func anotherSwitch(event: PushEvent) async throws {
+        let server = SettingsFixtureServer(try NamedOnlyPair.missing.settings(mode: .decisions))
+        let heard = HeardRequests()
+        let model = try Self.model(server: server, heard: heard)
+        await model.load()
+        let turned = model.switches[event] == false
+
+        model.set(event, isOn: turned)
+        await model.settled()
+
+        let bodies = try Self.sent(Self.settingsID, in: heard)
+        #expect(bodies.count == 1)
+        #expect(bodies.first?["switches"] as? [String: Bool] == [event.rawValue: turned])
+        #expect(server.current.switches.agentHookFailed == nil)
+        #expect(server.current.switches.agentSilent == nil)
+        #expect(model.switches[event] == turned)
+        #expect(model.switches[.agentHookFailed] == false)
+        #expect(model.switches[.agentSilent] == false)
+    }
+
+    @Test("each of the two saves on its own, from an answer without them", arguments: [PushEvent.agentHookFailed, .agentSilent])
+    func oneOfTheTwo(event: PushEvent) async throws {
+        let server = SettingsFixtureServer(try NamedOnlyPair.missing.settings(mode: .decisions))
+        let heard = HeardRequests()
+        let model = try Self.model(server: server, heard: heard)
+        await model.load()
+        #expect(model.switches[event] == false)
+        #expect(model.isChosen(.decisions))
+
+        model.set(event, isOn: true)
+        #expect(model.switches[event])
+        await model.settled()
+
+        let body = try #require(try Self.sent(Self.settingsID, in: heard).first)
+        #expect(body["mode"] == nil)
+        #expect(body["switches"] as? [String: Bool] == [event.rawValue: true])
+        #expect(server.current.switches.agentHookFailed == (event == .agentHookFailed ? true : nil))
+        #expect(server.current.switches.agentSilent == (event == .agentSilent ? true : nil))
+        #expect(model.stored?.switches == PushSwitchSet(on: PushEvent.decisions + [event]))
+        // One more than Decisions only, which the web reads as Custom too.
+        #expect(model.showsCustom)
+
+        model.set(event, isOn: false)
+        await model.settled()
+        #expect(model.isChosen(.decisions))
+    }
+
+    @Test("Every event with one of the two turned off reads as Custom", arguments: [PushEvent.agentHookFailed, .agentSilent])
+    func everyWithoutOne(event: PushEvent) async throws {
+        let server = SettingsFixtureServer(try NamedOnlyPair.bothOn.settings(mode: .every))
+        let model = try Self.model(server: server)
+        await model.load()
+        #expect(model.isChosen(.every))
+
+        model.set(event, isOn: false)
+        await model.settled()
+
+        #expect(model.showsCustom)
+        #expect(model.stored?.switches[event] == false)
+        #expect(server.current.mode.value2 == "every")
+    }
+
+    @Test("the two go back when their save fails", arguments: [PushEvent.agentHookFailed, .agentSilent])
+    func theTwoGoBack(event: PushEvent) async throws {
+        let model = try Self.model(
+            server: SettingsFixtureServer(try NamedOnlyPair.missing.settings(mode: .decisions)),
+            unreachable: [Self.settingsID]
+        )
+        await model.load()
+
+        model.set(event, isOn: true)
+        #expect(model.switches[event])
+        await model.settled()
+
+        #expect(model.switches[event] == false)
+        #expect(model.notice == .notSaved)
+    }
+
+    @Test("the stand-in server leaves the two alone on a mode change that does not name them", arguments: NamedOnlyPair.allCases)
+    func standInLeavesTheTwo(pair: NamedOnlyPair) throws {
+        let server = SettingsFixtureServer(try pair.settings(mode: .decisions))
+        let update = Components.Schemas.NotificationSettingsUpdate(mode: .every)
+
+        server.receive(Self.settingsID, body: try JSONEncoder().encode(update))
+
+        #expect(server.current.mode.value2 == "every")
+        #expect(server.current.switches.agentWaiting)
+        #expect(server.current.switches.agentHookFailed == pair.hookFailed)
+        #expect(server.current.switches.agentSilent == pair.silent)
     }
 
     @Test("a switch can differ from its preset")
@@ -429,6 +589,29 @@ struct SettingsModelTests {
         offline.set(.mentioned, isOn: false)
         #expect(offline.pending.isEmpty)
         #expect(heard.bodies(of: Self.settingsID).isEmpty)
+    }
+
+    @Test("offline, a copy cached from an answer without the two switches still shows, with both off")
+    func olderCopyOffline() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let server = SettingsFixtureServer(try NamedOnlyPair.missing.settings(mode: .every))
+        let online = try Self.model(server: server, cache: cache)
+        await online.load()
+
+        let offline = try Self.model(
+            server: server,
+            unreachable: [Operations.GetMyNotificationSettings.id, Operations.GetMe.id],
+            cache: cache
+        )
+        await offline.load()
+
+        #expect(offline.state == .settings)
+        #expect(offline.needsConnection)
+        #expect(offline.switches[.agentWaiting])
+        #expect(offline.switches[.agentHookFailed] == false)
+        #expect(offline.switches[.agentSilent] == false)
+        #expect(offline.showsCustom)
     }
 
     @Test("a first load that fails with nothing saved offers Try again")

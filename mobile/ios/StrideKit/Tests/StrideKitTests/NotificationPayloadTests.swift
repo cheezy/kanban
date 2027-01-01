@@ -53,7 +53,7 @@ struct NotificationPayloadTests {
         let actions = Set(categories.flatMap { $0.actions.map(\.identifier) })
 
         #expect(Set(categories.map(\.identifier)) == Set(NotificationKind.allCases.map(\.rawValue)))
-        #expect(categories.count == 10)
+        #expect(categories.count == 12)
         #expect(actions == [NotificationCategories.openAction])
     }
 
@@ -62,10 +62,22 @@ struct NotificationPayloadTests {
         (.claimExpired, "claim_expired"), (.afterGoalFailed, "after_goal_failed"),
         (.taskReviewed, "task_reviewed"), (.goalCompleted, "goal_completed"),
         (.targetStatusChanged, "target_status_changed"), (.mentioned, "mentioned"),
-        (.agentWaiting, "agent_waiting"), (.quietHoursSummary, "quiet_hours_summary"),
+        (.agentWaiting, "agent_waiting"), (.agentHookFailed, "agent_hook_failed"),
+        (.agentSilent, "agent_silent"), (.quietHoursSummary, "quiet_hours_summary"),
     ])
     func kindsMatchTheServer(kind: NotificationKind, raw: String) {
         #expect(kind.rawValue == raw)
+    }
+
+    @Test("both kinds are read", arguments: ["agent_hook_failed", "agent_silent"])
+    func bothKindsAreRead(kind: String) {
+        let content = Self.content(kind: kind, badge: 3)
+        let (delivered, reloads) = Self.deliver(content)
+
+        #expect(NotificationPayload(userInfo: content.userInfo).kind?.rawValue == kind)
+        #expect(delivered.categoryIdentifier == kind)
+        #expect(delivered.badge == NSNumber(value: 3))
+        #expect(reloads == 1)
     }
 
     @Test("the badge comes from the payload count", arguments: [0, 3, 12])

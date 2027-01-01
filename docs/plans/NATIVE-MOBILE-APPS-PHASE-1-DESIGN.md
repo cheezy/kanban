@@ -319,7 +319,7 @@ Each section gives the screen's job, what it shows, its actions and states, and 
   - the promise: "Stride only sends a notification when something holds up your agents. Each one opens the app. Nothing is approved from a notification."
 - **Choices** ([§7.9](#79-notification-settings-for-push)):
   - **"Decisions only"** (Recommended): the four decision events, which are reviews, released tasks, expired claims and failed goal hooks.
-  - **"Every event"**: those four, plus a recorded review, a finished goal, a target's status change and a mention.
+  - **"Every event"**: those four, plus a recorded review, a finished goal, a target's status change, a mention and a waiting agent, and from 1.1 a followed agent's failed hook and a followed agent gone silent. The iPhone prompt names all eleven switches when a choice is tapped, since a mode alone leaves those last two as they were ([§7.9](#79-notification-settings-for-push)).
   - **Quiet hours:** 22:00 to 07:00 by default, in your time zone. It starts as this device's zone and can be changed in Settings.
 - **Actions:**
   - **Turn on notifications** asks for the system permission: iOS authorization; on Android 13 and later, `POST_NOTIFICATIONS`. It then registers the push token ([§7.8](#78-push-delivery)).
@@ -473,9 +473,9 @@ A biometric check on its own happens only in the app. A compromised app could sk
 
 - **Account:** "Sam Rivera · Northwind · Organization plan".
 - **Notify me:** "Decisions only" (Recommended) or "Every event". The mode sets the switches below to its defaults; each switch can then be changed ([§7.9](#79-notification-settings-for-push)).
-- **Events:** all nine switches, in two groups, with the one-line explanations from the design:
+- **Events:** a switch for each event, in two groups, with the one-line explanations from the design. 1.0 has nine; the iPhone app has eleven from 1.1 (W3454), and Android gets its two in W3472:
   - **Decisions:** Review requested, Task released, Claim expired and Goal hook failed;
-  - **Updates:** Review recorded, Goal completed, Target status changed, Mentioned and Agent waiting.
+  - **Updates:** Review recorded, Goal completed, Target status changed, Mentioned and Agent waiting, and from 1.1 Hook failed and Agent silent.
 - **Quiet hours:** a switch, a time range and the time zone they follow, `user_push_settings.time_zone`. It starts as the first device's zone; changing the phone's zone doesn't move it.
 - **The system setting for sounds:** "Sounds and banners in iOS Settings", or on Android "Sound and vibration for each event in Android settings", which opens the app's notification settings.
 - **This device:** "iPhone 15" or "Pixel 8", and **Sign out of this device**, which revokes the device on the server and wipes the cache.
@@ -876,7 +876,7 @@ The web review could use the same highlighter later. That's a separate task, not
   - `mode`: `decisions` (the default) or `every`;
   - `quiet_hours_enabled`, `quiet_start` and `quiet_end`;
   - `time_zone`, the one time zone quiet hours follow. It's set from the first device's zone when the row is created, and Settings changes it ([§6.12](#612-settings)). A later device, or a phone that changes zone, doesn't move it.
-- **The modes are presets for the switches.** Settings in the apps shows nine switches ([§6.12](#612-settings)), all but `agent_hook_failed` and `agent_silent`, and choosing a mode sets them to its defaults. The web shows all eleven. A mode saved by an app leaves the two it does not know as they are. Each switch can then be changed on its own, and the worker reads only the switches.
+- **The modes are presets for the switches.** The web and, from 1.1, the iPhone app show all eleven switches ([§6.12](#612-settings)), and choosing a mode sets them to its defaults. The 1.0 apps, and Android until W3472, show nine, all but `agent_hook_failed` and `agent_silent`. A mode they save leaves the two they do not know as they are, since the server changes those two only by name. Each switch can then be changed on its own, and the worker reads only the switches.
   - **"Decisions only"** turns on the four decision events and turns off the updates.
   - **"Every event"** turns them all on.
 - **Two time zones, two jobs.** Quiet hours use only `user_push_settings.time_zone`, and so does the hourly check behind the target status push (W3453). A device's own `time_zone` (`user_devices`, [§8](#8-database-changes)) is used only to anchor target status for that device ([§6.16](#616-targets-status-at-a-glance)).
@@ -1450,7 +1450,7 @@ An agent between tasks is counted in "Working now". `status` keeps its existing 
 
 What is left for 1.1 is to show these itself: the signal light and its colours, the time in the step, and Quiet, which 1.0 has no text for. Folding the idle agents away is goal G663.
 
-**Switches for two pushes come with 1.1.** `agent_hook_failed` and `agent_silent` push since W3417, and are turned on from the web until each app has a switch for them and opens Agents on a tap ([§7.9](#79-notification-settings-for-push)).
+**Switches for two pushes come with 1.1.** `agent_hook_failed` and `agent_silent` push since W3417. The iPhone app has a switch for each and opens Agents on a tap since W3454; on Android they are turned on from the web until W3472 does the same there ([§7.9](#79-notification-settings-for-push)).
 
 **The release that shows the live fields itself must be the configured version.** `Kanban.Devices.AppPolicy.live_agents_versions/0` (1.1.0 for each platform, or what `STRIDE_IOS_LIVE_AGENTS_VERSION` and `STRIDE_ANDROID_LIVE_AGENTS_VERSION` say) decides which app gets the text. If the live view ships in another version, set that version there first: an app below it that shows the state itself would show it twice, and an app at or above it that does not would show none. Change `@released_version` in `KanbanWeb.AgentsLive.AppsView` with each release too, since it is what the web shows a person with no device.
 

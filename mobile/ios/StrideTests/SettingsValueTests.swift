@@ -57,11 +57,37 @@ struct SettingsValueTests {
         #expect(NotifyMode(matching: custom) == nil)
     }
 
-    @Test("the switches' payload names all nine")
+    /// The mode each stored answer shows as, which is what the web page's
+    /// `mode_value/1` makes of the same eleven switches: a preset only when
+    /// every switch is as it sets them, the two it leaves alone too.
+    private nonisolated static let shownModes: [(stored: NotifyMode, pair: NamedOnlyPair, shown: NotifyMode?)] = [
+        (.every, .bothOn, .every),
+        (.every, .hookOnly, nil),
+        (.every, .silentOnly, nil),
+        (.every, .bothOff, nil),
+        (.every, .missing, nil),
+        (.decisions, .bothOn, nil),
+        (.decisions, .hookOnly, nil),
+        (.decisions, .silentOnly, nil),
+        (.decisions, .bothOff, .decisions),
+        (.decisions, .missing, .decisions),
+    ]
+
+    @Test("that answer shows Custom or Every event as the web page does", arguments: shownModes)
+    func storedModeReads(stored: NotifyMode, pair: NamedOnlyPair, shown: NotifyMode?) throws {
+        let values = SettingsValues(try pair.settings(mode: stored))
+
+        #expect(values.mode == stored)
+        #expect(values.matchingMode == shown)
+    }
+
+    @Test("the switches' payload names all eleven")
     func switchesPayload() {
         let payload = NotifyMode.decisions.preset.payload.additionalProperties
 
-        #expect(payload.count == 9)
+        #expect(payload.count == 11)
+        #expect(payload["agent_hook_failed"] == false)
+        #expect(payload["agent_silent"] == false)
         let on = Set(payload.filter { $0.value }.keys)
         #expect(on == Set(PushEvent.decisions.map { $0.rawValue }))
     }
@@ -80,10 +106,41 @@ struct SettingsValueTests {
         #expect(PushSwitchSet(switches) == PushSwitchSet(on: [.reviewRequested, .agentWaiting]))
     }
 
-    @Test("the nine events split into four decisions and five updates")
+    /// What an answer's two newest switches decode from and read as: left
+    /// out, null, and each on alone.
+    private nonisolated static let newestSwitches: [(json: String, on: Set<PushEvent>)] = [
+        ("", []),
+        (#", "agent_hook_failed": null, "agent_silent": null"#, []),
+        (#", "agent_hook_failed": false, "agent_silent": false"#, []),
+        (#", "agent_hook_failed": true"#, [.agentHookFailed]),
+        (#", "agent_silent": true"#, [.agentSilent]),
+        (#", "agent_hook_failed": true, "agent_silent": true"#, [.agentHookFailed, .agentSilent]),
+    ]
+
+    @Test("missing keys read as off", arguments: newestSwitches)
+    func missingKeysReadOff(json: String, on: Set<PushEvent>) throws {
+        let answer = Data(#"""
+            {"review_requested": true, "task_unclaimed": false, "claim_expired": false,
+             "after_goal_failed": false, "task_reviewed": false, "goal_completed": false,
+             "target_status_changed": false, "mentioned": false, "agent_waiting": false\#(json)}
+            """#.utf8)
+
+        let switches = PushSwitchSet(try JSONDecoder().decode(Components.Schemas.PushSwitches.self, from: answer))
+
+        #expect(switches == PushSwitchSet(on: on.union([.reviewRequested])))
+    }
+
+    @Test("there are eleven switches, seven of them updates")
     func eventGroups() {
+        #expect(PushEvent.allCases.count == 11)
         #expect(PushEvent.decisions.count == 4)
-        #expect(PushEvent.updates.count == 5)
+        #expect(PushEvent.updates.count == 7)
+        // Last under Updates, as on the board.
+        #expect(PushEvent.updates.suffix(3) == [.agentWaiting, .agentHookFailed, .agentSilent])
+        #expect(PushEvent.agentHookFailed.rawValue == "agent_hook_failed")
+        #expect(PushEvent.agentSilent.rawValue == "agent_silent")
+        #expect(PushEvent.agentHookFailed.dot == .stBlocked)
+        #expect(PushEvent.agentSilent.dot == .ink2)
         #expect(Set(PushEvent.decisions + PushEvent.updates) == Set(PushEvent.allCases))
         #expect(PushEvent.decisions.allSatisfy { $0.isDecision })
         #expect(PushEvent.updates.allSatisfy { $0.isDecision == false })
@@ -96,8 +153,16 @@ struct SettingsValueTests {
         let update = SettingsChange.mode(.every).update(from: Self.values(), deviceZone: Self.london)
 
         #expect(update.mode == .every)
-        #expect(update.switches?.additionalProperties.count == 9)
+        #expect(update.switches?.additionalProperties.count == 11)
         #expect(update.switches?.additionalProperties.values.allSatisfy { $0 } == true)
+    }
+
+    @Test("one switch goes alone, so a save names no switch the person left", arguments: PushEvent.allCases)
+    func oneSwitchUpdate(event: PushEvent) {
+        let update = SettingsChange.event(event, isOn: true).update(from: Self.values(), deviceZone: Self.london)
+
+        #expect(update.mode == nil)
+        #expect(update.switches?.additionalProperties == [event.rawValue: true])
     }
 
     @Test("quiet hours turned on send the phone's zone only while the server has none")

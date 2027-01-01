@@ -8,11 +8,14 @@ import SwiftUI
 /// the quiet hours line, whose German zone broke mid-word (D487).
 struct NotifyChoices: View {
     @Environment(\.locale) private var locale
-    @Binding var mode: NotifyMode
+    /// The preset with the check.
+    let mode: NotifyMode
     @Binding var quietHoursEnabled: Bool
     /// "22:00 to 7:00, United Kingdom Time".
     let quietHoursDetail: String
     let isEnabled: Bool
+    /// The person tapped a preset, the checked one too.
+    let choose: (NotifyMode) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,7 +52,7 @@ struct NotifyChoices: View {
         let isSelected = choice == mode
 
         return Button {
-            mode = choice
+            choose(choice)
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: "checkmark")

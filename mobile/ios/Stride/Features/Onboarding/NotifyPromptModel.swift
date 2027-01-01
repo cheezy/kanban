@@ -3,23 +3,30 @@ import Observation
 import StrideKit
 
 /// The Turn on notifications prompt, shown once after the first sign-in
-/// (design 6.2). It offers the two presets, Decisions only first and chosen,
-/// and quiet hours, read from the person's settings on the server.
+/// (design 6.2). It offers the two presets, Decisions only first, with the
+/// one the server's switches match chosen, and quiet hours, read from the
+/// person's settings on the server.
 ///
 /// Turn on asks iOS for permission and, once it is given, for the device's
 /// push token, which `PushRegistration` sends to the server; then it saves the
 /// choices through `PUT /api/me/notification_settings`, with the device's
-/// time zone only when the server holds none. A refused permission still
-/// saves them, for when the person allows notifications in iOS Settings.
+/// time zone only when the server holds none. A preset the person tapped is
+/// sent with every switch it sets (`NotifyMode`); while they tapped none, no
+/// mode and no switch is sent, so switches they set on the web stay. A
+/// refused permission still saves the choices, for when the person allows
+/// notifications in iOS Settings.
 /// Not now saves nothing. Either answer closes the prompt for good.
 @MainActor
 @Observable
 final class NotifyPromptModel {
-    var mode: NotifyMode = .decisions {
-        didSet { touched = true }
-    }
+    /// The preset the person tapped, nil until they tap one.
+    private var chosenMode: NotifyMode?
+    /// The preset the server's switches match, as Settings and the web page
+    /// show it, or the mode it stored when they match neither, since the
+    /// prompt has no Custom line. Decisions only until it answers.
+    private var serverMode: NotifyMode = .decisions
     var quietHoursEnabled = true {
-        didSet { touched = true }
+        didSet { quietHoursTouched = true }
     }
     private(set) var isSaving = false
     /// The last save failed, so the prompt stays and says so.
@@ -42,8 +49,8 @@ final class NotifyPromptModel {
     /// Whether the person who opened the prompt is still signed in.
     @ObservationIgnored private let isSignedIn: () -> Bool
     @ObservationIgnored private let done: () -> Void
-    /// The person changed a choice, so a later answer leaves the choices.
-    @ObservationIgnored private var touched = false
+    /// The person turned the switch, so a later answer leaves it.
+    @ObservationIgnored private var quietHoursTouched = false
 
     init(
         api: (any StrideAPI)?,
@@ -64,6 +71,9 @@ final class NotifyPromptModel {
     // MARK: What the prompt shows
 
     let samples = NotifySample.all
+
+    /// The preset with the check: the one tapped, or the server's until then.
+    var mode: NotifyMode { chosenMode ?? serverMode }
 
     /// Turn on and Not now wait while a save is on its way.
     var canAnswer: Bool { isSaving == false }
@@ -94,20 +104,28 @@ final class NotifyPromptModel {
 
     // MARK: Answers
 
-    /// Reads the person's settings, so the prompt shows their quiet hours and
-    /// zone. A failure keeps the defaults, which Turn on still saves.
+    /// The person tapped `mode`'s row. Tapping the checked one counts too:
+    /// it asks for that preset, whatever the switches are now.
+    func choose(_ mode: NotifyMode) {
+        chosenMode = mode
+    }
+
+    /// Reads the person's settings, so the prompt shows their preset, quiet
+    /// hours and zone. A failure leaves the defaults showing, and Turn on then
+    /// reads the settings again before it saves.
     func load() async {
         guard let api, let settings = await Self.settings(using: api) else { return }
 
         quietStart = settings.quietStart
         quietEnd = settings.quietEnd
         storedZone = settings.timeZone
+        let values = SettingsValues(settings)
+        serverMode = values.matchingMode ?? values.mode
         settingsRead = true
-        guard touched == false else { return }
+        guard quietHoursTouched == false else { return }
 
-        mode = NotifyMode(stored: settings.mode.value1?.rawValue ?? settings.mode.value2 ?? "")
         quietHoursEnabled = settings.quietHoursEnabled
-        touched = false
+        quietHoursTouched = false
     }
 
     /// Asks permission, asks for the token once it is given, and saves the
@@ -159,7 +177,8 @@ final class NotifyPromptModel {
         guard settingsRead, isSignedIn() else { return false }
 
         let update = Components.Schemas.NotificationSettingsUpdate(
-            mode: mode.payload,
+            mode: chosenMode?.payload,
+            switches: chosenMode?.preset.payload,
             quietHoursEnabled: quietHoursEnabled,
             // Quiet hours are refused while the server holds no zone.
             timeZone: storedZone == nil ? deviceZone.identifier : nil

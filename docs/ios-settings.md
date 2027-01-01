@@ -20,11 +20,14 @@ and `SettingsView` shows it, top to bottom:
 - **Notify me**: the server's two presets, **Only when it blocks something**
   (`decisions`) and **Every event** (`every`), and a **Custom** line, not a
   choice, when the switches follow neither preset.
-- **Decisions and Updates**: the nine switches, one per push event, each with
+- **Decisions and Updates**: the eleven switches, one per push event, each with
   its status dot and a line saying when it fires. Decisions are
   `review_requested`, `task_unclaimed`, `claim_expired` and
   `after_goal_failed`; Updates are `task_reviewed`, `goal_completed`,
-  `target_status_changed`, `mentioned` and `agent_waiting`.
+  `target_status_changed`, `mentioned`, `agent_waiting`, `agent_hook_failed`
+  (**Hook failed**) and `agent_silent` (**Agent silent**), the last two since
+  1.1 (W3454). An answer without those two, from an older server or a copy
+  cached before the update, reads them as off.
 - **Quiet hours**: the switch, with the times and the zone's name under it
   ("22:00 to 7:00, United Kingdom Time"), then a line on what quiet hours hold
   (W2970): updates held in quiet hours arrive when quiet hours end, and
@@ -81,10 +84,16 @@ answer with every change still on its way applied, so two quick taps never
 undo each other.
 
 - **A preset presets the switches.** Choosing a mode sends the mode with
-  all nine of its preset's switches, since the server changes no switch
-  when the mode is the one it already holds; the sheet shows the preset at
-  once. A switch changed after that sends only that switch, and the Custom
-  line shows. `PushSwitchSet` holds the switches as the server names them.
+  all eleven of its preset's switches. The server changes no switch when the
+  mode is the one it already holds, and never changes `agent_hook_failed` or
+  `agent_silent` by a mode alone, so the app names them: **Every event** turns
+  both on and **Only when it blocks something** turns both off, as on the web.
+  The sheet shows the preset at once. A switch changed after that sends only
+  that switch, and the Custom line shows. The mode shown is the one whose
+  preset the eleven switches match, never the stored mode alone, so the app
+  and the web page read one answer the same way: somebody who chose **Every
+  event** in 1.0 sees Custom until the two are on. `PushSwitchSet` holds the
+  switches as the server names them.
 - **Quiet hours keep their zone.** The times are clock times in the zone the
   server holds, not the phone's: a phone in another zone shows and picks them
   in that zone (`ClockTime`). Turning quiet hours on while the server holds no

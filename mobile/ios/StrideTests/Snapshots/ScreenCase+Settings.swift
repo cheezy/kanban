@@ -11,6 +11,12 @@ extension ScreenCase {
         ScreenCase("Settings", "settings", pad: .column(640), inGerman: true) {
             await settingsScreen(ScreenFixtures.api) { $0.state == .settings }
         },
+        ScreenCase("Settings", "every event", pad: .column(640), inGerman: true) {
+            let server = SettingsFixtureServer(try NamedOnlyPair.bothOn.settings(mode: .every))
+            return await settingsScreen(FixtureAPI(answering: { server.answer($0) }).client) {
+                $0.state == .settings && $0.isChosen(.every) && $0.switches[.agentSilent]
+            }
+        },
         ScreenCase("Settings", "never asked for notifications", pad: .column(640), inGerman: true) {
             let neverAsked = RecordingPushAuthorizing(current: .neverAsked, answer: .allowed)
             return await settingsScreen(ScreenFixtures.api, authorizer: neverAsked) {

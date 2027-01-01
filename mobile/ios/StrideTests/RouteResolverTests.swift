@@ -53,6 +53,8 @@ struct RouteResolverTests {
                 .screen(.task(TaskTarget(taskID: 4812, boardID: 55, opensAtComments: true)), on: .boards)
             ),
             (["kind": "agent_waiting", "route": "agents", "task_id": "4812", "board_id": "55"], .agents(.agents)),
+            (["kind": "agent_hook_failed", "route": "agents", "task_id": "4812", "board_id": "55"], .agents(.agents)),
+            (["kind": "agent_silent", "route": "agents", "task_id": "4812", "board_id": "55"], .agents(.agents)),
             (["kind": "quiet_hours_summary", "route": "now"], .now(focus: nil)),
         ]
     )

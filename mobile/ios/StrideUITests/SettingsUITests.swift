@@ -1,9 +1,10 @@
 import XCTest
 
 /// The Settings sheet the avatar opens (W2814): the person, Notify me, the
-/// nine switches, quiet hours in their zone, this device and Sign out. The
+/// eleven switches, quiet hours in their zone, this device and Sign out. The
 /// stub's settings are Decisions only with Mentioned on as well, so Custom
-/// shows, and quiet hours run 22:00 to 7:00 in London; the stub keeps each
+/// shows, with Hook failed and Agent silent left out as an older server does,
+/// and quiet hours run 22:00 to 7:00 in London; the stub keeps each
 /// change the sheet saves (`SettingsFixtureServer`).
 final class SettingsUITests: XCTestCase {
     /// At the largest text in German everything reads in German, and the
@@ -172,6 +173,36 @@ final class SettingsUITests: XCTestCase {
         let reopened = openSettingsByTaps(in: app)
         XCTAssertEqual(switchValue("task_reviewed", in: reopened), "0", "the switch was not saved")
         XCTAssertEqual(switchValue("goal_completed", in: reopened), "1", "the preset was not saved")
+    }
+
+    /// Agent silent, off in an answer that leaves it out, turns on with a
+    /// tap, is saved alone and is still on when the sheet reads the settings
+    /// again; Every event then turns Hook failed on with it.
+    @MainActor
+    func testSwitchingAgentSilentOnIsSentAndShownAfterAReload() {
+        let app = launchIntoSettings()
+        let silent = app.switches["settings-switch-agent_silent"]
+        XCTAssertTrue(silent.waitForExistence(timeout: 10), "no Agent silent switch")
+        XCTAssertEqual(silent.label, "Agent silent, An agent you follow stops sending signals while working on a task")
+        XCTAssertEqual(silent.value as? String, "0", "a switch the answer leaves out is on")
+        XCTAssertEqual(switchValue("agent_hook_failed", in: app), "0")
+
+        let part = app.scroll(silent, intoAuditedPartOf: app.sheetScrollView)
+        XCTAssertTrue(part.contains(silent.frame), "the row \(silent.frame) is not in the shown part \(part)")
+        silent.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitFor(silent, value: "1", timeout: 10), "the switch did not turn on")
+
+        closeSettings(app)
+        let reopened = openSettingsByTaps(in: app)
+        XCTAssertEqual(switchValue("agent_silent", in: reopened), "1", "the switch was not saved")
+        XCTAssertEqual(switchValue("agent_hook_failed", in: reopened), "0", "saving one switch turned on the other")
+
+        reopened.buttons.matching(identifier: "settings-mode").element(boundBy: 1).tap()
+        XCTAssertTrue(
+            waitFor(reopened.switches["settings-switch-agent_hook_failed"], value: "1", timeout: 10),
+            "Every event left Hook failed off"
+        )
+        XCTAssertFalse(reopened.descendants(matching: .any)["settings-custom"].exists, "Custom shows for a preset")
     }
 
     /// A zone found by search becomes the one quiet hours follow.

@@ -33,7 +33,7 @@ The contract, the screens and the rules are in [§21.1 of the Phase 1 design](NA
 - **A fifth state.** The server also knows an agent that waits for its user (`waiting_for_you`). It is proposed as a state beside Active, Quiet, Silent and Failed ([decision 3](#102-proposed)), and W3440 adds it to §21.1 with the fields it sends.
 - **The row order is the server's.** `Kanban.Agents.Wall.order_agents/1` puts agents in this order: waiting for you, failed, silent, waiting for review, in Doing, between tasks, idle. The apps keep that order. When an app ages a row to Silent by itself, it moves the row to the silent ones.
 - **Quiet ends when the agent is heard again.** The apps move an agent from Active to Quiet to Silent on their own clock. §21.1 asks for a push when a heartbeat ends Quiet, and the server sends it since W3441: a heartbeat that comes more than the Quiet limit after the one before it pushes, within five seconds. Heartbeats closer together than the limit still push nothing, so an app that counts from the last signal it was sent can draw a working agent Quiet. W3458 and W3475 have to allow for that, for example by reading the list again before a row turns Quiet, as the web page does.
-- **The two pushes get their switches.** `agent_hook_failed` and `agent_silent` can only be turned on from the web today. W3454 and W3472 add a switch for each, and a tap that opens Agents.
+- **The two pushes get their switches.** `agent_hook_failed` and `agent_silent` could only be turned on from the web. W3454 gave the iPhone and iPad app a switch for each, and a tap that opens Agents; W3472 does the same for Android.
 
 A failed hook is shown by name only. The command and its output never leave through the API.
 
