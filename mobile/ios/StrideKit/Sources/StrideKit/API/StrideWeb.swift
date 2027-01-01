@@ -11,9 +11,36 @@ public enum StrideWeb {
     /// The Devices section of the web's settings, where the person signs out
     /// their other devices. The associated domains claim no settings page, so
     /// it needs no `web=1`.
-    public static let devices = StrideClient.serverURL
-        .appending(path: "users/settings")
-        .appending(queryItems: [URLQueryItem(name: "section", value: "devices")])
+    public static let devices = devicesPage(on: StrideClient.serverURL)
+    /// The privacy policy. The associated domains do not claim it either, so
+    /// it needs no `web=1`.
+    public static let privacyPolicy = privacyPolicyPage(on: StrideClient.serverURL)
+    /// The privacy policy's section on deleting an account, which leads on to
+    /// the web's Delete account.
+    public static let accountDeletion = accountDeletionPage(on: StrideClient.serverURL)
+
+    /// The page `devices` opens, on `server`.
+    static func devicesPage(on server: URL) -> URL {
+        server
+            .appending(path: "users/settings")
+            .appending(queryItems: [URLQueryItem(name: "section", value: "devices")])
+    }
+
+    /// The page `privacyPolicy` opens, on `server`.
+    static func privacyPolicyPage(on server: URL) -> URL {
+        server.appending(path: "privacy")
+    }
+
+    /// The page `accountDeletion` opens, on `server`. The section's anchor is
+    /// the `id` `KanbanWeb.PrivacyMobileApps` gives it. It is set as the
+    /// address's fragment, since a path would escape its `#`.
+    static func accountDeletionPage(on server: URL) -> URL {
+        let policy = privacyPolicyPage(on: server)
+        var components = URLComponents(url: policy, resolvingAgainstBaseURL: true)
+        components?.fragment = "privacy-account-deletion"
+
+        return components?.url ?? policy
+    }
 
     /// The web's Review page with the task `taskID` selected, where a change
     /// too large to approve on a phone is approved.

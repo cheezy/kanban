@@ -3,9 +3,10 @@ import SwiftUI
 
 /// The Settings sheet the avatar opens (design 6.12 and 7.9, the
 /// Settings artboard): the person, Notify me, the eleven switches, quiet
-/// hours with iOS's own permission under them, this device and Sign out.
-/// Close and the title sit in the sheet's content, not a navigation bar, as
-/// on the other sheets.
+/// hours with iOS's own permission under them, this device and Sign out, and
+/// the links to the web's privacy policy and account deletion. Close and the
+/// title sit in the sheet's content, not a navigation bar, as on the other
+/// sheets.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -50,6 +51,7 @@ struct SettingsView: View {
                     isConfirmingSignOutInAlert: $model.isConfirmingSignOutInAlert,
                     signOut: { Task { await model.signOut() } }
                 )
+                accountLinks
                 Text(.settingsFollowsIos)
                     .textStyle(.footnote)
                     .foregroundStyle(ColorToken.ink2.color)
@@ -110,6 +112,16 @@ struct SettingsView: View {
             .buttonStyle(NavButtonStyle())
             .disabled(model.isSigningOut)
             .accessibilityIdentifier("settings-close")
+    }
+
+    /// The Account group, which shows whatever `content` does.
+    private var accountLinks: some View {
+        SettingsGroup(.settingsAccount, identifier: "settings-account-links") {
+            ForEach(Array(model.accountLinks.enumerated()), id: \.offset) { index, link in
+                if index > 0 { SettingsDivider() }
+                SettingsLinkRow(title: link.title, url: link.url, identifier: link.identifier)
+            }
+        }
     }
 
     // MARK: What shows below the person

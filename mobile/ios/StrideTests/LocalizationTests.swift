@@ -78,13 +78,42 @@ struct LocalizationTests {
         let language = Locale(identifier: locale)
         for event in [PushEvent.agentHookFailed, .agentSilent] {
             for (text, style) in [(event.title, StrideTextStyle.body), (event.detail, .footnote)] {
-                let measure = style.measurer(at: .accessibilityExtraExtraExtraLarge)
-                let marked = Hyphenation.marked(text.resolved(in: language), locale: language, width: width, measure: measure)
-                let pieces = marked.split { $0.isWhitespace || $0 == "-" || $0 == Hyphenation.softHyphen }
-                for piece in pieces {
-                    #expect(measure(String(piece)) <= width, "\(piece) in \(locale) runs past \(width) points")
-                }
+                Self.expectWordsFit(text, style: style, in: language, width: width)
             }
+        }
+    }
+
+    /// The widths a Settings link row leaves its title beside its arrow at
+    /// the largest text, a little under what a 390-point phone and a
+    /// 320-point window give it.
+    @Test(
+        "every word of the account's links fits its line at the largest text, or breaks with a hyphen",
+        arguments: ["de", "en", "es", "fr", "pt"], [260.0, 190.0]
+    )
+    func accountLinkWordsFit(locale: String, width: Double) {
+        for link in SettingsAccountLink.allCases {
+            Self.expectWordsFit(link.title, style: .body, in: Locale(identifier: locale), width: width)
+        }
+    }
+
+    /// Each word of `text`, or each part a hyphen leaves of it, is no wider
+    /// than `width` at the largest text.
+    private static func expectWordsFit(
+        _ text: LocalizedStringResource,
+        style: StrideTextStyle,
+        in language: Locale,
+        width: Double,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        let measure = style.measurer(at: .accessibilityExtraExtraExtraLarge)
+        let marked = Hyphenation.marked(text.resolved(in: language), locale: language, width: width, measure: measure)
+        let pieces = marked.split { $0.isWhitespace || $0 == "-" || $0 == Hyphenation.softHyphen }
+        for piece in pieces {
+            #expect(
+                measure(String(piece)) <= width,
+                "\(piece) in \(language.identifier) runs past \(width) points",
+                sourceLocation: sourceLocation
+            )
         }
     }
 

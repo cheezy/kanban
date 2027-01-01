@@ -244,7 +244,7 @@ So `completed_at` is never earlier than `reviewed_at`, the difference is zero or
 | **Boards** | One board, one column at a time; promote Backlog to Ready. |
 | **Agents** | Who is on what, each goal's progress, and the status of targets, goals and tasks ([§6.16](#616-targets-status-at-a-glance)). |
 | **New task** | Quick capture. On iOS it's a top-corner button; on Android it's an extended floating button. |
-| **Settings** | Opened from the avatar on Now: notifications, this device and sign-out. |
+| **Settings** | Opened from the avatar on Now: notifications, this device, sign-out, and the links to the privacy policy and to deleting the account. |
 
 The analysis proposed four tabs: Now, Agents, Boards and Me. The design puts **Review** in Me's place. Review is the screen Phase 1 is built around, so it gets one tap. Settings is used rarely, so it moved to the avatar. **This document follows the design.**
 
@@ -479,6 +479,7 @@ A biometric check on its own happens only in the app. A compromised app could sk
 - **Quiet hours:** a switch, a time range and the time zone they follow, `user_push_settings.time_zone`. It starts as the first device's zone; changing the phone's zone doesn't move it.
 - **The system setting for sounds:** "Sounds and banners in iOS Settings", or on Android "Sound and vibration for each event in Android settings", which opens the app's notification settings.
 - **This device:** "iPhone 15" or "Pixel 8", and **Sign out of this device**, which revokes the device on the server and wipes the cache.
+- **Your account:** links to the privacy policy and to deleting the account on the web, on Android from 1.0 and on the iPhone and iPad from 1.1 (W3456).
 - **Language and theme:** "Language and light or dark follow your iOS settings" (Android on Android).
 - **A link to manage other devices** opens the web settings page.
 - **Behind it:**

@@ -1,11 +1,12 @@
 import XCTest
 
 /// The Settings sheet the avatar opens (W2814): the person, Notify me, the
-/// eleven switches, quiet hours in their zone, this device and Sign out. The
-/// stub's settings are Decisions only with Mentioned on as well, so Custom
-/// shows, with Hook failed and Agent silent left out as an older server does,
-/// and quiet hours run 22:00 to 7:00 in London; the stub keeps each
-/// change the sheet saves (`SettingsFixtureServer`).
+/// eleven switches, quiet hours in their zone, this device and Sign out, and
+/// the account's links to the web. The stub's settings are Decisions only with
+/// Mentioned on as well, so Custom shows, with Hook failed and Agent silent
+/// left out as an older server does, and quiet hours run 22:00 to 7:00 in
+/// London; the stub keeps each change the sheet saves
+/// (`SettingsFixtureServer`).
 final class SettingsUITests: XCTestCase {
     /// At the largest text in German everything reads in German, and the
     /// audit passes at the top and, a third of the sheet at a time, down to
@@ -23,6 +24,8 @@ final class SettingsUITests: XCTestCase {
                 self.ignoringKnownIssues($0)
             }
         XCTAssertEqual(signOut.label, "Von diesem Gerät abmelden")
+        XCTAssertEqual(app.links["settings-privacy-policy"].label, "Datenschutzerklärung")
+        XCTAssertEqual(app.links["settings-delete-account"].label, "Ihr Konto löschen")
         // VoiceOver reads a title without the soft hyphens that let a word
         // too wide for its row break. "Benutzerdefiniert" holds one on the
         // iPhone 18 Pro too, where reading the drawn text failed the first
@@ -250,7 +253,8 @@ final class SettingsUITests: XCTestCase {
 
     /// Settings that cannot be read say so and can be tried again; offline
     /// with nothing saved, and on a plan without the app's notifications,
-    /// the sheet says that instead. Sign out shows in each.
+    /// the sheet says that instead. Sign out and the account's links show in
+    /// each.
     @MainActor
     func testTheStatesTheFixturesNeverReach() throws {
         let states = [
@@ -268,6 +272,30 @@ final class SettingsUITests: XCTestCase {
             XCTAssertTrue(app.buttons["settings-sign-out"].exists, "no Sign out when \(state)")
             if state == "fail" { XCTAssertTrue(app.buttons["settings-retry"].isEnabled, "Try again is off") }
             try app.auditAccessibility { self.ignoringKnownIssues($0) }
+            assertAccountLinks(in: app, when: state)
+        }
+    }
+
+    /// The privacy policy and the way to delete the account are links, as
+    /// VoiceOver reads them, and each opens the browser.
+    @MainActor
+    func testTheAccountLinksOpenTheBrowser() {
+        let app = launchIntoSettings()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        addTeardownBlock { @MainActor in safari.terminate() }
+
+        for (identifier, label) in Self.accountLinks {
+            let link = app.links[identifier]
+            app.scroll(untilHittable: link)
+            XCTAssertEqual(link.label, label)
+            XCTAssertGreaterThanOrEqual(link.frame.height, 44, "\(label) is too low to tap")
+            link.tap()
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "\(label) did not open the browser")
+
+            // Closed, so the next link has to open it again.
+            safari.terminate()
+            app.activate()
+            XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "\(label) closed Settings")
         }
     }
 
@@ -292,6 +320,7 @@ final class SettingsUITests: XCTestCase {
             try app.auditScrolling(downTo: app.staticTexts["settings-foot"], inScrollViewTitled: "sheet-title") {
                 self.ignoringKnownIssues($0)
             }
+            assertAccountLinks(in: app, when: "offline with the settings saved")
         }
     }
 
@@ -410,6 +439,25 @@ final class SettingsUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// The Account group's links, by identifier, and how each reads.
+    private static let accountLinks = [
+        ("settings-privacy-policy", "Privacy Policy"),
+        ("settings-delete-account", "Delete your account"),
+    ]
+
+    /// Both of the Account group's links can be reached and tapped, as they
+    /// can in every state of the sheet.
+    @MainActor
+    private func assertAccountLinks(in app: XCUIApplication, when state: String) {
+        for (identifier, label) in Self.accountLinks {
+            let link = app.links[identifier]
+            app.scroll(untilHittable: link)
+            XCTAssertTrue(link.isHittable, "\(label) cannot be reached when \(state)")
+            XCTAssertTrue(link.isEnabled, "\(label) is off when \(state)")
+            XCTAssertEqual(link.label, label)
+        }
+    }
 
     /// Opens Settings from the avatar, or on an iPad from the sidebar's
     /// Settings row.

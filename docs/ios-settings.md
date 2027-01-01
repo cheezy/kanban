@@ -2,12 +2,14 @@
 
 This document is for contributors who work on the native iOS and iPadOS app in
 `mobile/ios`. It describes the Settings sheet the person's avatar opens: the
-notification settings, quiet hours and their zone, and **Sign out of this
-device**. The server's side is in
+notification settings, quiet hours and their zone, **Sign out of this
+device**, and the links to the privacy policy and to deleting the account. The
+server's side is in
 [Notification settings](api/me_notification_settings.md) and
 [The device routes](api/me_devices.md); the sheet is sections 6.12 and 7.9 of
 the [Phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)
-(`Settings.dc.html` in the design artifact).
+(`Settings.dc.html` in the design artifact, and `SettingsV11.dc.html` for what
+1.1 adds).
 
 ## What the sheet shows
 
@@ -39,6 +41,12 @@ and `SettingsView` shows it, top to bottom:
   with "your admin can sign it out" for a member of an Organization who is
   not its admin),
   **Sign out of this device**, and a link to the web's device list.
+- **Account** (from version 1.1, W3456): **Privacy Policy** opens the web's
+  `/privacy`, and **Delete your account** opens its section on deleting an
+  account (`/privacy#privacy-account-deletion`), which leads on to the web's
+  Delete account. The app deletes nothing itself. Both open in the browser,
+  and VoiceOver reads each as a link, as it does the links to the web's device
+  list and to iOS Settings.
 - A last line saying the language and appearance follow iOS.
 
 At the accessibility text sizes a chosen mode's check goes above its text,
@@ -119,7 +127,10 @@ device is online again, and a line says so; the model reads the settings again
 when the connection comes back. Offline with nothing saved, the sheet says so.
 A read that fails with nothing to show offers **Try again**. A 403 for a plan
 without the app's notifications shows the plan line in place of the settings.
-Sign out shows in every state.
+Sign out and the two links under **Account** show in every state, and the links
+are never off: `SettingsModel.accountLinks` lists them whatever the state is,
+and `StrideWeb` builds their addresses from the app's one server, never from an
+answer.
 
 While nothing can change, the rows are drawn with their text in `ink-3`
 (`SettingsRowText`, `SettingsRowButtonStyle`), never faded: a faded row's
@@ -191,21 +202,26 @@ tapping (W3013).
 
 `SettingsModelTests` covers the presets, a switch that differs from its preset,
 a save that fails or is refused, quiet hours in their zone, the offline and
-plan states, which row carries the check, the web's device link, the row for
-iOS's permission and what turning on asks and leaves alone, and Sign out
-revoking, stopping pushes and wiping, whether the server takes both calls,
-refuses the revoke or refuses both, offline and with a Keychain that refuses,
-after which a new change is still sent. `NotifyPromptModelTests` covers the
-next sign-in asking iOS for a token again after a Sign out.
-`NotificationAccessTests` covers the permission's edge cases: each iOS status,
-reads and asks that overlap, a change made in iOS Settings, a question iOS
-could not show and a sign-out while iOS asks. `SettingsValueTests` covers the clock times, the
-presets, the payloads and the zone search. `SettingsUITests` audits the sheet
-in both appearances and at the largest text in German, and covers a mode and a
-switch saving, the zone search, the stub states, the offline sheet with its
-rows off in both appearances, Turn on notifications becoming the link, in both
-appearances, in German at the largest text and after Not now by taps, and Sign
-out with Cancel and with its confirmation.
+plan states, which row carries the check, the web's device link, the Account
+group's links in every state and every language, the row for iOS's permission
+and what turning on asks and leaves alone, and Sign out revoking, stopping
+pushes and wiping, whether the server takes both calls, refuses the revoke or
+refuses both, offline and with a Keychain that refuses, after which a new
+change is still sent. `NotifyPromptModelTests` covers the next sign-in asking
+iOS for a token again after a Sign out. `NotificationAccessTests` covers the
+permission's edge cases: each iOS status, reads and asks that overlap, a change
+made in iOS Settings, a question iOS could not show and a sign-out while iOS
+asks. `SettingsValueTests` covers the clock times, the presets, the payloads
+and the zone search. `StrideWebTests` covers the links' addresses: the anchor,
+a trailing slash, a server with a path and a local server. `LocalizationTests`
+measures that each word of the two links fits its row at the largest text or
+breaks with a hyphen. `SettingsUITests` audits the sheet in both appearances
+and at the largest text in German, and covers a mode and a switch saving, the
+zone search, the stub states, each with the Account group's links, those links
+opening the browser, the offline sheet with its rows off in both appearances,
+Turn on notifications becoming the link, in both appearances, in German at the
+largest text and after Not now by taps, and Sign out with Cancel and with its
+confirmation.
 
 ## Where each part lives
 
@@ -215,6 +231,7 @@ out with Cancel and with its confirmation.
 | The values, changes and notices | `SettingsValues.swift`, `SettingsChange.swift`, `SettingsNotice.swift`, `PushSwitchSet.swift`, `PushEvent.swift`, `ClockTime.swift` |
 | iOS's permission and its row | `NotificationAccess.swift`, `NotificationAccessRow.swift`, `SettingsNotificationAccessRow.swift`, `SettingsActionRow.swift` |
 | Sign out | `Stride/Features/Settings/DeviceSignOut.swift` |
+| The Account group's links and their addresses | `SettingsAccountLink.swift`, `StrideKit/Sources/StrideKit/API/StrideWeb.swift` |
 | The sheet and its rows | `SettingsView.swift` and the views beside it |
 | The Time zone list | `TimeZonePicker.swift`, `TimeZoneSearch.swift` |
 | The cache keys | `StrideKit/Sources/StrideKit/Cache/CacheKey.swift` |

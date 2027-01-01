@@ -362,18 +362,23 @@ struct SettingsModelTests {
         #expect(heard.bodies(of: Self.settingsID).isEmpty)
     }
 
-    @Test("a plan without the app shows the plan line and changes nothing")
-    func planRequired() async throws {
+    /// A model whose settings the server refuses, for the plan lacks the app.
+    private static func planRequiredModel() throws -> SettingsModel {
         // The PlanRequired schema needs all three fields, or the body fails to
         // decode and reads as a plain failure.
         let plan = try JSONSerialization.data(
             withJSONObject: ["error": "plan_required", "feature": "mobile_app", "message": "Upgrade to use the app."]
         )
-        let model = try Self.model(
+        return try model(
             server: try SettingsFixtureServer(),
             status: { $0 == Operations.GetMyNotificationSettings.id ? 403 : nil },
             replacing: [Operations.GetMyNotificationSettings.id: plan]
         )
+    }
+
+    @Test("a plan without the app shows the plan line and changes nothing")
+    func planRequired() async throws {
+        let model = try Self.planRequiredModel()
         await model.load()
 
         #expect(model.state == .planRequired)
@@ -442,6 +447,90 @@ struct SettingsModelTests {
         let model = try Self.model(server: try SettingsFixtureServer())
 
         #expect(model.devicesURL == StrideWeb.devices)
+    }
+
+    // MARK: The account group
+
+    /// The model has the group's two rows, each opening its page.
+    private static func expectAccountGroup(of model: SettingsModel, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(model.accountLinks == [.privacyPolicy, .deleteAccount], sourceLocation: sourceLocation)
+        #expect(
+            model.accountLinks.map(\.url.absoluteString) == [
+                "https://www.stridelikeaboss.com/privacy",
+                "https://www.stridelikeaboss.com/privacy#privacy-account-deletion",
+            ],
+            sourceLocation: sourceLocation
+        )
+    }
+
+    @Test("the account group is there before and after the settings load")
+    func accountGroupLoaded() async throws {
+        let model = try Self.model(server: try SettingsFixtureServer())
+        try #require(model.state == .loading)
+        Self.expectAccountGroup(of: model)
+
+        await model.load()
+
+        try #require(model.state == .settings)
+        Self.expectAccountGroup(of: model)
+    }
+
+    @Test("the account group is there after a failed load")
+    func accountGroupAfterFailedLoad() async throws {
+        let model = try Self.model(server: try SettingsFixtureServer(), unreachable: [Operations.GetMyNotificationSettings.id])
+
+        await model.load()
+
+        try #require(model.state == .failed)
+        Self.expectAccountGroup(of: model)
+    }
+
+    @Test("the account group is there after both reads fail")
+    func accountGroupAfterBothReadsFail() async throws {
+        let model = try Self.model(
+            server: try SettingsFixtureServer(),
+            unreachable: [Operations.GetMyNotificationSettings.id, Operations.GetMe.id]
+        )
+
+        await model.load()
+
+        try #require(model.state == .failed)
+        try #require(model.account == nil)
+        Self.expectAccountGroup(of: model)
+    }
+
+    @Test("the account group is there on a plan without the app")
+    func accountGroupPlanRequired() async throws {
+        let model = try Self.planRequiredModel()
+
+        await model.load()
+
+        try #require(model.state == .planRequired)
+        Self.expectAccountGroup(of: model)
+    }
+
+    @Test("the account group is there offline with nothing saved")
+    func accountGroupOffline() async throws {
+        let model = try Self.model(
+            server: try SettingsFixtureServer(),
+            unreachable: [Operations.GetMyNotificationSettings.id, Operations.GetMe.id],
+            connectivity: .offline
+        )
+        await model.load()
+        let watching = Task { await model.observe() }
+        await waitUntil { model.isOnline == false }
+        watching.cancel()
+
+        try #require(model.state == .nothingSaved)
+        Self.expectAccountGroup(of: model)
+    }
+
+    @Test("the account group's rows read in every language", arguments: LocalizationTests.locales.keys.sorted())
+    func accountGroupText(locale: String) throws {
+        let shared = try SharedStrings(LocalizationTests.locales[locale])
+        let titles = SettingsAccountLink.allCases.map { $0.title.resolved(in: Locale(identifier: locale)) }
+
+        #expect(titles == ["settings_privacy_policy", "settings_delete_account"].map { shared.strings[$0] })
     }
 
     // MARK: iOS's permission

@@ -3,8 +3,9 @@ import Observation
 import StrideKit
 
 /// The Settings sheet the avatar opens (design 6.12 and 7.9): the person,
-/// the two presets, the eleven push switches, quiet hours and their zone, and
-/// Sign out of this device.
+/// the two presets, the eleven push switches, quiet hours and their zone,
+/// Sign out of this device, and the links to the privacy policy and to
+/// deleting the account.
 ///
 /// It reads `GET /api/me/notification_settings` and `GET /api/me`, keeps
 /// both in the cache and shows the cached copies with their fetch time while
@@ -157,6 +158,10 @@ final class SettingsModel {
     var devicesURL: URL? {
         StrideWeb.isStridePage(StrideWeb.devices) ? StrideWeb.devices : nil
     }
+
+    /// The Account group's rows, the same in every state: they need neither
+    /// the settings nor a connection to the server.
+    var accountLinks: [SettingsAccountLink] { SettingsAccountLink.allCases }
 
     var signOutLabel: LocalizedStringResource { isSigningOut ? .settingsSigningOut : .settingsSignOut }
 

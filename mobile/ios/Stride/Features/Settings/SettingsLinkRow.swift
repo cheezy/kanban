@@ -26,6 +26,9 @@ struct SettingsLinkRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SettingsRowButtonStyle())
+        // VoiceOver says "link", which leaves the app, not "button".
+        .accessibilityAddTraits(.isLink)
+        .accessibilityRemoveTraits(.isButton)
         .accessibilityIdentifier(identifier)
     }
 }
