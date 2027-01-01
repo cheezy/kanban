@@ -2800,3 +2800,51 @@ msgstr "智能体无信号"
 msgctxt "settings_event_agent_silent_detail"
 msgid "An agent you follow stops sending signals while working on a task"
 msgstr "你关注的智能体在处理任务期间停止发送信号"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_empty"
+msgid "The text was empty. Write what needs to change."
+msgstr "文字为空。请写下需要修改的内容。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_failed"
+msgid "The changes couldn't be sent. Your text is kept. Open it to send it again."
+msgstr "未能发送修改请求。你的文字已保存。请打开后重新发送。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_locked"
+msgid "Open Stride to send your changes."
+msgstr "请打开 Stride 发送你的修改请求。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_offline"
+msgid "There was no connection. Your text is kept. Open it to send it again."
+msgstr "当时没有网络连接。你的文字已保存。请打开后重新发送。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_resubmitted"
+msgid "The agent sent a new version. Open the review to see it."
+msgstr "智能体发送了新版本。请打开审查查看。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_signed_out"
+msgid "Your sign-in changed after this review arrived, so your text was not sent."
+msgstr "此审查到达后你的登录已更改，因此你的文字未发送。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_title"
+msgid "Changes for %{identifier} not sent"
+msgstr "%{identifier} 的修改请求未发送"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_too_long"
+msgid "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
+msgstr "说明最多 10,000 个字符。你的文字已保存。请打开后缩短。"

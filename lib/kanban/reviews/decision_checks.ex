@@ -21,7 +21,10 @@ defmodule Kanban.Reviews.DecisionChecks do
        the caller's own `:body` check refuses, is `{:bad_request, message}`.
     4. **State.** The review is still pending, and its `review_requested_at`
        matches the one sent: else `{:conflict, :already_decided, task}` or
-       `{:conflict, :resubmitted, task}` with the current task.
+       `{:conflict, :resubmitted, task}` with the current task. A task that
+       stopped waiting with no decision, one moved out of Review for
+       instance, is `:already_decided` too, with a nil or `:pending`
+       `review_status`.
 
   `replayable/2` runs checks 1 and 2 alone, before a stored result is
   replayed for a retried request (`KanbanWeb.API.Me.Idempotent`), so a person

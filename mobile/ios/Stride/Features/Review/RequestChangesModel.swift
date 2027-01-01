@@ -7,10 +7,6 @@ import Observation
 @MainActor
 @Observable
 final class RequestChangesModel: Identifiable {
-    /// The most the notes may hold, counted in Unicode scalars, as the server
-    /// counts codepoints.
-    static let limit = 10_000
-
     let id = UUID()
     /// The task's identifier and title, for the sheet's heading.
     let identifier: String
@@ -18,7 +14,10 @@ final class RequestChangesModel: Identifiable {
     /// Who gets the notes, for the footnote; nil when the review names no agent.
     let agentName: String?
     let findings: [ReviewFinding]
-    var text = ""
+    /// The note typed on the review's notification that this sheet opened with,
+    /// which was not sent from there; nil when the person starts a new one.
+    let reply: KeptReviewNote?
+    var text: String
     private(set) var isSending = false
     /// Why the last send did not go through, shown in the sheet.
     private(set) var problem: RequestChangesProblem?
@@ -33,6 +32,7 @@ final class RequestChangesModel: Identifiable {
         title: String,
         agentName: String?,
         findings: [ReviewFinding],
+        reply: KeptReviewNote? = nil,
         isOffline: @escaping @MainActor () -> Bool,
         isReadingAgain: @escaping @MainActor () -> Bool = { false },
         follow: @escaping @MainActor () async -> Void = {},
@@ -42,6 +42,8 @@ final class RequestChangesModel: Identifiable {
         self.title = title
         self.agentName = agentName
         self.findings = findings
+        self.reply = reply
+        text = reply?.text ?? ""
         offline = isOffline
         reading = isReadingAgain
         self.follow = follow
@@ -51,6 +53,7 @@ final class RequestChangesModel: Identifiable {
     /// The sheet for the review shown.
     convenience init(
         content: ReviewContent,
+        reply: KeptReviewNote? = nil,
         isOffline: @escaping @MainActor () -> Bool,
         isReadingAgain: @escaping @MainActor () -> Bool = { false },
         follow: @escaping @MainActor () async -> Void = {},
@@ -61,6 +64,7 @@ final class RequestChangesModel: Identifiable {
             title: content.title,
             agentName: content.agent?.name,
             findings: content.findings,
+            reply: reply,
             isOffline: isOffline,
             isReadingAgain: isReadingAgain,
             follow: follow,
@@ -77,11 +81,15 @@ final class RequestChangesModel: Identifiable {
 
     var isOffline: Bool { offline() }
 
-    /// The notes hold something visible: the server refuses notes that are
-    /// only spaces, line breaks, control, format or combining characters.
-    var hasText: Bool { notes.unicodeScalars.contains { !Self.isInvisible($0) } }
+    /// The notes hold something visible (`RequestChangesNote`).
+    var hasText: Bool { note.hasText }
 
-    var isTooLong: Bool { notes.unicodeScalars.count > Self.limit }
+    var isTooLong: Bool { note.isTooLong }
+
+    /// The reply this sheet opened with, as the person left it, when the sheet
+    /// closes for another screen before it was sent; nil once the text was
+    /// cleared, and for notes that did not come from a notification.
+    var unsentReply: KeptReviewNote? { hasText ? reply?.edited(to: notes) : nil }
 
     /// Send needs some visible text, no more than the limit, and a connection,
     /// and waits while the notes are on their way or the review, which may
@@ -122,21 +130,7 @@ final class RequestChangesModel: Identifiable {
     }
 
     /// The text without the blank space around it, which is what is sent.
-    var notes: String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    var notes: String { note.text }
 
-    /// The server's blank set: `[\s\p{Z}\p{Cc}\p{Cf}\p{M}]`.
-    private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
-        if scalar.properties.isWhitespace { return true }
-
-        switch scalar.properties.generalCategory {
-        case .spaceSeparator, .lineSeparator, .paragraphSeparator,
-             .control, .format,
-             .nonspacingMark, .spacingMark, .enclosingMark:
-            return true
-        default:
-            return false
-        }
-    }
+    private var note: RequestChangesNote { RequestChangesNote(text) }
 }

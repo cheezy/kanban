@@ -87,6 +87,32 @@ struct LaunchStubTests {
         #expect(model.changesSheet == nil)
     }
 
+    @Test("a stub kept note fills the sheet that opens once the review loads, and only that one")
+    func stubKeptNoteFillsTheSheet() async throws {
+        let router = AppRouter.atLaunch(arguments: Self.signIn + ["-StrideStubOpenReview", "kept"], api: nil)
+        router.follow(.shell)
+
+        let model = router.reviewModel(for: 4812, on: .review)
+        await model.load()
+        let sheet = try #require(model.changesSheet)
+        #expect(sheet.text == "Please add a test for the empty cart.")
+        #expect(sheet.canSend)
+
+        model.changesSheet = nil
+        model.openRequestChanges()
+        #expect(model.changesSheet?.text == "")
+    }
+
+    @Test("a stub Request changes opens an empty sheet")
+    func stubRequestChangesIsEmpty() async throws {
+        let router = AppRouter.atLaunch(arguments: Self.signIn + ["-StrideStubOpenReview", "changes"], api: nil)
+        router.follow(.shell)
+
+        let model = router.reviewModel(for: 4812, on: .review)
+        await model.load()
+        #expect(try #require(model.changesSheet).text == "")
+    }
+
     @Test("a stub Request changes waits through the Sign in screen for the shell")
     func stubRequestChangesWaitsForShell() async {
         let router = AppRouter.atLaunch(arguments: Self.signIn + ["-StrideStubOpenReview", "changes"], api: nil)
@@ -206,7 +232,7 @@ struct LaunchStubTests {
             statuses: [Operations.GetMyReview.id: 404]
         )
         let model = ReviewModel(taskID: 4812, api: api.client)
-        model.opensRequestChangesOnLoad = true
+        model.askForRequestChanges()
 
         await model.load()
         #expect(model.state == .unavailable)
@@ -217,7 +243,7 @@ struct LaunchStubTests {
     @Test("a launch Request changes waits while the review cannot take changes")
     func requestChangesWaitsWhileOffline() async throws {
         let model = ReviewModel(taskID: 4812, api: FixtureAPI().client, connectivity: .offline)
-        model.opensRequestChangesOnLoad = true
+        model.askForRequestChanges()
         let watching = Task { await model.observe() }
         defer { watching.cancel() }
         await waitUntil { model.isOffline }
@@ -234,7 +260,7 @@ struct LaunchStubTests {
         let fails = OSAllocatedUnfairLock(initialState: true)
         let api = FixtureAPI(isOffline: { fails.withLock { $0 } })
         let model = ReviewModel(taskID: 4812, api: api.client)
-        model.opensRequestChangesOnLoad = true
+        model.askForRequestChanges()
 
         await model.load()
         try #require(model.content == nil)

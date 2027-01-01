@@ -19,9 +19,12 @@ defmodule KanbanWeb.API.Me.FallbackController do
       locked panel without matching message text;
     * the app approval's refusals (W2754): `{:bad_request, message}` is
       `400 {"error": "Bad Request", "message": message}`;
-      `{:conflict, kind, task}`, a review decided, resubmitted or (for the
-      challenge) edited since the app loaded it, is `409 {"error":
-      "already_decided" | "resubmitted" | "edited", "message", "review"}` (`ReviewConflict`) with the review's current
+      `{:conflict, kind, task}`, a review decided (or one that stopped waiting
+      with no decision, which the message and a null or `pending`
+      `review_status` say), resubmitted or (for the challenge) edited since
+      the app loaded it, is
+      `409 {"error": "already_decided" | "resubmitted" | "edited",
+      "message", "review"}` (`ReviewConflict`) with the review's current
       state; `{:too_large_for_phone, size, limits}`, on a phone or a tablet, is
       `422 {"error": "too_large_for_phone", "message", "size", "limits",
       "device_limits"}` (`TooLargeForPhone`); `{:signature_rejected, reason}` is `422
@@ -183,7 +186,7 @@ defmodule KanbanWeb.API.Me.FallbackController do
     |> put_status(:conflict)
     |> json(%{
       error: Atom.to_string(kind),
-      message: conflict_message(kind),
+      message: conflict_message(kind, task),
       review: ReviewJSON.review_state(task)
     })
   end
@@ -392,12 +395,18 @@ defmodule KanbanWeb.API.Me.FallbackController do
     |> json(%{error: "Invalid access token"})
   end
 
-  defp conflict_message(:already_decided), do: "This review has already been decided."
+  # A task moved out of Review, or one that no longer needs a review, stopped
+  # waiting though nobody decided it.
+  defp conflict_message(:already_decided, %Task{review_status: status})
+       when status in [nil, :pending],
+       do: "This task is no longer waiting for review."
 
-  defp conflict_message(:resubmitted),
+  defp conflict_message(:already_decided, _task), do: "This review has already been decided."
+
+  defp conflict_message(:resubmitted, _task),
     do: "This task was sent for review again since it was loaded. Review it again."
 
-  defp conflict_message(:edited),
+  defp conflict_message(:edited, _task),
     do: "This task was edited since the review was loaded. Reload the review."
 
   # Zero is the board's Organization, which need not be the reviewer's, saying

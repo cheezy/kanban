@@ -97,22 +97,8 @@ defmodule KanbanWeb.ReviewLive do
   @impl true
   def handle_event("approve", _params, socket) do
     case socket.assigns.selected do
-      nil ->
-        {:noreply, socket}
-
-      %{} = task ->
-        socket.assigns.current_scope
-        |> Reviews.approve_review(task, via: :web)
-        |> case do
-          {:ok, _approved} ->
-            {:noreply,
-             socket
-             |> put_flash(:info, gettext("Approved %{ident}", ident: task.identifier))
-             |> remove_from_queue(task)}
-
-          {:error, _reason} ->
-            {:noreply, put_flash(socket, :error, gettext("Unable to approve task."))}
-        end
+      nil -> {:noreply, socket}
+      %{} = task -> {:noreply, approve(socket, task)}
     end
   end
 
@@ -151,6 +137,23 @@ defmodule KanbanWeb.ReviewLive do
     do_refetch_diff(socket, socket.assigns.selected)
   end
 
+  # --- Approve helpers -------------------------------------------------------
+
+  defp approve(socket, task) do
+    case Reviews.approve_review(socket.assigns.current_scope, task, via: :web) do
+      {:ok, _approved} ->
+        socket
+        |> put_flash(:info, gettext("Approved %{ident}", ident: task.identifier))
+        |> remove_from_queue(task)
+
+      {:error, :resubmitted} ->
+        show_new_version(socket, task)
+
+      {:error, _reason} ->
+        put_flash(socket, :error, gettext("Unable to approve task."))
+    end
+  end
+
   # --- Request-changes helpers ---------------------------------------------
 
   defp do_submit_request_changes(socket, nil, _notes), do: {:noreply, socket}
@@ -167,8 +170,36 @@ defmodule KanbanWeb.ReviewLive do
     socket.assigns.current_scope
     |> Reviews.request_changes_review(task, review_notes: notes, via: :web)
     |> case do
-      {:ok, _updated} -> {:noreply, request_changes_success(socket, task)}
-      {:error, reason} -> {:noreply, socket |> keep_notes(notes) |> refused_flash(reason)}
+      {:ok, _updated} ->
+        {:noreply, request_changes_success(socket, task)}
+
+      {:error, :resubmitted} ->
+        {:noreply, socket |> keep_notes(notes) |> show_new_version(task)}
+
+      {:error, reason} ->
+        {:noreply, socket |> keep_notes(notes) |> refused_flash(reason)}
+    end
+  end
+
+  # The agent sent the task for review again while the page was open, so the
+  # decision was refused. The version that waits now takes its place, with the
+  # form and its notes as they were, and the reviewer decides again.
+  defp show_new_version(socket, %{id: id}) do
+    case Reviews.get_pending_review(socket.assigns.current_scope, id) do
+      {:ok, reloaded} ->
+        socket
+        |> emit_panel_closed_if_open()
+        |> replace_task(reloaded)
+        |> assign(:selected_changed_file, nil)
+        |> put_flash(
+          :error,
+          gettext(
+            "This task was sent for review again, so your decision was not recorded. Check the new version, then decide."
+          )
+        )
+
+      {:error, :not_found} ->
+        no_longer_available_flash(socket)
     end
   end
 
@@ -229,12 +260,18 @@ defmodule KanbanWeb.ReviewLive do
         {:noreply, apply_refetched_task(socket, reloaded)}
 
       {:error, :not_found} ->
-        {:noreply,
-         put_flash(socket, :error, gettext("This task is no longer available for review."))}
+        {:noreply, no_longer_available_flash(socket)}
     end
   end
 
-  defp apply_refetched_task(socket, reloaded) do
+  defp no_longer_available_flash(socket),
+    do: put_flash(socket, :error, gettext("This task is no longer available for review."))
+
+  defp apply_refetched_task(socket, reloaded),
+    do: socket |> replace_task(reloaded) |> refetch_result_flash(reloaded)
+
+  # Puts the task as it is now where the queue and the page held it.
+  defp replace_task(socket, reloaded) do
     new_pending =
       Enum.map(socket.assigns.pending, fn task ->
         if task.id == reloaded.id, do: reloaded, else: task
@@ -245,7 +282,6 @@ defmodule KanbanWeb.ReviewLive do
     |> assign_diff_policy_state()
     |> assign(:selected, reloaded)
     |> ReviewReportPanel.track_view(reloaded)
-    |> refetch_result_flash(reloaded)
   end
 
   defp refetch_result_flash(socket, task) do

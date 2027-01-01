@@ -122,6 +122,40 @@ final class RequestChangesUITests: XCTestCase {
         XCTAssertTrue(requestChanges.wait(for: \.isHittable, toEqual: true, timeout: 10), "Request changes cannot be tapped after Cancel")
     }
 
+    /// A note typed on the review's notification that was not sent opens in the
+    /// sheet, ready to send, and sending it requests the changes. Audited in
+    /// both appearances, each on a fresh launch (W3455).
+    @MainActor
+    func testAKeptNoteFillsTheSheetAndCanBeSent() throws {
+        try forEachAppearance {
+            let app = launchIntoReview(keptNote: true)
+
+            XCTAssertEqual(app.textViews["changes-text"].firstMatch.value as? String, "Please add a test for the empty cart.")
+            XCTAssertTrue(app.buttons["changes-add-patterns"].firstMatch.isEnabled, "the kept note used up the chip")
+            let send = app.buttons["changes-send"].firstMatch
+            XCTAssertTrue(send.isEnabled, "Send is disabled with the kept note")
+            try app.auditAccessibility(ignoringSheetIssues)
+
+            send.tap()
+            let toast = app.descendants(matching: .any)["review-changes-toast"].firstMatch
+            XCTAssertTrue(toast.waitForExistence(timeout: 10), "the kept note was not sent")
+        }
+    }
+
+    /// At the largest text in German the field holds the kept note, and Cancel
+    /// and Send can both be tapped (W3455).
+    @MainActor
+    func testAKeptNoteFitsTheLargestTextInGerman() throws {
+        let app = launchIntoReview(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL", keptNote: true)
+
+        XCTAssertEqual(app.textViews["changes-text"].firstMatch.value as? String, "Please add a test for the empty cart.")
+        XCTAssertTrue(app.buttons["changes-cancel"].firstMatch.isHittable, "Cancel cannot be tapped")
+        let send = app.buttons["changes-send"].firstMatch
+        XCTAssertTrue(send.isHittable, "Send cannot be tapped")
+        XCTAssertTrue(send.isEnabled, "Send is disabled with the kept note")
+        try app.auditAccessibility(ignoringSheetIssues)
+    }
+
     /// When the plan lapsed while the review was open, Send says so with the
     /// locked panel's words and offers the plans, keeps the notes and the
     /// sheet, and requests no changes. Audited in both appearances, each on a

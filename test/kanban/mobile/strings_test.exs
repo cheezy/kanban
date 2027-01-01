@@ -45,7 +45,8 @@ defmodule Kanban.Mobile.StringsTest do
   # names, "Sign out" and "Cancel" read as the web's (W2814). The iPad review
   # workspace's empty detail and its note under Approve are the app's own (W2817),
   # as are the review shortcuts' names in the ⌘ menu and the footer (W2818).
-  # The line on what quiet hours hold is the app's own (W2970).
+  # The line on what quiet hours hold is the app's own (W2970), as are the
+  # notices for a note sent from a review's notification (W3455).
   # The Android app's Update required button names Google Play (W2828).
   # The Android app's Sign in screen names a fingerprint, a face and the
   # screen lock (W2829).
@@ -143,6 +144,8 @@ defmodule Kanban.Mobile.StringsTest do
     notify_sample_now notify_samples_label notify_title notify_promise notify_decisions
     notify_decisions_detail notify_every_detail notify_quiet_hours_detail notify_turn_on
     notify_save_failed notify_quiet_hours_held notify_channel_other
+    notify_reply_title notify_reply_offline notify_reply_failed notify_reply_locked
+    notify_reply_resubmitted notify_reply_empty notify_reply_too_long notify_reply_signed_out
     settings_decisions settings_updates settings_custom_detail settings_time_zone_search
     settings_time_zone_none settings_event_task_unclaimed settings_event_claim_expired
     settings_event_after_goal_failed settings_event_task_reviewed settings_event_mentioned

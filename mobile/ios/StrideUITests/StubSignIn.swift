@@ -85,20 +85,22 @@ extension XCTestCase {
 
     /// Launches the app signed in straight onto the Review queue's first
     /// review (`-StrideStubOpenReview`), and over it its Request changes sheet
-    /// when `requestChanges`, instead of tapping the Review tab, the queue's
-    /// row and the button. Keep one test per screen that gets there by taps,
+    /// when `requestChanges`, or with a note kept from its notification when
+    /// `keptNote` (W3455), instead of tapping the Review tab, the queue's row
+    /// and the button. Keep one test per screen that gets there by taps,
     /// through `openFirstReview` (W3013).
     @MainActor
     func launchIntoReview(
         locale: String = "en",
         textSize: String? = nil,
         arguments: [String] = [],
-        requestChanges: Bool = false
+        requestChanges: Bool = false,
+        keptNote: Bool = false
     ) -> XCUIApplication {
-        let open = ["-StrideStubOpenReview", requestChanges ? "changes" : "review"]
-        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments + open)
+        let state = keptNote ? "kept" : requestChanges ? "changes" : "review"
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments + ["-StrideStubOpenReview", state])
         XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 30), "the review did not open")
-        if requestChanges {
+        if requestChanges || keptNote {
             XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "Request changes did not open")
             // The title shows while the sheet still slides in; a tap then is lost.
             XCTAssertTrue(app.buttons["changes-cancel"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10), "Request changes did not settle")

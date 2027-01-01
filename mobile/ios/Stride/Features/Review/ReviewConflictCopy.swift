@@ -5,6 +5,7 @@ enum ReviewConflictCopy {
     static func message(for conflict: ReviewConflictState) -> LocalizedStringResource {
         switch conflict {
         case .resubmitted: .reviewResubmittedHint
+        case .noLongerWaiting: .reviewUnavailable
         case .alreadyDecided(by: nil, _, _): .reviewDecidedSomeone
         case .alreadyDecided(by: let name?, decision: .approved, _): .reviewDecidedApproved(name: name)
         case .alreadyDecided(by: let name?, decision: .changesRequested, _): .reviewDecidedChanges(name: name)

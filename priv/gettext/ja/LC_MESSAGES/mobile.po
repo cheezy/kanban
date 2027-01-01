@@ -2800,3 +2800,51 @@ msgstr "エージェントの応答なし"
 msgctxt "settings_event_agent_silent_detail"
 msgid "An agent you follow stops sending signals while working on a task"
 msgstr "フォロー中のエージェントがタスクの作業中にシグナルを送らなくなりました"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_empty"
+msgid "The text was empty. Write what needs to change."
+msgstr "内容が空でした。変更が必要な点を入力してください。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_failed"
+msgid "The changes couldn't be sent. Your text is kept. Open it to send it again."
+msgstr "変更依頼を送信できませんでした。入力した内容は保存されています。開いて、もう一度送信してください。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_locked"
+msgid "Open Stride to send your changes."
+msgstr "Stride を開いて、変更依頼を送信してください。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_offline"
+msgid "There was no connection. Your text is kept. Open it to send it again."
+msgstr "接続がありませんでした。入力した内容は保存されています。開いて、もう一度送信してください。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_resubmitted"
+msgid "The agent sent a new version. Open the review to see it."
+msgstr "エージェントが新しいバージョンを送りました。レビューを開いて確認してください。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_signed_out"
+msgid "Your sign-in changed after this review arrived, so your text was not sent."
+msgstr "このレビューが届いた後にサインインが変わったため、入力した内容は送信されませんでした。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_title"
+msgid "Changes for %{identifier} not sent"
+msgstr "%{identifier} の変更依頼は送信されませんでした"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_too_long"
+msgid "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
+msgstr "メモは 10,000 文字までです。入力した内容は保存されています。開いて短くしてください。"

@@ -6,8 +6,10 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
   server's own push texts (`Kanban.Push.PayloadBuilder`), and they, "Every
   event", "Quiet hours" and "Not now" read as the web's translations; the rest
   are the app's own, as are the notifications' Open and Open review actions
-  (design section 6.13, W2812) and the name of Android's notification channel
-  for an event the app does not know (W2855). Add a string here, then run
+  (design section 6.13, W2812), the notices for a note sent from a review's
+  notification that did not go through (W3455) and the name of Android's
+  notification channel for an event the app does not know (W2855). Add a string
+  here, then run
   `MIX_ENV=test mix gettext.extract --merge` and translate it in every locale.
   """
   use Gettext, backend: KanbanWeb.Gettext
@@ -15,7 +17,14 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
   @doc "The English text of the prompt's strings."
   @spec msgids() :: [String.t() | {String.t(), String.t()}]
   def msgids,
-    do: Enum.concat([sample_msgids(), choice_msgids(), action_msgids(), channel_msgids()])
+    do:
+      Enum.concat([
+        sample_msgids(),
+        choice_msgids(),
+        action_msgids(),
+        reply_msgids(),
+        channel_msgids()
+      ])
 
   # The three sample notifications and the text above the choices.
   defp sample_msgids do
@@ -78,8 +87,11 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
     ]
   end
 
-  # The one action of each notification category: Open review on a review,
-  # Open on every other event. notify_action_open_review reads as the Now
+  # The action of each notification category that opens the app: Open review on
+  # a review, Open on every other event. A review's Request changes, its field
+  # and its Send read as the review's and the Now reply's own
+  # (review_request_changes, review_changes_field, now_reply_send).
+  # notify_action_open_review reads as the Now
   # card's now_open_review today, but it is its own key so a translator sees it
   # as a notification's action, where iOS shows it in a narrow menu and a
   # shorter word may be needed, without changing the card's button.
@@ -87,6 +99,46 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
     [
       dpgettext_noop("mobile", "notify_action_open", "Open"),
       dpgettext_noop("mobile", "notify_action_open_review", "Open review")
+    ]
+  end
+
+  # The notice the iPhone app shows when the note typed on a review's
+  # notification was not sent: its title, and why, or what to do. A review
+  # decided elsewhere, a task gone and a refusal read as their screens do.
+  defp reply_msgids do
+    [
+      dpgettext_noop("mobile", "notify_reply_title", "Changes for %{identifier} not sent"),
+      dpgettext_noop(
+        "mobile",
+        "notify_reply_offline",
+        "There was no connection. Your text is kept. Open it to send it again."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "notify_reply_failed",
+        "The changes couldn't be sent. Your text is kept. Open it to send it again."
+      ),
+      dpgettext_noop("mobile", "notify_reply_locked", "Open Stride to send your changes."),
+      dpgettext_noop(
+        "mobile",
+        "notify_reply_resubmitted",
+        "The agent sent a new version. Open the review to see it."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "notify_reply_empty",
+        "The text was empty. Write what needs to change."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "notify_reply_too_long",
+        "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "notify_reply_signed_out",
+        "Your sign-in changed after this review arrived, so your text was not sent."
+      )
     ]
   end
 

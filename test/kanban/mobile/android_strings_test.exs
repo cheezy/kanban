@@ -132,10 +132,10 @@ defmodule Kanban.Mobile.AndroidStringsTest do
   end
 
   describe "ios_only/0" do
-    test "lists the thirteen strings only iOS shows, each a string of the mobile domain" do
+    test "lists the twenty-one strings only iOS shows, each a string of the mobile domain" do
       strings = Strings.build!(@gettext)["en"]["strings"]
 
-      assert length(AndroidStrings.ios_only()) == 13
+      assert length(AndroidStrings.ios_only()) == 21
       assert AndroidStrings.ios_only() -- Map.keys(strings) == []
     end
   end

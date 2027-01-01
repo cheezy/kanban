@@ -3,10 +3,11 @@ import StrideKit
 
 /// Sign out of this device (design 6.12): clears the push token on the
 /// server, revokes the device, then has iOS drop the push token and wipes
-/// the cache and the Keychain. The local steps run even when the server
-/// calls fail or the device is offline, so nothing of the person stays on
-/// the device and no push the server still sends is shown; a device the
-/// server still holds can be signed out from the web's device list.
+/// the cache, the kept review notes and the Keychain. The local steps run
+/// even when the server calls fail or the device is offline, so nothing of
+/// the person stays on the device and no push the server still sends is
+/// shown; a device the server still holds can be signed out from the web's
+/// device list.
 struct DeviceSignOut: Sendable {
     let api: (any StrideAPI)?
     let push: PushRegistration?
@@ -14,6 +15,9 @@ struct DeviceSignOut: Sendable {
     let authorizer: (any PushAuthorizing)?
     let cache: Cache?
     let store: (any SignInStoring)?
+    /// The notes typed on review notifications that were not sent, which go
+    /// with their notices.
+    var keptNotes: KeptReviewNotes? = nil
 
     /// Runs every step and returns whether the Keychain was cleared, which
     /// signs the app out. `online` false skips the server calls, which would
@@ -29,6 +33,7 @@ struct DeviceSignOut: Sendable {
         // Whatever the server answered, or with no answer at all.
         await authorizer?.unregisterForRemoteNotifications()
         try? await cache?.wipe()
+        await keptNotes?.forget()
         guard let store else { return false }
 
         do {

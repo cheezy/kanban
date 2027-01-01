@@ -7,7 +7,8 @@ enum ApproveAnswer: Sendable {
     /// The person closed the Face ID, Touch ID or passcode prompt, or the
     /// sign-in a new key needed. Nothing was sent.
     case cancelled
-    /// 409: decided by someone else, resubmitted or edited since it loaded.
+    /// 409: decided by someone else, resubmitted or edited since it loaded, or
+    /// no longer waiting, with no decision.
     case conflict(Components.Schemas.ReviewConflict)
     /// 404: no longer the person's to decide.
     case gone

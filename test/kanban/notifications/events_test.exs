@@ -153,6 +153,40 @@ defmodule Kanban.Notifications.EventsTest do
       assert submissions(ctx.task) == ["2026-11-18T09:30:00Z", "2026-11-18T11:00:00Z"]
     end
 
+    test "a second submission within the same second of updated_at is notified too", ctx do
+      first = %{ctx.task | review_requested_at: ~U[2026-11-18 09:30:00Z]}
+      second = %{first | review_requested_at: ~U[2026-11-18 09:30:01Z]}
+
+      :ok = Events.review_requested(first)
+      :ok = Events.review_requested(second)
+
+      assert submissions(ctx.task) == ["2026-11-18T09:30:00Z", "2026-11-18T09:30:01Z"]
+      # The owner and the editor, once for each submission.
+      assert length(rows(:review_requested)) == 4
+    end
+
+    test "one submission is notified once, though the task was edited since", ctx do
+      task = %{ctx.task | review_requested_at: ~U[2026-11-18 09:30:00Z]}
+      edited = %{task | updated_at: NaiveDateTime.add(task.updated_at, 5, :minute)}
+
+      :ok = Events.review_requested(task)
+      :ok = Events.review_requested(edited)
+
+      assert length(rows(:review_requested)) == 2
+    end
+
+    test "tasks with no submission time go by updated_at", ctx do
+      task = %{ctx.task | review_requested_at: nil}
+      later = %{task | updated_at: NaiveDateTime.add(task.updated_at, 1, :second)}
+
+      :ok = Events.review_requested(task)
+      :ok = Events.review_requested(task)
+      assert length(rows(:review_requested)) == 2
+
+      :ok = Events.review_requested(later)
+      assert length(rows(:review_requested)) == 4
+    end
+
     test "a task with no submission time is still notified, without one", ctx do
       task = %{ctx.task | review_requested_at: nil}
 

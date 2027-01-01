@@ -50,6 +50,22 @@ struct ApproveFlowTests {
         try json(["error": "signature_rejected", "reason": reason, "message": "Request a new challenge."])
     }
 
+    /// The 409 for a task moved out of Review with no decision.
+    private static func undecidedBody() throws -> Data {
+        try json([
+            "error": "already_decided",
+            "message": "This task is no longer waiting for review.",
+            "review": [
+                "task_id": 4812,
+                "identifier": "W101",
+                "review_status": NSNull(),
+                "review_requested_at": "2026-11-18T09:30:00Z",
+                "reviewed_at": NSNull(),
+                "reviewed_by": NSNull(),
+            ] as [String: Any],
+        ])
+    }
+
     private static func conflictBody(_ error: String) throws -> Data {
         try json([
             "error": error,
@@ -377,10 +393,32 @@ struct ApproveFlowTests {
         switch model.conflict {
         case .alreadyDecided: #expect(evicts)
         case .resubmitted: #expect(evicts == false)
-        case nil: Issue.record("no conflict shown")
+        case .noLongerWaiting, nil: Issue.record("no conflict shown")
         }
         let kept = try await cache.cached(CachedReviews.file(4812)) != nil
         #expect(kept != evicts)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a 409 for a review nobody decided evicts its diffs and shows it as gone")
+    func undecidedConflictEvicts() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let api = FixtureAPI(
+            replacing: [Self.approveID: try Self.undecidedBody()], statuses: [Self.approveID: 409]
+        ).client
+        let model = ReviewModel(
+            taskID: 4812, api: api, cache: cache, approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match)
+        )
+        await model.load()
+        try await CachedReviews.store([4812], in: cache)
+
+        await model.approve(web: Self.web)
+
+        #expect(model.state == .unavailable)
+        #expect(model.conflict == nil)
+        #expect(model.approved == nil)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
         withExtendedLifetime(container) {}
     }
 

@@ -19,6 +19,7 @@ struct SignInModelTests {
         phase: SignInPhase = .signedOut(nil),
         cache: (any CacheWiping)? = nil,
         reloadWidgets: @escaping @Sendable () -> Void = {},
+        forgetKeptNotes: @escaping @MainActor () async -> Void = {},
         redirect: OAuthRedirect = .claimedHTTPS
     ) -> SignInModel {
         SignInModel(
@@ -28,6 +29,7 @@ struct SignInModelTests {
                 keyMaker: keyMaker,
                 device: phone,
                 cache: cache,
+                forgetKeptNotes: forgetKeptNotes,
                 reloadWidgets: reloadWidgets,
                 redirect: redirect
             ),
@@ -279,6 +281,22 @@ struct SignInModelTests {
 
         await waitUntil { model.phase == .signedOut(nil) }
         #expect(log.withLock { $0 } == ["reload", "wipe", "reload"])
+    }
+
+    @Test("a sign-in that ends forgets the kept review notes, and one that goes on keeps them")
+    func signOutForgetsKeptNotes() async {
+        let store = MemorySignInStore(signedIn: true)
+        var forgotten = 0
+        let model = model(store: store, phase: .starting, forgetKeptNotes: { forgotten += 1 })
+        let task = Task { await model.observeSignIn() }
+        defer { task.cancel() }
+        await waitUntil { model.phase == .signedIn(.unlocked) }
+        #expect(forgotten == 0)
+
+        await store.clear()
+
+        await waitUntil { model.phase == .signedOut(nil) }
+        #expect(forgotten == 1)
     }
 
     @Test("starting signed out wipes the cache")

@@ -182,6 +182,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("notify_quiet_hours_detail", defaultValue: "\(start) to \(end), \(zone)", table: "Localizable", bundle: .main)
     }
 
+    /// "Changes for {identifier} not sent"
+    static func notifyReplyTitle(identifier: String) -> LocalizedStringResource {
+        LocalizedStringResource("notify_reply_title", defaultValue: "Changes for \(identifier) not sent", table: "Localizable", bundle: .main)
+    }
+
     /// "The claim on {identifier} expired"
     static func notifySampleClaim(identifier: String) -> LocalizedStringResource {
         LocalizedStringResource("notify_sample_claim", defaultValue: "The claim on \(identifier) expired", table: "Localizable", bundle: .main)

@@ -727,6 +727,23 @@ struct SettingsModelTests {
         #expect(await store.clears == 1)
     }
 
+    @Test("sign out forgets the kept review notes and their notices, offline or with a Keychain that refuses too", arguments: [
+        (true, false), (false, false), (true, true),
+    ])
+    func signOutForgetsKeptNotes(online: Bool, keychainRefuses: Bool) async {
+        let notices = RecordingReplyNotices()
+        let notes = KeptReviewNotes.holding(notices: notices)
+        let store: any SignInStoring = keychainRefuses ? RefusingSignInStore() : MemorySignInStore(signedIn: true)
+        let signOut = DeviceSignOut(
+            api: FixtureAPI().client, push: nil, authorizer: nil, cache: nil, store: store, keptNotes: notes
+        )
+
+        #expect(await signOut.run(online: online) != keychainRefuses)
+
+        #expect(notes.take(4812) == nil)
+        #expect(notices.signOuts == 1)
+    }
+
     @Test("a sign-out that cannot clear the Keychain lets the person try again")
     func signOutKeychainRefused() async throws {
         let store = RefusingSignInStore()

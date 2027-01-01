@@ -198,6 +198,7 @@ extension AuditedScreen {
         StubAudit(state: "-StrideStubNotify notnow", test: AuditedTest("SettingsUITests", "testTurnOnNotificationsBecomesTheLinkOnceAnswered")),
         StubAudit(state: "-StrideStubOpenReview review", test: AuditedTest("ReviewUITests", "testOpensAFlaggedFileFromTheFilesList")),
         StubAudit(state: "-StrideStubOpenReview changes", test: AuditedTest("RequestChangesUITests", "testAPlanThatLapsedOffersThePlans")),
+        StubAudit(state: "-StrideStubOpenReview kept", test: AuditedTest("RequestChangesUITests", "testAKeptNoteFillsTheSheetAndCanBeSent")),
         StubAudit(state: "-StrideStubOpenTask top", test: AuditedTest("TaskUITests", "testOpensAtItsTopInBothAppearances")),
         StubAudit(state: "-StrideStubOpenTask comments", test: AuditedTest("TaskUITests", "testOpensAtTheCommentsAtTheLargestTextInGerman")),
         StubAudit(state: "-StrideStubOpenTask decided", test: AuditedTest("TaskUITests", "testADecidedReviewsTaskSaysSo")),

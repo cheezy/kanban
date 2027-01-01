@@ -49,8 +49,12 @@ narrow split view, keeps the tab bar.
 What you have opened stays readable when you lose your connection, marked as a
 saved copy, and is wiped when you sign out ([iOS Cache](ios-cache.md)).
 
-You never approve anything straight from a notification: a notification opens
-the app on the decision. The app does not create accounts, so you sign up on
+You never approve anything straight from a notification: a tap on it opens
+the app on the decision. On an iPhone or iPad you can answer a review's
+notification with **Request changes**: type what needs to change and send it
+without opening the app, once the phone is unlocked. If it could not be sent, a
+notification says why and, where the text can still be used, opens Request
+changes with it filled in. The app does not create accounts, so you sign up on
 the web first. Six kinds of Stride link open the app instead of the browser
 once it is installed
 ([which links open the app](universal-links.md#which-links-open-the-app)).

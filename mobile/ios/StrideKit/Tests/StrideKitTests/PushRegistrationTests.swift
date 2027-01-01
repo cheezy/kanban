@@ -295,6 +295,6 @@ struct PushRegistrationTests {
 
     @Test("a token is two lower-case hex digits per byte")
     func hex() {
-        #expect(PushRegistration.hex(Data([0x00, 0x0A, 0xFF])) == "000aff")
+        #expect(Data([0x00, 0x0A, 0x10, 0xFF]).lowercaseHex == "000a10ff")
     }
 }

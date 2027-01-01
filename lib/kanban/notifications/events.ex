@@ -75,7 +75,8 @@ defmodule Kanban.Notifications.Events do
   included: they are usually the reviewer.
 
   The metadata keeps the submission's `review_requested_at`, which the push
-  carries so that changes can be requested for that submission only.
+  carries so that changes can be requested for that submission only. Each
+  submission is notified once, a second one within the same second too.
   """
   @spec review_requested(Task.t()) :: :ok
   def review_requested(%Task{} = task) do
@@ -279,7 +280,11 @@ defmodule Kanban.Notifications.Events do
   defp emit_review_requested(task) do
     board_id = board_id_for(task)
     recipients = write_access_members(board_id)
-    dedupe_key = "review_requested:#{task.id}:#{unix(task.updated_at)}"
+
+    # The submission's own time, which always moves on, and not `updated_at`,
+    # which two submissions within one second share.
+    asked_at = task.review_requested_at || task.updated_at
+    dedupe_key = "review_requested:#{task.id}:#{unix(asked_at)}"
 
     attrs =
       task

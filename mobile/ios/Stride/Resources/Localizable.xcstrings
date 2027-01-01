@@ -8156,6 +8156,382 @@
         }
       }
     },
+    "notify_reply_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Text war leer. Schreiben Sie, was geändert werden muss."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text was empty. Write what needs to change."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto estaba vacío. Escribe qué hay que cambiar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte était vide. Écrivez ce qui doit changer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容が空でした。変更が必要な点を入力してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O texto estava vazio. Escreva o que precisa mudar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字为空。请写下需要修改的内容。"
+          }
+        }
+      }
+    },
+    "notify_reply_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderungen konnten nicht gesendet werden. Ihr Text ist gespeichert. Öffnen Sie ihn, um ihn erneut zu senden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The changes couldn't be sent. Your text is kept. Open it to send it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron enviar los cambios. Tu texto está guardado. Ábrelo para volver a enviarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications n’ont pas pu être envoyées. Votre texte est conservé. Ouvrez-le pour le renvoyer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更依頼を送信できませんでした。入力した内容は保存されています。開いて、もう一度送信してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível enviar as alterações. Seu texto está guardado. Abra-o para enviar de novo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能发送修改请求。你的文字已保存。请打开后重新发送。"
+          }
+        }
+      }
+    },
+    "notify_reply_locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnen Sie Stride, um Ihre Änderungen zu senden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Stride to send your changes."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Stride para enviar tus cambios."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez Stride pour envoyer vos modifications."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stride を開いて、変更依頼を送信してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o Stride para enviar suas alterações."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请打开 Stride 发送你的修改请求。"
+          }
+        }
+      }
+    },
+    "notify_reply_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gab keine Verbindung. Ihr Text ist gespeichert. Öffnen Sie ihn, um ihn erneut zu senden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There was no connection. Your text is kept. Open it to send it again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No había conexión. Tu texto está guardado. Ábrelo para volver a enviarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n’y avait pas de connexion. Votre texte est conservé. Ouvrez-le pour le renvoyer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続がありませんでした。入力した内容は保存されています。開いて、もう一度送信してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não havia conexão. Seu texto está guardado. Abra-o para enviar de novo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当时没有网络连接。你的文字已保存。请打开后重新发送。"
+          }
+        }
+      }
+    },
+    "notify_reply_resubmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Agent hat eine neue Version gesendet. Öffnen Sie die Prüfung, um sie zu sehen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent sent a new version. Open the review to see it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El agente envió una nueva versión. Abre la revisión para verla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’agent a envoyé une nouvelle version. Ouvrez la relecture pour la voir."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが新しいバージョンを送りました。レビューを開いて確認してください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O agente enviou uma nova versão. Abra a revisão para vê-la."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体发送了新版本。请打开审查查看。"
+          }
+        }
+      }
+    },
+    "notify_reply_signed_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihre Anmeldung hat sich geändert, nachdem diese Prüfung eingegangen ist. Ihr Text wurde nicht gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sign-in changed after this review arrived, so your text was not sent."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu inicio de sesión cambió después de que llegara esta revisión, así que tu texto no se envió."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre connexion au compte a changé après l’arrivée de cette relecture. Votre texte n’a donc pas été envoyé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このレビューが届いた後にサインインが変わったため、入力した内容は送信されませんでした。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu login mudou depois que esta revisão chegou, por isso seu texto não foi enviado."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此审查到达后你的登录已更改，因此你的文字未发送。"
+          }
+        }
+      }
+    },
+    "notify_reply_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen für %1$@ nicht gesendet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes for %1$@ not sent"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios de %1$@ no se enviaron"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifications pour %1$@ non envoyées"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の変更依頼は送信されませんでした"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterações de %1$@ não enviadas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 的修改请求未发送"
+          }
+        }
+      }
+    },
+    "notify_reply_too_long": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Notiz darf höchstens 10.000 Zeichen lang sein. Ihr Text ist gespeichert. Öffnen Sie ihn, um ihn zu kürzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una nota puede tener hasta 10.000 caracteres. Tu texto está guardado. Ábrelo para acortarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une note peut contenir jusqu’à 10 000 caractères. Votre texte est conservé. Ouvrez-le pour le raccourcir."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモは 10,000 文字までです。入力した内容は保存されています。開いて短くしてください。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma nota pode ter até 10.000 caracteres. Seu texto está guardado. Abra-o para encurtá-lo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明最多 10,000 个字符。你的文字已保存。请打开后缩短。"
+          }
+        }
+      }
+    },
     "notify_sample_claim": {
       "extractionState": "manual",
       "localizations": {

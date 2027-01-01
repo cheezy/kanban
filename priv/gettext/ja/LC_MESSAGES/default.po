@@ -23777,3 +23777,8 @@ msgstr "このインポートのボードにリーガルホールドがかかっ
 msgctxt "audit action"
 msgid "Undo of a Jira import refused"
 msgstr "Jira インポートの取り消しを拒否"
+
+#: lib/kanban_web/live/review_live.ex
+#, elixir-autogen, elixir-format
+msgid "This task was sent for review again, so your decision was not recorded. Check the new version, then decide."
+msgstr "このタスクは再度レビューに送られたため、判断は記録されませんでした。新しいバージョンを確認してから判断してください。"

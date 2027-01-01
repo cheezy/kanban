@@ -23950,3 +23950,8 @@ msgstr "Se rechazó deshacer la importación el %{time} porque uno de sus tabler
 msgctxt "audit action"
 msgid "Undo of a Jira import refused"
 msgstr "Se rechazó deshacer una importación de Jira"
+
+#: lib/kanban_web/live/review_live.ex
+#, elixir-autogen, elixir-format
+msgid "This task was sent for review again, so your decision was not recorded. Check the new version, then decide."
+msgstr "Esta tarea se envió de nuevo a revisión, así que tu decisión no se registró. Revisa la nueva versión y decide después."

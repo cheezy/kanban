@@ -51,7 +51,7 @@ public actor PushRegistration {
     public func register(token: Data) async -> Bool {
         guard let api, token.isEmpty == false else { return false }
 
-        let hex = Self.hex(token)
+        let hex = token.lowercaseHex
         let digest = digest(of: hex)
         guard sending != digest else { return false }
         if memory.digest() == digest { return true }
@@ -110,17 +110,11 @@ public actor PushRegistration {
         }
     }
 
-    /// The token as APNs and the server write it: two lower-case hex digits
-    /// per byte.
-    static func hex(_ token: Data) -> String {
-        token.map { String(format: "%02x", $0) }.joined()
-    }
-
     /// A digest of the token and its environment, so a build that moves to
     /// the other environment registers again.
     private func digest(of hex: String) -> String {
         let input = Data("\(environment):\(hex)".utf8)
-        return SHA256.hash(data: input).map { String(format: "%02x", $0) }.joined()
+        return SHA256.hash(data: input).lowercaseHex
     }
 
     private var payloadEnvironment: Components.Schemas.UserDeviceUpdate.PushEnvironmentPayload {

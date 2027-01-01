@@ -6,10 +6,10 @@ import StrideKit
 /// keeps each answer in the cache, which holds the last 20 reviews opened,
 /// and shows the cached review with its fetch time while offline. A decision
 /// the server refuses with an HTTP 409 shows as Already decided or
-/// Resubmitted. Approve signs a one-time challenge after Face ID
-/// (`ApproveFlow`), and says when it went through and what can start.
-/// Request changes sends the reviewer's notes from a sheet
-/// (`RequestChangesFlow`), and says the task waits for the agent.
+/// Resubmitted, or as gone for a review nobody decided. Approve signs a
+/// one-time challenge after Face ID (`ApproveFlow`), and says when it went
+/// through and what can start. Request changes sends the reviewer's notes from
+/// a sheet (`RequestChangesFlow`), and says the task waits for the agent.
 @MainActor
 @Observable
 final class ReviewModel {
@@ -45,12 +45,13 @@ final class ReviewModel {
     /// it had said it could: when that review was requested.
     private(set) var refusedHere: RefusedReview?
 
-    #if DEBUG
-    /// A debug launch's ask to open Request changes on the first load that
-    /// can take changes (`StubOpenReview.changes`). A failed load, or a
-    /// review shown offline, keeps it for the next; a review gone drops it.
-    @ObservationIgnored var opensRequestChangesOnLoad = false
-    #endif
+    /// The ask to open Request changes on the first load that can take changes,
+    /// as whether the review still shows then (`askForRequestChanges`). A
+    /// failed load, or a review shown offline, keeps it for the next; a review
+    /// gone or decided drops it.
+    @ObservationIgnored private var askedForChanges: (@MainActor () -> Bool)?
+    /// Request changes opens by itself once the review can take changes.
+    var opensRequestChangesOnLoad: Bool { askedForChanges != nil }
 
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
@@ -64,6 +65,9 @@ final class ReviewModel {
     /// `requestChangesSheet(_:)`. A test that passes none gets one of its own
     /// that nothing presents, through `StrideTests/Support/ReviewModel+Tests.swift`.
     @ObservationIgnored private let presenter: RequestChangesPresenter
+    /// The notes typed on review notifications that were not sent, whose one
+    /// for this task fills its Request changes sheet.
+    @ObservationIgnored private let keptNotes: KeptReviewNotes?
 
     /// Numbers each request, so an answer that set out before the one shown
     /// never replaces it, whichever arrives first.
@@ -91,9 +95,11 @@ final class ReviewModel {
         approvals: ApproveFlow? = nil,
         changes: RequestChangesFlow? = nil,
         presenter: RequestChangesPresenter,
+        keptNotes: KeptReviewNotes? = nil,
         pauseBeforeRetry: @escaping @Sendable () async -> Void = ReviewModel.tenSeconds
     ) {
         self.pauseBeforeRetry = pauseBeforeRetry
+        self.keptNotes = keptNotes
         self.taskID = taskID
         self.presenter = presenter
         self.api = api
@@ -245,9 +251,7 @@ final class ReviewModel {
             shownRequest = request
             noteAnswer(to: request)
             show(detail, fetchedAt: now())
-            #if DEBUG
-            openLaunchRequestChanges()
-            #endif
+            openAskedRequestChanges()
             // A decision that reaches the cache first, from a task of
             // another priority (W2808), has the cache refuse this store,
             // since its epoch was read before the decision.
@@ -259,9 +263,7 @@ final class ReviewModel {
             lastLoadFailed = false
             // Notes typed for a review that went have nowhere to go.
             changesSheet = nil
-            #if DEBUG
-            opensRequestChangesOnLoad = false
-            #endif
+            forgetNote()
             await forgetCached()
         case .failed:
             await fail(request: request)
@@ -374,15 +376,23 @@ final class ReviewModel {
 
     /// Shows the server's 409: the review was decided or resubmitted since it
     /// loaded. Approve and Request changes call this. Who decided it shows
-    /// even when a reload found the review gone first.
+    /// even when a reload found the review gone first. One that stopped
+    /// waiting with no decision went, as after a 404.
     func show(_ conflict: Components.Schemas.ReviewConflict) {
-        self.conflict = ReviewConflictState(conflict)
-        if case .alreadyDecided = self.conflict { isUnavailable = false }
+        let state = ReviewConflictState(conflict)
+        guard state != .noLongerWaiting else {
+            isUnavailable = true
+            return
+        }
+
+        self.conflict = state
+        if case .alreadyDecided = state { isUnavailable = false }
     }
 
     /// Approves the review shown: a challenge, Face ID and the approval. `web`
     /// opens the sign-in a new approval key needs. A 409 shows as Already
-    /// decided or Resubmitted, a 404 as gone, and a change the server refuses
+    /// decided or Resubmitted, a 404 or a 409 for a review nobody decided as
+    /// gone, and a change the server refuses
     /// as too large shows the large-change notice and Approve on tablet or
     /// web, even when the review said it could be approved here, and is
     /// loaded again for its new size.
@@ -405,7 +415,7 @@ final class ReviewModel {
             break
         case .conflict(let conflict):
             show(conflict)
-            await forgetCachedIfDecided()
+            await forgetCachedUnlessResubmitted()
         case .gone:
             isUnavailable = true
             await forgetDecided()
@@ -417,13 +427,41 @@ final class ReviewModel {
         }
     }
 
-    /// Opens the Request changes sheet for the review shown.
+    /// Opens Request changes as soon as the review can take changes: now, or on
+    /// the load that lets it. The notice of a reply that was not sent asks for
+    /// this, and so does a debug launch. A review not read yet is read by its
+    /// screen; one that shows but cannot take changes is read again here. The
+    /// ask is dropped when `stillShown` says the person went elsewhere first,
+    /// and the kept note then waits for the next time the sheet opens.
+    func askForRequestChanges(while stillShown: @escaping @MainActor () -> Bool = { true }) {
+        guard !isDecided else { return }
+
+        askedForChanges = stillShown
+        openAskedRequestChanges()
+        guard opensRequestChangesOnLoad, requests > 0 else { return }
+
+        Task { await load() }
+    }
+
+    private func openAskedRequestChanges() {
+        guard canRequestChanges, let stillShown = askedForChanges else { return }
+
+        askedForChanges = nil
+        // Another sheet may hold notes of its own.
+        guard stillShown(), presenter.sheet == nil else { return }
+
+        openRequestChanges()
+    }
+
+    /// Opens the Request changes sheet for the review shown, with the note kept
+    /// from its notification when there is one.
     func openRequestChanges() {
         guard canRequestChanges, let content else { return }
 
         approveProblem = nil
         changesSheet = RequestChangesModel(
             content: content,
+            reply: keptNotes?.take(taskID),
             isOffline: { [weak self] in self?.isOffline ?? true },
             isReadingAgain: { [weak self] in self?.freshness.isStale ?? true },
             follow: { [weak self] in await self?.observe() },
@@ -446,8 +484,9 @@ final class ReviewModel {
 
         isRequestingChanges = true
         defer { isRequestingChanges = false }
+        let key = changesSheet?.reply?.key(for: notes, at: content.reviewRequestedAt)
 
-        switch await changes.send(notes, for: content) {
+        switch await changes.send(notes, for: content, key: key) {
         case .sent:
             changesRequested = true
             // As for an approval: this request took the review off the queue.
@@ -457,7 +496,7 @@ final class ReviewModel {
         case .conflict(let conflict):
             show(conflict)
             changesSheet = nil
-            await forgetCachedIfDecided()
+            await forgetCachedUnlessResubmitted()
         case .gone:
             isUnavailable = true
             changesSheet = nil
@@ -494,7 +533,15 @@ final class ReviewModel {
         shownRequest = requests
         freshness.clear()
         lastLoadFailed = false
+        forgetNote()
         await forgetCached()
+    }
+
+    /// A review that no longer waits on the person takes no note: the one kept
+    /// from its notification goes, and no sheet opens by itself.
+    private func forgetNote() {
+        askedForChanges = nil
+        keptNotes?.remove(taskID: taskID)
     }
 
     /// Drops the cached review and its diffs once the server says it no
@@ -504,10 +551,11 @@ final class ReviewModel {
         try? await cache?.forget(.review(taskID: taskID))
     }
 
-    /// A 409 for a review decided elsewhere drops the cached copy; one for a
-    /// resubmission keeps it until the new version loads in its place.
-    private func forgetCachedIfDecided() async {
-        guard case .alreadyDecided = conflict else { return }
+    /// A 409 for a review decided elsewhere, or that stopped waiting, drops
+    /// the cached copy; one for a resubmission keeps it until the new version
+    /// loads in its place.
+    private func forgetCachedUnlessResubmitted() async {
+        guard conflict != .resubmitted else { return }
 
         await forgetDecided()
     }
@@ -559,17 +607,3 @@ final class ReviewModel {
         }
     }
 }
-
-#if DEBUG
-extension ReviewModel {
-    /// Opens Request changes once, for a debug launch that asked for it. A
-    /// review that cannot take changes yet, such as one shown offline, keeps
-    /// the request for a later load, as a failed load does.
-    fileprivate func openLaunchRequestChanges() {
-        guard opensRequestChangesOnLoad, canRequestChanges else { return }
-
-        opensRequestChangesOnLoad = false
-        openRequestChanges()
-    }
-}
-#endif

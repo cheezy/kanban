@@ -92,6 +92,41 @@ extension AppRouter {
         selectedTab != tab || paths[tab].last != route
     }
 
+    /// After the notice of a reply that was not sent opened its review: asks the
+    /// review for Request changes, which takes the kept note. The person may
+    /// have gone elsewhere, or have New task's draft open, before the review can
+    /// take changes; then nothing opens, and the note waits for the next time
+    /// they request changes there.
+    ///
+    /// A review that no longer waits, whichever notification opened it, takes
+    /// no note, so the one kept for it goes.
+    func openKeptNote(of route: Route, at destination: RouteDestination) {
+        guard case .review(let target, let source) = route, source != .link else { return }
+        guard case .screen(.review(let taskID), let tab) = destination else {
+            keptNotes?.remove(taskID: target.taskID)
+            return
+        }
+        guard source == .notice else { return }
+
+        let isShown: @MainActor () -> Bool = { [weak self] in
+            guard let self else { return false }
+
+            return !isShellSheetOpen && !isReviewCovered(taskID, on: tab)
+        }
+        guard isShown() else { return }
+
+        reviewModel(for: taskID, on: tab).askForRequestChanges(while: isShown)
+    }
+
+    /// Closes the Request changes sheet for another screen. A note that came
+    /// from a notification is kept again, with what the person changed in it:
+    /// it was theirs before the sheet opened. After a sign-out it is not, since
+    /// no sign-in owns it.
+    func closeChangesSheet() {
+        if let unsent = changesSheet?.unsentReply { keptNotes?.putBack(unsent) }
+        changesPresenter.sheet = nil
+    }
+
     /// What the workspace beside the queue shows: the review picked, or,
     /// with none picked, the empty queue's message once the queue is empty
     /// and a prompt to pick one otherwise. A review decided here stays

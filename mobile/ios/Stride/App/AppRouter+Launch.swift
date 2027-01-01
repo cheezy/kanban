@@ -14,7 +14,8 @@ extension AppRouter {
     /// in each of its states (`StubTarget`), a Targets list with a target
     /// that does not open (`StubTargets`), a goal to open in each of its
     /// states (`StubGoal`), the queue's first review, alone or with its Request
-    /// changes sheet (`StubOpenReview`), the Settings sheet once signed in
+    /// changes sheet, empty or with a note kept from a notification
+    /// (`StubOpenReview`), the Settings sheet once signed in
     /// (`StubOpenSettings`), the Goals list's filters, or every one empty
     /// (`StubGoals`), the New task sheet offline or with its title refused
     /// (`StubCapture`), the notifications prompt with each of iOS's
@@ -74,6 +75,7 @@ extension AppRouter {
                 hold: StubHoldDecision.hold(arguments: arguments)
             )
             let notify = StubNotify(arguments: arguments)
+            let review = StubOpenReview(arguments: arguments)
             let push = PushRegistration(api: fixtures.client, environment: .sandbox, memory: InMemoryPushTokenMemory())
             let router = AppRouter(
                 api: fixtures.client,
@@ -89,9 +91,9 @@ extension AppRouter {
                     Task { await push.register(token: Data([0x5A, 0x7E, 0x00, 0x01])) }
                 },
                 notifyPrompt: NotifyPromptState(answered: notify?.showsPrompt != true),
-                signInStore: StubSignIn.store
+                signInStore: StubSignIn.store,
+                keptNotes: review?.keptNotes()
             )
-            let review = StubOpenReview(arguments: arguments)
             router.launchRoute = task.map { (.task($0.target), .boards) }
                 ?? target.map { _ in (.target(StubTarget.targetID), .agents) }
                 ?? goal.map { _ in (.goal(StubGoal.goalID), .agents) }
@@ -113,6 +115,7 @@ extension AppRouter {
             pushAuthorizer: SystemPushAuthorizing(),
             notifyPrompt: NotifyPromptState(defaults: .standard),
             signInStore: store,
+            keptNotes: StrideApp.keptNotes,
             reloadWidgets: WidgetReload.decisions
         )
     }
@@ -145,7 +148,7 @@ extension AppRouter {
             launchRoute = nil
             show(launch.route, on: launch.tab)
             if case .review(let taskID) = launch.route, launchRequestChanges {
-                reviewModel(for: taskID, on: launch.tab).opensRequestChangesOnLoad = true
+                reviewModel(for: taskID, on: launch.tab).askForRequestChanges()
             }
             launchRequestChanges = false
         }

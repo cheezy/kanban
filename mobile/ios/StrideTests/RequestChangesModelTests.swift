@@ -102,12 +102,12 @@ struct RequestChangesModelTests {
     func limit() {
         let sheet = Self.sheet()
 
-        sheet.text = String(repeating: "a", count: RequestChangesModel.limit)
+        sheet.text = String(repeating: "a", count: RequestChangesNote.limit)
         #expect(sheet.isTooLong == false)
         #expect(sheet.canSend)
 
         // Counted in codepoints, as the server counts them: one emoji is one.
-        sheet.text = String(repeating: "a", count: RequestChangesModel.limit - 1) + "👍"
+        sheet.text = String(repeating: "a", count: RequestChangesNote.limit - 1) + "👍"
         #expect(sheet.isTooLong == false)
 
         sheet.text += "b"
@@ -174,6 +174,144 @@ struct RequestChangesModelTests {
             try Self.resolved(Self.sheet(agentName: nil).footnote)
                 == "The agent gets this note. The task stays in Review until the changes are picked up."
         )
+    }
+
+    // MARK: The note kept from a notification (W3455)
+
+    /// A note for review 4812 that was typed for the submission the fixture
+    /// holds.
+    private static func keptNotes(requestedAt: String = "2026-11-18T09:30:00Z") throws -> KeptReviewNotes {
+        .holding(requestedAt: try Date(requestedAt, strategy: .iso8601))
+    }
+
+    @Test("the kept note fills the field once and is then removed")
+    func keptNoteFillsOnce() async throws {
+        let notes = try Self.keptNotes()
+        let model = ReviewModel(taskID: 4812, api: FixtureAPI().client, keptNotes: notes)
+        await model.load()
+
+        model.openRequestChanges()
+        let filled = model.changesSheet?.text == "Fix it."
+        #expect(filled)
+        #expect(model.changesSheet?.canSend == true)
+        #expect(notes.holds(key: "kept-key") == false)
+
+        model.changesSheet = nil
+        model.openRequestChanges()
+        #expect(model.changesSheet?.text == "")
+    }
+
+    @Test("another review's sheet leaves the note alone")
+    func keptNoteOfAnotherReview() async throws {
+        let notes = try Self.keptNotes()
+        let model = ReviewModel(taskID: 4818, api: FixtureAPI().client, keptNotes: notes)
+        await model.load()
+
+        model.openRequestChanges()
+
+        #expect(model.changesSheet?.text == "")
+        #expect(notes.holds(key: "kept-key"))
+    }
+
+    @Test("a kept note goes out with its own key as it was, and with a new one once it or the review changed", arguments: [
+        ("Fix it.", "2026-11-18T09:30:00Z", true),
+        // Only blank space was added, which is never sent.
+        ("  Fix it.\n", "2026-11-18T09:30:00Z", true),
+        ("Fix it, and add a test.", "2026-11-18T09:30:00Z", false),
+        // Typed for the submission before this one.
+        ("Fix it.", "2026-11-17T08:00:00Z", false),
+    ])
+    func keptNoteKey(text: String, requestedAt: String, isKept: Bool) async throws {
+        let heard = HeardRequests()
+        let notes = try Self.keptNotes(requestedAt: requestedAt)
+        let model = ReviewModel(taskID: 4812, api: heard.fixtures().client, keptNotes: notes)
+        await model.load()
+        model.openRequestChanges()
+        let sheet = try #require(model.changesSheet)
+        sheet.text = text
+
+        await sheet.send()
+
+        let keys = heard.keys(of: Self.changesID)
+        try #require(keys.count == 1)
+        #expect((keys[0] == "kept-key") == isKept)
+        // Always the submission on screen, never the one the note was typed for.
+        let body = try Self.object(heard.bodies(of: Self.changesID).first)
+        #expect(body["review_requested_at"] as? String == "2026-11-18T09:30:00Z")
+        #expect(model.changesRequested)
+    }
+
+    @Test("a review that went, or was decided elsewhere, takes its kept note with it", arguments: [404, 409])
+    func keptNoteGoesWithTheReview(status: Int) async throws {
+        let notes = try Self.keptNotes()
+        let heard = HeardRequests()
+        let body = try status == 404 ? Self.json(["error": "Not Found"]) : Self.conflictBody()
+        let operation = status == 404 ? Self.reviewID : Self.changesID
+        let model = ReviewModel(
+            taskID: 4812,
+            api: heard.fixtures(replacing: [operation: body], statuses: [operation: status]).client,
+            keptNotes: notes
+        )
+        await model.load()
+        if status == 409 {
+            model.openRequestChanges()
+            let sheet = try #require(model.changesSheet)
+            // A reply typed while the sheet was open.
+            notes.keep(try #require(sheet.reply))
+            await sheet.send()
+        }
+
+        #expect(notes.holds(key: "kept-key") == false)
+        #expect(model.changesSheet == nil)
+    }
+
+    @Test("asked to open it, a review on screen does so at once with the note, and one not read yet once it is")
+    func askOpensTheSheet() async throws {
+        let model = ReviewModel(taskID: 4812, api: FixtureAPI().client, keptNotes: try Self.keptNotes())
+        model.askForRequestChanges()
+        #expect(model.changesSheet == nil)
+
+        await model.load()
+        let filled = model.changesSheet?.text == "Fix it."
+        #expect(filled)
+
+        model.changesSheet = nil
+        model.askForRequestChanges()
+        #expect(model.changesSheet != nil)
+    }
+
+    @Test("an ask the person walked away from opens nothing, and the note waits")
+    func askAfterLeaving() async throws {
+        let notes = try Self.keptNotes()
+        let model = ReviewModel(taskID: 4812, api: FixtureAPI().client, keptNotes: notes)
+        model.askForRequestChanges(while: { false })
+
+        await model.load()
+
+        #expect(model.changesSheet == nil)
+        #expect(model.opensRequestChangesOnLoad == false)
+        #expect(notes.holds(key: "kept-key"))
+    }
+
+    @Test("a sheet closed for another screen hands back the reply as it was left, and nothing once it was cleared")
+    func unsentReply() throws {
+        let reply = KeptReviewNote(signIn: "me", taskID: 4812, requestedAt: .distantPast, text: "Fix it.", key: "kept-key")
+        let sheet = RequestChangesModel(
+            identifier: "W101", title: "", agentName: nil, findings: [], reply: reply, isOffline: { false }, send: { _ in nil }
+        )
+        #expect(sheet.unsentReply == reply)
+
+        sheet.text = "Fix it all."
+        let edited = try #require(sheet.unsentReply)
+        #expect(edited.text == "Fix it all.")
+        #expect(edited.key != "kept-key")
+
+        sheet.text = " \n"
+        #expect(sheet.unsentReply == nil)
+
+        let typed = Self.sheet()
+        typed.text = "Fix it."
+        #expect(typed.unsentReply == nil)
     }
 
     // MARK: Sending
@@ -290,11 +428,32 @@ struct RequestChangesModelTests {
         switch model.conflict {
         case .alreadyDecided: #expect(evicts)
         case .resubmitted: #expect(evicts == false)
-        case nil: Issue.record("no conflict shown")
+        case .noLongerWaiting, nil: Issue.record("no conflict shown")
         }
         #expect(model.changesSheet == nil)
         let kept = try await cache.cached(CachedReviews.file(4812)) != nil
         #expect(kept != evicts)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a 409 for a review nobody decided closes the sheet, evicts its diffs and shows it as gone")
+    func undecidedConflictEvicts() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let fixtures = FixtureAPI(
+            replacing: [Self.changesID: ReplyBench.conflict("already_decided")], statuses: [Self.changesID: 409]
+        )
+        let (model, sheet) = try await Self.opened(fixtures, cache: cache)
+        try await CachedReviews.store([4812], in: cache)
+
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+
+        #expect(model.state == .unavailable)
+        #expect(model.conflict == nil)
+        #expect(model.changesSheet == nil)
+        #expect(model.changesRequested == false)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
         withExtendedLifetime(container) {}
     }
 

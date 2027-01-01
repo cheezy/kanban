@@ -139,7 +139,7 @@ in ([iOS Settings](ios-settings.md)).
 
 ## Notification categories and the service extension
 
-Every notification opens the app, and none can approve: approving needs
+A tap on any notification opens the app, and none can approve: approving needs
 the review screen and Face ID (design section 6.13). At launch
 `StrideAppDelegate` registers one `UNNotificationCategory` per event type,
 named by the `kind` the server puts beside `aps`: the four decisions
@@ -150,14 +150,19 @@ the seven updates (`task_reviewed`, `goal_completed`,
 (`NotificationKind`). Each has one foreground action, `open`: "Open review"
 on a review and "Open" on the rest, from the `mobile` strings
 `notify_action_open_review` and `notify_action_open`. StrideKit has no
-strings, so the app passes the titles to `NotificationCategories.all`.
+strings, so the app passes the titles to `NotificationCategories.all`. One
+more category, `review_requested.reply`, is a review's with a second action,
+**Request changes**, which takes text
+([Replying to a review](#replying-to-a-review)).
 
 The server sets no `aps.category`, so `StrideNotificationService` sets it.
 For every visible push, which carries `mutable-content`, it calls
 `NotificationPayload.deliver`, which copies the server's content, gives it the
 category of its `kind` and the badge of `aps.badge` (the decisions count,
 where 0 clears the icon), and asks WidgetKit to reload the widget's timelines
-(design section 7.8). The widget only reads the list the app last cached, so
+(design section 7.8). A review whose push names its submission gets the
+category with the reply instead, and the extension writes on it the sign-in the
+device had when it arrived, which it reads from the Keychain and never changes. The widget only reads the list the app last cached, so
 a push that arrives while the app is closed shows there once the app has
 fetched the list again ([iOS Widget](ios-widget.md#when-it-updates)). An unknown or missing `kind` keeps the system's default
 category, which still only opens the app, and a missing, negative, fractional
@@ -166,7 +171,7 @@ body, subtitle or attachment, so a push sent with
 `hide_titles_in_notifications` on shows only the server's generic text (design
 section 9.4). The work is synchronous, so it ends well inside the extension's
 time limit; if iOS calls `serviceExtensionTimeWillExpire` first, the push is
-delivered as the server sent it. `PendingDelivery` holds the handler and calls
+delivered as the server sent it, without the reply. `PendingDelivery` holds the handler and calls
 it exactly once, whichever comes first. A silent push carries no
 `mutable-content`, so the extension never sees it.
 
@@ -189,6 +194,70 @@ in the form with a completion handler: behind the `async` form Swift calls the
 handler from a background thread, UIKit raises an exception, and the tap closes
 the app instead of opening it (D606).
 
+## Replying to a review
+
+The notification of a review has a second action, **Request changes**, whose
+text field sends what to change without opening the app (W3455, design section
+6.13). iOS asks for the phone to be unlocked first
+(`authenticationRequired`), starts the app in the background if it is closed,
+and hands the text to `StrideAppDelegate`, which makes a `ReviewReply` of it
+and waits for `NotificationReply` before it tells iOS that it is done.
+
+Only a push that carries `review_requested_at` offers the reply. A push without
+it, from a server or a notification older than that, and one the extension
+could not read the sign-in for, offers only **Open review**. The app never asks
+for the current submission to fill the value in: the note would land on a
+version the person had not read.
+
+`NotificationReply` sends the note through `RequestChangesFlow`, as the
+[Request changes sheet](ios-app-shell.md#requesting-changes) does, with the
+same rules for a blank or too long note and the time the push carried. It asks
+iOS for background time first (`BackgroundTime`) and says so when that runs out.
+
+| How it ends | Sent | The note | The notice says | A tap opens |
+|---|---|---|---|---|
+| The changes went through | once, or twice with one key after a lost answer | removed | nothing | |
+| Blank | nothing | not kept | write what needs to change | Request changes, empty or with an older note |
+| Over 10,000 characters | nothing | kept | how long it may be | Request changes with it |
+| No connection, twice | twice, one key | kept | there was no connection | Request changes with it |
+| The time ran out, or an answer the app cannot read | once | kept | it could not be sent | Request changes with it |
+| Refused (403 or 422) | once | kept | the review screen's words for it | Request changes with it; the review when the plan leaves out the app |
+| Submitted again (409) | once | removed | there is a new version | the review |
+| Already decided (409) | once | removed | who decided it, and how | the review's task |
+| No longer waiting, with no decision (409) | once | removed | the review no longer waits for the person | the task |
+| Gone (404) | once | removed | the task is gone, with no title | the task, which says so |
+| The sign-in cannot be read, as before the first unlock after a restart | nothing | kept | open the app | Request changes with it |
+| Another sign-in, or none, since the push arrived | nothing | not kept | the sign-in changed | Now |
+
+The notice is a local notification, so it shows while the app is closed, and
+over the app too, the only notification that does. It never holds the note, and
+shows the task's title only when the push did, so an Organization that hides
+titles stays hidden. A later notice for the same task replaces the earlier one,
+and it goes once it says nothing true any more: when a reply lands, when the
+Request changes sheet opens, and when the app finds that the review was decided
+or is gone.
+
+`KeptReviewNotes` keeps an unsent note, the latest for each task, in one file in
+the app's own Application Support folder: protected until the first unlock
+(`completeUntilFirstUserAuthentication`), out of backups, and not in the app
+group, so no extension reads it. A note is handed only to the sign-in its push
+arrived under, and a file the app cannot read yet is never written over. It
+goes when it is sent, when the sheet takes it, when its review is decided or
+gone, and at a sign-out or under another sign-in, which also take the notices
+about it away. A sheet that another
+screen closes gives its unsent note back, unless the server answered for that
+submission meanwhile: the sheet can take a note that is still on its way from
+the notification. From then on the sheet has it: should that send fail, no
+notice shows, and Cancel discards the note as it does any other text there. If the file cannot be
+written the note lives in memory only, and is lost when iOS ends the app. The
+sign-in is told apart by a SHA-256 digest of its approval key's public half
+(`AuthStore.signInID()`), which a new sign-in changes: the same person signed in
+again cannot send the reply of an older notification, and is told so. It names
+who was signed in when the push arrived, not whom the server sent it to; the
+server still checks the person's access and the submission on every request.
+
+Nothing here logs or prints the note or the push.
+
 ## Seeing and testing it
 
 A debug build that signs in through the stub (`-StrideStubSignIn allow`)
@@ -206,7 +275,18 @@ delegate method as iOS does, with a response `NotificationResponseCoder` makes.
 To see it happen, allow notifications on a simulator, send a push with
 `xcrun simctl push <UDID> com.stridelikeaboss.app <file.apns>` and tap it with
 the app closed; a crash leaves a `Stride-*.ips` file in
-`~/Library/Logs/DiagnosticReports/`.
+`~/Library/Logs/DiagnosticReports/`. `simctl push` does not run the
+service extension, so to see the reply give the file
+`"category": "review_requested.reply"` in `aps` and the keys `kind`, `task_id`,
+`board_id`, `review_requested_at` and `stride_sign_in` beside it.
+
+`NotificationReplyTests` cover each way a reply ends, a lost answer, the
+background time, a sign-in that changes before or during the send and two
+replies at once; `ReplyNoticeTests` what each notice says and opens and what is
+read from the push; `KeptReviewNotesTests` the file, whose notes they are and
+when they go; and `ReplyOpeningTests` iOS's own call with the typed text and the
+sheet the notice opens. `-StrideStubOpenReview kept` shows that sheet
+([the app shell](ios-app-shell.md#requesting-changes)).
 
 `DeviceZoneTests` cover when the zone goes and what is remembered of it, and
 `PushRegistrationTests` in StrideKit cover the body, the environments, a
@@ -221,7 +301,8 @@ the server's. `AppRouterTests` cover coming back to the front with notifications
 newly allowed, still refused or never asked, with the prompt open, signed out
 and during a sign-out; `SettingsModelTests` and
 `NotificationAccessTests` cover turning on from Settings. `NotificationPayloadTests` in StrideKit cover a
-category for every event with Open only, the badge from the count, an unknown
+category for every event, the reply on a review alone and only when its push can
+be answered, the sign-in written on it, the badge from the count, an unknown
 or missing kind, a missing or malformed count, the text left as sent and the
 quiet-hours summary; `PendingDeliveryTests` the one delivery when the time
 limit comes first or the two race; and `NotificationCategoryTests` the titles

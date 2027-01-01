@@ -23905,3 +23905,8 @@ msgstr "L’annulation a été refusée le %{time}, car un tableau de cette impo
 msgctxt "audit action"
 msgid "Undo of a Jira import refused"
 msgstr "Annulation d’une importation Jira refusée"
+
+#: lib/kanban_web/live/review_live.ex
+#, elixir-autogen, elixir-format
+msgid "This task was sent for review again, so your decision was not recorded. Check the new version, then decide."
+msgstr "Cette tâche a été renvoyée en révision, votre décision n’a donc pas été enregistrée. Examinez la nouvelle version, puis décidez."

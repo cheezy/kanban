@@ -7,7 +7,9 @@ defmodule Kanban.Reviews.ReviewCommit do
   `perform/5` runs one review in a transaction: it locks the task row, reads
   the task again as a pending review (`Kanban.Reviews.get_pending_review/2`,
   so a task decided, moved out of Review or archived since the caller loaded
-  it is refused with `:not_found`), checks board-write access, writes the
+  it is refused with `:not_found`), checks board-write access, refuses with
+  `:resubmitted` a task sent for review again since the caller loaded it, so
+  no decision lands on work its reviewer has not seen, writes the
   review fields and clears the task's `changed_files` in the same update (a
   diff exists only while a human needs it for the review, so a rolled-back
   review keeps it), moves the task when the review approves it
@@ -36,6 +38,7 @@ defmodule Kanban.Reviews.ReviewCommit do
   alias Kanban.Repo
   alias Kanban.Reviews
   alias Kanban.Reviews.Audit
+  alias Kanban.Reviews.DecisionChecks
   alias Kanban.Tasks.AgentWorkflow
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
@@ -145,15 +148,23 @@ defmodule Kanban.Reviews.ReviewCommit do
   # the row's board id and change size read; it is loaded before the review
   # write clears `changed_files`, so the audit row still sizes the diff.
   defp commit!(scope, task, user, base_attrs, opts, context) do
-    with :ok <- lock_task_row(task.id),
-         {:ok, fetched} <- Reviews.get_pending_review(scope, task.id),
-         :ok <- authorize_write(fetched, user),
+    with {:ok, fetched} <- fetch_decidable(scope, task, user),
          {:ok, final} <- write_review(task, user, base_attrs, opts),
          :ok <- record(base_attrs.review_status, fetched, user, context) do
       final
     else
       {:error, reason} -> Repo.rollback(reason)
     end
+  end
+
+  # The task as it is under the lock, while it still waits for this user's
+  # decision about the submission they loaded.
+  defp fetch_decidable(scope, task, user) do
+    with :ok <- lock_task_row(task.id),
+         {:ok, fetched} <- Reviews.get_pending_review(scope, task.id),
+         :ok <- authorize_write(fetched, user),
+         :ok <- same_submission(fetched, task),
+         do: {:ok, fetched}
   end
 
   # The audit row, then the first-action count, which waits for the commit.
@@ -180,6 +191,15 @@ defmodule Kanban.Reviews.ReviewCommit do
   # review field is persisted, so an unauthorized caller rolls back cleanly.
   defp authorize_write(%Task{column: %{board_id: board_id}}, user) do
     if authorized?(board_id, user), do: :ok, else: {:error, :not_authorized}
+  end
+
+  # Each submission's `review_requested_at` is later than the last one's
+  # (`Kanban.Tasks.ReviewStamp`), so a stamp other than the caller's means the
+  # task was sent for review again since the caller loaded it.
+  defp same_submission(%Task{} = fetched, %Task{} = decided) do
+    if DecisionChecks.same_stamp?(fetched.review_requested_at, decided.review_requested_at),
+      do: :ok,
+      else: {:error, :resubmitted}
   end
 
   defp write_review(task, user, base_attrs, opts) do

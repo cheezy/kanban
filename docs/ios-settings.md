@@ -148,7 +148,10 @@ iPhone 18 Pro, with no Cancel button, and a tap outside it closes it. Then
    offline too, when the server is never told. The next sign-in asks iOS for
    a token again and, with the digest forgotten, sends it to the server.
 4. `Cache.wipe()`.
-5. `AuthStore.clear()`, which removes the token pair and the approval key from
+5. `KeptReviewNotes.forget()`, which deletes the notes typed on review
+   notifications that were not sent, and takes their notices away
+   ([Replying to a review](ios-push-registration.md#replying-to-a-review)).
+6. `AuthStore.clear()`, which removes the token pair and the approval key from
    the Keychain. The cleared sign-in takes the app to the Sign in screen, and
    `AppRouter.follow(_:)` clears what the shell shows.
 

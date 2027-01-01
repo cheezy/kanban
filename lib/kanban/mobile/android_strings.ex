@@ -14,7 +14,8 @@ defmodule Kanban.Mobile.AndroidStrings do
       iOS Settings, and where Android says the same thing it has a key of its
       own, as `update_required_action_play` is. The names and lines of the Hook
       failed and Agent silent switches are left out too, until Android has
-      those switches (W3454).
+      those switches (W3454), and so are the notices for a note sent from a
+      notification, until Android has that action (W3455).
     * A `{name}` placeholder becomes a positional argument, numbered by where it
       first appears in the English text, so a translation can put the arguments
       in another order. `{count}` and `{done}` are integers (`%1$d`), every other
@@ -57,6 +58,14 @@ defmodule Kanban.Mobile.AndroidStrings do
 
   @ios_only ~w(
     info_plist_face_id_usage
+    notify_reply_empty
+    notify_reply_failed
+    notify_reply_locked
+    notify_reply_offline
+    notify_reply_resubmitted
+    notify_reply_signed_out
+    notify_reply_title
+    notify_reply_too_long
     review_approve_biometric
     settings_event_agent_hook_failed
     settings_event_agent_hook_failed_detail

@@ -66,6 +66,8 @@ final class AppRouter {
     @ObservationIgnored private let notifyPrompt: NotifyPromptState
     /// The Keychain's sign-in, which Sign out of this device clears.
     @ObservationIgnored private let signInStore: (any SignInStoring)?
+    /// The notes typed on review notifications that were not sent.
+    @ObservationIgnored let keptNotes: KeptReviewNotes?
 
     /// The live updates, which connect again each time the app comes back.
     @ObservationIgnored private let live: LiveChannel?
@@ -89,7 +91,8 @@ final class AppRouter {
     /// (`StubOpenSettings`).
     @ObservationIgnored var launchSheet: ShellSheet?
     /// Whether the launch route's review opens its Request changes sheet on
-    /// its first load that can take changes (`StubOpenReview.changes`).
+    /// its first load that can take changes (`StubOpenReview.changes` and
+    /// `.kept`).
     @ObservationIgnored var launchRequestChanges = false
     #endif
 
@@ -105,10 +108,12 @@ final class AppRouter {
         pushAuthorizer: (any PushAuthorizing)? = nil,
         notifyPrompt: NotifyPromptState? = nil,
         signInStore: (any SignInStoring)? = nil,
+        keptNotes: KeptReviewNotes? = nil,
         reloadWidgets: @escaping @Sendable () -> Void = {}
     ) {
         self.api = api
         self.signInStore = signInStore
+        self.keptNotes = keptNotes
         self.push = push
         self.zone = zone
         self.pushAuthorizer = pushAuthorizer
@@ -141,7 +146,8 @@ final class AppRouter {
                 cache: cache,
                 connectivity: connectivity,
                 approvals: flow,
-                presenter: changesPresenter
+                presenter: changesPresenter,
+                keptNotes: keptNotes
             )
             if isInTheBack { review.wentToTheBack() }
             return review
@@ -326,7 +332,9 @@ final class AppRouter {
         let destination = await RouteResolver(api: api).destination(for: route)
         guard asked == session, !Task.isCancelled else { return nil }
 
-        return open(destination: destination)
+        let page = open(destination: destination)
+        openKeptNote(of: route, at: destination)
+        return page
     }
 
     /// Opens `destination` from its tab's first screen. A corner button's
@@ -341,7 +349,7 @@ final class AppRouter {
     /// and a reply on its way stays until the server answers.
     func open(destination: RouteDestination) -> URL? {
         if sheet != .newTask { sheet = nil }
-        if changesSheet?.isSending != true { changesPresenter.sheet = nil }
+        if changesSheet?.isSending != true { closeChangesSheet() }
         if nowActions.sheet?.isSending != true { nowActions.sheet = nil }
         switch destination {
         case .now(let cardID):
@@ -376,14 +384,22 @@ final class AppRouter {
     }
 
     /// The model for the Settings sheet, whose Sign out clears the push
-    /// token, revokes the device and wipes the cache and the Keychain, and
-    /// whose Turn on notifications asks for no push token once one starts.
+    /// token, revokes the device and wipes the cache, the kept review notes
+    /// and the Keychain, and whose Turn on notifications asks for no push token
+    /// once one starts.
     func settingsModel() -> SettingsModel {
         SettingsModel(
             api: api,
             cache: cache,
             connectivity: connectivity,
-            signOut: DeviceSignOut(api: api, push: push, authorizer: pushAuthorizer, cache: cache, store: signInStore),
+            signOut: DeviceSignOut(
+                api: api,
+                push: push,
+                authorizer: pushAuthorizer,
+                cache: cache,
+                store: signInStore,
+                keptNotes: keptNotes
+            ),
             notificationAccess: NotificationAccess(authorizer: pushAuthorizer, isSignedIn: sessionCheck()),
             signingOut: { [weak self] in self?.isSigningOut = $0 }
         )
@@ -462,7 +478,7 @@ final class AppRouter {
         selectedTab = .now
         paths = TabPaths()
         sheet = nil
-        changesPresenter.sheet = nil
+        closeChangesSheet()
         person = nil
         now.forget()
         nowActions.forget()

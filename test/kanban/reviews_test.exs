@@ -794,6 +794,91 @@ defmodule Kanban.ReviewsTest do
     end
   end
 
+  # W3455: a page opened before the agent sent the task for review again must
+  # not decide the newer submission.
+  describe "a decision about an earlier submission" do
+    @first ~U[2026-11-18 09:30:00Z]
+
+    setup %{board: board, column: column, user: user} do
+      _done = column_fixture(board, %{name: "Done", position: 2})
+      task = pending_task!(column)
+      stamp!(task, @first)
+
+      %{scope: Scope.for_user(user), loaded: Repo.get!(Tasks.Task, task.id)}
+    end
+
+    defp decisions(scope, loaded) do
+      [
+        fn -> Reviews.approve_review(scope, loaded) end,
+        fn -> Reviews.request_changes_review(scope, loaded, review_notes: "Stale note") end
+      ]
+    end
+
+    defp assert_undecided(%{id: id}) do
+      stored = Repo.get!(Tasks.Task, id)
+
+      assert stored.review_status == nil
+      assert stored.review_notes == nil
+      assert stored.reviewed_at == nil
+      assert stored.reviewed_by_id == nil
+      assert AuditLog.list_events(action: :review_approved) == []
+      assert AuditLog.list_events(action: :review_changes_requested) == []
+    end
+
+    test "is refused with :resubmitted and writes nothing, one second later too", ctx do
+      for seconds <- [1, 5_400] do
+        stamp!(ctx.loaded, DateTime.add(@first, seconds, :second))
+
+        for decide <- decisions(ctx.scope, ctx.loaded) do
+          assert decide.() == {:error, :resubmitted}
+        end
+
+        assert_undecided(ctx.loaded)
+      end
+    end
+
+    test "is refused when the page was opened before the task had a submission time", ctx do
+      for decide <- decisions(ctx.scope, %{ctx.loaded | review_requested_at: nil}) do
+        assert decide.() == {:error, :resubmitted}
+      end
+
+      assert_undecided(ctx.loaded)
+    end
+
+    test "goes through once the new submission was loaded", ctx do
+      stamp!(ctx.loaded, DateTime.add(@first, 1, :second))
+      reloaded = Repo.get!(Tasks.Task, ctx.loaded.id)
+
+      assert {:ok, %{review_status: :changes_requested, review_notes: "For the new one"}} =
+               Reviews.request_changes_review(ctx.scope, reloaded,
+                 review_notes: "For the new one"
+               )
+    end
+
+    test "an edit that is not a new submission refuses nothing", ctx do
+      ctx.loaded |> Ecto.Changeset.change(title: "Renamed meanwhile") |> Repo.update!()
+
+      assert {:ok, %{review_status: :approved}} =
+               Reviews.approve_review(ctx.scope, ctx.loaded)
+    end
+
+    test "a task with no submission time, then or now, can be decided", ctx do
+      unstamped = ctx.loaded |> Ecto.Changeset.change(review_requested_at: nil) |> Repo.update!()
+
+      assert {:ok, %{review_status: :changes_requested}} =
+               Reviews.request_changes_review(ctx.scope, unstamped, review_notes: "Fix it")
+    end
+
+    test "someone who may not decide learns nothing of the new submission", ctx do
+      reader = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, reader, :read_only, ctx.user)
+      stamp!(ctx.loaded, DateTime.add(@first, 1, :second))
+
+      decision = reader |> Scope.for_user() |> Reviews.approve_review(ctx.loaded)
+      assert decision == {:error, :not_authorized}
+    end
+  end
+
   describe "review notifications" do
     setup %{board: board, user: owner} do
       completer = user_fixture()

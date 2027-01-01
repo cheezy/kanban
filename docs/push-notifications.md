@@ -77,7 +77,8 @@ requires, and a key with nothing to say is left out:
 
 - **The submission of a review.** `review_requested_at` is stored on the
   notification when it is made, so a push that goes out late names the version it
-  was about. An app sends it back unchanged to
+  was about. Each submission makes its own notification, even one a second after
+  the last. An app sends it back unchanged to
   `POST /api/me/reviews/:task_id/request_changes`, which answers `409` with
   `resubmitted` when the task was submitted again meanwhile. The value gives no
   right by itself: the endpoint still checks who may decide. A notification made

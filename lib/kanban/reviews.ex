@@ -372,7 +372,8 @@ defmodule Kanban.Reviews do
   Returns `{:ok, task}` on success or `{:error, reason}` where `reason` is
   one of: `:not_found` (task is missing, archived, no longer pending, or on
   an inaccessible board), `:not_authorized` (user has read-only board
-  access), `:column_not_found` (the board has no Done column: one named
+  access), `:resubmitted` (the task was sent for review again since `task`
+  was loaded), `:column_not_found` (the board has no Done column: one named
   "Done", ignoring case and surrounding whitespace, as
   `Kanban.Columns.named?/2` compares), `:review_not_performed`,
   `:invalid_column`, `:invalid_review_status`, or an `Ecto.Changeset.t/0`

@@ -9,6 +9,9 @@ struct SignInServices {
     let device: DeviceDetails
     /// Wiped whenever the device is signed out, so nothing of the person stays.
     var cache: (any CacheWiping)? = nil
+    /// Forgets the notes typed on review notifications that were not sent, at
+    /// the same time as the cache is wiped (`KeptReviewNotes`).
+    var forgetKeptNotes: @MainActor () async -> Void = {}
     /// Told the time zone each sign-in sent with `device`, so the app does
     /// not send the same one again.
     var zone: DeviceZone? = nil

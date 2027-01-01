@@ -86,6 +86,11 @@ Each folder gets its class when it is made, and the store and its journal files
 take it from the folder. `Cache/` is excluded from backups. The install marker
 beside it is never touched.
 
+A note typed on a review's notification that was not sent is not cached here:
+it is the person's own text, not the server's, and has a file of its own
+([Replying to a review](ios-push-registration.md#replying-to-a-review)). It goes
+when this cache is wiped for a sign-out.
+
 ## Versions and damage
 
 The schema is `CacheSchemaV1`, opened through `CacheMigrationPlan`. A change to
@@ -113,7 +118,7 @@ A review's diffs leave the phone as soon as it no longer waits on the person
 (W2992). The review screen forgets the review, and its files with it, when
 changes are requested here as well as when it is approved, when the server
 answers a load or a decision with 404, and when a decision answers 409 because
-the review was decided elsewhere; a 409 for a resubmission keeps it until the
+the review was decided elsewhere or stopped waiting; a 409 for a resubmission keeps it until the
 new version loads in its place. The Review queue calls
 `forgetReviews(notIn:since:)` after each answer it shows, with the epoch it
 read before it asked, which removes every cached review, and its files, whose

@@ -201,7 +201,7 @@ defmodule KanbanWeb.API.Me.ReviewApproveTest do
 
       assert %{
                "error" => "already_decided",
-               "message" => _,
+               "message" => "This review has already been decided.",
                "review" => %{
                  "task_id" => task_id,
                  "review_status" => "approved",
@@ -720,8 +720,13 @@ defmodule KanbanWeb.API.Me.ReviewApproveTest do
              |> json_response(404) == %{"error" => "Not Found"}
 
       # Pulled out of Review: still visible, no longer pending, so the state
-      # check answers 409 with the task as it is now.
-      assert %{"error" => "already_decided", "review" => %{"review_status" => nil}} =
+      # check answers 409 with the task as it is now, and does not say that
+      # somebody decided it.
+      assert %{
+               "error" => "already_decided",
+               "message" => "This task is no longer waiting for review.",
+               "review" => %{"review_status" => nil}
+             } =
                ctx.phone |> approve(moved.id, signed(ctx.phone, moved_data)) |> json_response(409)
 
       for task <- [removed, moved] do

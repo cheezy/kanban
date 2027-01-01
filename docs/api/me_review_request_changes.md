@@ -155,7 +155,9 @@ deletes expired keys.
   [GET /api/me/reviews/:task_id](me_reviews.md#plans).
 - `404 {"error": "Not Found"}` as in [the checks](#the-checks-in-order).
 - `409 already_decided` or `409 resubmitted`, with the review's current
-  state, as on [the approve route](me_review_approval.md#errors).
+  state, as on [the approve route](me_review_approval.md#errors). A task moved
+  out of Review with no decision is `already_decided` too, with a null or
+  `pending` `review_status` and a message that says it no longer waits.
 - `422 {"errors": {"notes": ["can't be blank"]}}` when `notes` is missing,
   blank or not a string, and
   `422 {"errors": {"notes": ["contains characters that are not allowed"]}}`

@@ -243,6 +243,11 @@ approve
   }
   ```
 
+  A task moved out of Review with no decision is `already_decided` too. Nobody
+  decided it, so its `review_status` is null or `pending`, `reviewed_at` and
+  `reviewed_by` are null, and `message` is `This task is no longer waiting for
+  review.`
+
 - `422 too_large_for_phone` when the change is over the size this device may
   approve on the task's board. The code is the same on a tablet, since app
   version 1.0 knows no other. `size` is counted as

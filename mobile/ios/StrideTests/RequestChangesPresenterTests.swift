@@ -51,6 +51,49 @@ struct RequestChangesPresenterTests {
         #expect(router.changesSheet == nil)
     }
 
+    @Test("a route that closes the sheet of an unsent reply keeps its text, as it was left", arguments: ["Fix it.", "Fix it all."])
+    func routeKeepsTheReply(text: String) async throws {
+        let notes = KeptReviewNotes.holding()
+        let router = AppRouter(api: FixtureAPI().client, keptNotes: notes)
+        let sheet = try await Self.openedSheet(on: router)
+        try #require(notes.holds(key: "kept-key") == false)
+        sheet.text = text
+
+        _ = router.open(destination: .tab(.now))
+
+        #expect(router.changesSheet == nil)
+        let kept = notes.take(4812)
+        #expect(kept?.text == text)
+        #expect((kept?.key == "kept-key") == (text == "Fix it."))
+    }
+
+    @Test("a route that closes a sheet typed by hand, or cleared, keeps nothing", arguments: [true, false])
+    func routeKeepsNothingElse(typed: Bool) async throws {
+        let notes = typed ? KeptReviewNotes(file: nil, signInID: { "me" }) : .holding()
+        let router = AppRouter(api: FixtureAPI().client, keptNotes: notes)
+        let sheet = try await Self.openedSheet(on: router)
+        sheet.text = typed ? "Fix it." : " "
+
+        _ = router.open(destination: .tab(.now))
+
+        #expect(notes.take(4812) == nil)
+    }
+
+    @Test("a sign-out keeps no reply for the next person")
+    func signOutKeepsNoReply() async throws {
+        let signIn = SignInIDBox("me")
+        let notes = KeptReviewNotes.holding(signInID: signIn.read)
+        let router = AppRouter(api: FixtureAPI().client, keptNotes: notes)
+        _ = try await Self.openedSheet(on: router)
+
+        signIn.become(nil)
+        router.follow(.signIn)
+
+        #expect(router.changesSheet == nil)
+        signIn.become("me")
+        #expect(notes.take(4812) == nil)
+    }
+
     @Test("a route opened while the changes are on their way keeps the sheet until they land")
     func routeKeepsASendingSheet() async throws {
         let gate = RequestGate()

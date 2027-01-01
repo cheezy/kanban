@@ -319,11 +319,33 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
       task = pending_task!(ctx.review)
       assert ctx.tablet |> request_changes(task.id, body()) |> json_response(200)
 
-      assert %{"error" => "already_decided", "review" => %{"review_status" => status}} =
-               ctx.phone |> request_changes(task.id, body()) |> json_response(409)
+      assert %{
+               "error" => "already_decided",
+               "message" => "This review has already been decided.",
+               "review" => %{"review_status" => status}
+             } = ctx.phone |> request_changes(task.id, body()) |> json_response(409)
 
       assert status == "changes_requested"
       assert [_one] = rows(:review_changes_requested)
+    end
+
+    test "409 already_decided says nobody decided a task that only stopped waiting", ctx do
+      doing = column_fixture(ctx.board, %{name: "Doing", position: 3})
+
+      for {status, position} <- [{nil, 0}, {:pending, 1}] do
+        moved = %{column_id: doing.id, position: position, review_status: status}
+        task = ctx.review |> pending_task!() |> Ecto.Changeset.change(moved) |> Repo.update!()
+
+        assert %{
+                 "error" => "already_decided",
+                 "message" => "This task is no longer waiting for review.",
+                 "review" => %{"reviewed_by" => nil, "reviewed_at" => nil}
+               } = ctx.phone |> request_changes(task.id, body()) |> json_response(409)
+
+        assert undecided?(task)
+      end
+
+      assert rows(:review_changes_requested) == []
     end
 
     test "writes review_changes_requested with via and device_class", ctx do

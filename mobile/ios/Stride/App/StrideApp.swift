@@ -43,6 +43,33 @@ struct StrideApp: App {
     /// opens, which the shell opens once it shows.
     static let routes = RouteInbox()
 
+    /// The notes typed on review notifications that were not sent.
+    static let keptNotes: KeptReviewNotes? = authStore.map { store in
+        KeptReviewNotes(
+            file: KeptReviewNotes.fileInApplicationSupport,
+            signInID: { try store.signInID() },
+            notices: .system
+        )
+    }
+
+    /// Sends the notes typed on review notifications, with or without a window.
+    static let replies: NotificationReply? = {
+        guard let authStore, let keptNotes else { return nil }
+
+        return NotificationReply(
+            flow: api.map { RequestChangesFlow(api: $0) },
+            keptNotes: keptNotes,
+            notices: .system,
+            signInID: { try authStore.signInID() },
+            forgetReview: { await forgetReview($0) },
+            background: .system
+        )
+    }()
+
+    private static func forgetReview(_ taskID: Int) async {
+        try? await cache?.forget(.review(taskID: taskID))
+    }
+
     @UIApplicationDelegateAdaptor(StrideAppDelegate.self) private var delegate
     @State private var signIn = SignInModel.atLaunch()
     @State private var router = AppRouter.atLaunch()

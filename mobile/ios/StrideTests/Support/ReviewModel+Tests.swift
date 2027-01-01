@@ -16,6 +16,7 @@ extension ReviewModel {
         now: @escaping @Sendable () -> Date = { .now },
         approvals: ApproveFlow? = nil,
         changes: RequestChangesFlow? = nil,
+        keptNotes: KeptReviewNotes? = nil,
         pauseBeforeRetry: @escaping @Sendable () async -> Void = ReviewModel.tenSeconds
     ) {
         self.init(
@@ -27,6 +28,7 @@ extension ReviewModel {
             approvals: approvals,
             changes: changes,
             presenter: RequestChangesPresenter(),
+            keptNotes: keptNotes,
             pauseBeforeRetry: pauseBeforeRetry
         )
     }

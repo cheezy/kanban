@@ -10,4 +10,12 @@ extension LocalizedStringResource {
 
         return String(localized: resource)
     }
+
+    /// The string in `locale`, or in the app's own language when there is none,
+    /// for text iOS shows outside a view, such as a notification.
+    func resolved(in locale: Locale?) -> String {
+        guard let locale else { return String(localized: self) }
+
+        return resolved(in: locale)
+    }
 }

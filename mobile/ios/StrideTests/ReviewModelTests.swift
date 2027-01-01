@@ -374,6 +374,27 @@ struct ReviewModelTests {
         #expect(Self.english(ReviewConflictCopy.message(for: unnamed)) == "Someone else decided this review.")
     }
 
+    @Test(
+        "a 409 for a review nobody decided shows it as gone, never as decided",
+        arguments: [nil, .pending] as [Components.Schemas.ReviewState.ReviewStatusPayload.Value1Payload?]
+    )
+    func noLongerWaiting(
+        status: Components.Schemas.ReviewState.ReviewStatusPayload.Value1Payload?
+    ) async {
+        let model = Self.model()
+        await model.load()
+        let answer = Self.conflict(.alreadyDecided, status: status, by: nil)
+
+        model.show(answer)
+
+        #expect(ReviewConflictState(answer) == .noLongerWaiting)
+        #expect(model.state == .unavailable)
+        #expect(model.conflict == nil)
+        #expect(model.canAct == false)
+        #expect(model.canOpenOnWeb == false)
+        #expect(Self.english(ReviewConflictCopy.message(for: .noLongerWaiting)) == "This review is no longer waiting for you.")
+    }
+
     @Test("409 resubmitted asks to reload")
     func resubmitted() async throws {
         let asked = OSAllocatedUnfairLock(initialState: 0)

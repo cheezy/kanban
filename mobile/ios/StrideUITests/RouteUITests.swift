@@ -14,6 +14,8 @@ final class RouteUITests: XCTestCase {
         let app = launchSignedIn(arguments: ["-StrideStubOpenURL", Self.server + "/boards/55/tasks/4812/edit"])
 
         XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 30), "the review did not open")
+        // An upright iPad folds the sidebar away on Review.
+        app.revealSidebar()
         XCTAssertTrue(app.tabControl("Review").isSelected, "not on the Review tab")
     }
 

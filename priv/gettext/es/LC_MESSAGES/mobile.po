@@ -2848,3 +2848,51 @@ msgstr "Agente en silencio"
 msgctxt "settings_event_agent_silent_detail"
 msgid "An agent you follow stops sending signals while working on a task"
 msgstr "Un agente que sigues deja de enviar señales mientras trabaja en una tarea"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_empty"
+msgid "The text was empty. Write what needs to change."
+msgstr "El texto estaba vacío. Escribe qué hay que cambiar."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_failed"
+msgid "The changes couldn't be sent. Your text is kept. Open it to send it again."
+msgstr "No se pudieron enviar los cambios. Tu texto está guardado. Ábrelo para volver a enviarlo."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_locked"
+msgid "Open Stride to send your changes."
+msgstr "Abre Stride para enviar tus cambios."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_offline"
+msgid "There was no connection. Your text is kept. Open it to send it again."
+msgstr "No había conexión. Tu texto está guardado. Ábrelo para volver a enviarlo."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_resubmitted"
+msgid "The agent sent a new version. Open the review to see it."
+msgstr "El agente envió una nueva versión. Abre la revisión para verla."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_signed_out"
+msgid "Your sign-in changed after this review arrived, so your text was not sent."
+msgstr "Tu inicio de sesión cambió después de que llegara esta revisión, así que tu texto no se envió."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_title"
+msgid "Changes for %{identifier} not sent"
+msgstr "Los cambios de %{identifier} no se enviaron"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_reply_too_long"
+msgid "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
+msgstr "Una nota puede tener hasta 10.000 caracteres. Tu texto está guardado. Ábrelo para acortarlo."

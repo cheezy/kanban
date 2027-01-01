@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Security
 
@@ -8,8 +9,8 @@ import Security
 /// one. Nothing is cached, so a process reads what another one last wrote.
 ///
 /// Only the app writes, through one store: an extension calls nothing but `read`,
-/// `signedIn` and `isSignedIn`, and two writers could overwrite each other's
-/// pair. An extension
+/// `signedIn`, `isSignedIn` and `signInID`, and two writers could overwrite each
+/// other's pair. An extension
 /// can run before the app does, and until the app has run once in this install
 /// every read is nil.
 public actor AuthStore {
@@ -136,6 +137,31 @@ public actor AuthStore {
         return data.flatMap { try? JSONDecoder().decode(ApprovalKey.self, from: $0) }
     }
 
+    /// Names the sign-in the device has now, so that what is kept or shown for
+    /// one sign-in is never used under another: the digest of its approval
+    /// key's public half. The key is made anew at every sign-in, stays the same
+    /// when the pair is refreshed and goes with every `clear`.
+    ///
+    /// Nil when the device is signed out, or has no key this version can read.
+    /// It throws while the Keychain refuses a read, as it does until the device
+    /// is first unlocked after a restart. It reads only, and waits for nothing,
+    /// so the notification service extension can call it too.
+    public nonisolated func signInID() throws(AuthStoreError) -> String? {
+        guard marker.exists else { return nil }
+
+        let pairStatus = keychain.exists(matching: itemQuery)
+        if pairStatus == errSecItemNotFound { return nil }
+        try check(pairStatus)
+
+        let (status, data) = keychain.copyData(matching: approvalKeyQuery)
+        if status == errSecItemNotFound { return nil }
+        try check(status)
+
+        guard let key = data.flatMap({ try? JSONDecoder().decode(ApprovalKey.self, from: $0) }) else { return nil }
+
+        return SHA256.hash(data: Data(key.publicKey.utf8)).lowercaseHex
+    }
+
     /// Replaces the pair that was refreshed with the pair the server answered.
     ///
     /// Throws `superseded`, and stores nothing, when `previous` is no longer the
@@ -204,7 +230,7 @@ public actor AuthStore {
 
     var observerCount: Int { observers.count }
 
-    private var serviceQuery: [String: Any] {
+    private nonisolated var serviceQuery: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -212,11 +238,11 @@ public actor AuthStore {
         ]
     }
 
-    private var itemQuery: [String: Any] {
+    private nonisolated var itemQuery: [String: Any] {
         serviceQuery.merging([kSecAttrAccount as String: Self.account]) { $1 }
     }
 
-    private var approvalKeyQuery: [String: Any] {
+    private nonisolated var approvalKeyQuery: [String: Any] {
         serviceQuery.merging([kSecAttrAccount as String: Self.approvalKeyAccount]) { $1 }
     }
 
@@ -247,7 +273,7 @@ public actor AuthStore {
         try check(status)
     }
 
-    private func check(_ status: OSStatus) throws(AuthStoreError) {
+    private nonisolated func check(_ status: OSStatus) throws(AuthStoreError) {
         guard status == errSecSuccess else { throw .keychain(status) }
     }
 

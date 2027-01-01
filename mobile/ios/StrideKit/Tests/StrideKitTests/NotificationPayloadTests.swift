@@ -6,7 +6,10 @@ import UserNotifications
 
 @Suite(.timeLimit(.minutes(1)))
 struct NotificationPayloadTests {
-    private static let titles = NotificationCategories.ActionTitles(openReview: "Open review", open: "Open")
+    private static let titles = NotificationCategories.ActionTitles(
+        openReview: "Open review", open: "Open", requestChanges: "Request changes", send: "Send", placeholder: "What needs to change"
+    )
+    private static let time = "2026-11-18T09:30:00Z"
 
     /// The server's content for a push of `kind` with `aps.badge` set to
     /// `badge`, a title and a body, as `Kanban.Push.APNs` builds it.
@@ -25,12 +28,88 @@ struct NotificationPayloadTests {
         return content
     }
 
+    /// A push of `kind` that names a task, a board and a submission's time.
+    private static func submission(_ kind: NotificationKind, time: String? = time) -> UNMutableNotificationContent {
+        let content = content(kind: kind.rawValue, badge: 1)
+        content.userInfo["board_id"] = "55"
+        content.userInfo["review_requested_at"] = time
+        return content
+    }
+
     /// Delivers `content` as the extension does, counting the widget reloads.
-    private static func deliver(_ content: UNNotificationContent) -> (UNNotificationContent, Int) {
+    private static func deliver(_ content: UNNotificationContent, signIn: String? = nil) -> (UNNotificationContent, Int) {
         var reloads = 0
-        let delivered = NotificationPayload.deliver(content) { reloads += 1 }
+        let delivered = NotificationPayload.deliver(content, signIn: signIn) { reloads += 1 }
         return (delivered, reloads)
     }
+
+    // MARK: The reply (W3455)
+
+    @Test("a review push with its time takes a reply, and remembers who was signed in")
+    func reviewTakesAReply() throws {
+        let (delivered, reloads) = Self.deliver(Self.submission(.reviewRequested), signIn: "sign-in-1")
+
+        #expect(delivered.categoryIdentifier == NotificationCategories.replyCategory)
+        let review = try #require(PushedReview(userInfo: delivered.userInfo))
+        #expect(review.taskID == 42)
+        #expect(review.signIn == "sign-in-1")
+        #expect(reloads == 1)
+    }
+
+    @Test("a review push without a readable time offers only Open review", arguments: [nil, "", "soon"])
+    func noTimeTakesNoReply(time: String?) {
+        let (delivered, _) = Self.deliver(Self.submission(.reviewRequested, time: time), signIn: "sign-in-1")
+
+        #expect(delivered.categoryIdentifier == NotificationKind.reviewRequested.rawValue)
+    }
+
+    @Test("a review that arrives with nobody signed in, or before the first unlock, offers only Open review")
+    func noSignInTakesNoReply() {
+        let (delivered, _) = Self.deliver(Self.submission(.reviewRequested), signIn: nil)
+
+        #expect(delivered.categoryIdentifier == NotificationKind.reviewRequested.rawValue)
+        #expect(delivered.userInfo.keys.contains(PushedReview.signInKey) == false)
+    }
+
+    @Test("what a push itself says of the sign-in is replaced, and removed when nobody is signed in", arguments: [
+        "sign-in-1", nil,
+    ])
+    func pushNamesNoSignIn(signIn: String?) {
+        let content = Self.submission(.reviewRequested)
+        content.userInfo[PushedReview.signInKey] = "from-the-push"
+
+        let (delivered, _) = Self.deliver(content, signIn: signIn)
+
+        #expect(delivered.userInfo[PushedReview.signInKey] as? String == signIn)
+        #expect((PushedReview(userInfo: delivered.userInfo) != nil) == (signIn != nil))
+    }
+
+    @Test("no other kind takes a reply, even with a time and a sign-in of its own", arguments: NotificationKind.allCases.filter { $0 != .reviewRequested })
+    func otherKindsTakeNoReply(kind: NotificationKind) {
+        let content = Self.submission(kind)
+        content.userInfo[PushedReview.signInKey] = "from-the-push"
+
+        let (delivered, _) = Self.deliver(content, signIn: "sign-in-1")
+
+        #expect(delivered.categoryIdentifier == kind.rawValue)
+        #expect(delivered.userInfo.keys.contains(PushedReview.signInKey) == false)
+    }
+
+    @Test("the reply's action takes text, asks to unlock and stays out of the app")
+    func replyAction() throws {
+        let categories = NotificationCategories.all(titles: Self.titles)
+        let category = try #require(categories.first { $0.identifier == NotificationCategories.replyCategory })
+        #expect(category.actions.map(\.title) == ["Request changes", "Open review"])
+        #expect(category.actions.map(\.identifier) == [NotificationCategories.replyAction, NotificationCategories.openAction])
+
+        let reply = try #require(category.actions.first as? UNTextInputNotificationAction)
+        #expect(reply.options == [.authenticationRequired])
+        #expect(reply.textInputButtonTitle == "Send")
+        #expect(reply.textInputPlaceholder == "What needs to change")
+        #expect(category.actions.last?.options == [.foreground])
+    }
+
+    // MARK: The categories
 
     @Test("every event type has a category with Open only", arguments: NotificationKind.allCases)
     func categoryWithOpenOnly(kind: NotificationKind) throws {
@@ -47,14 +126,15 @@ struct NotificationPayloadTests {
         #expect(category.options.isEmpty)
     }
 
-    @Test("each event type has its own category and none can approve")
+    @Test("each event type has its own category, a review one more for its reply, and none can approve")
     func oneCategoryPerEvent() {
         let categories = NotificationCategories.all(titles: Self.titles)
         let actions = Set(categories.flatMap { $0.actions.map(\.identifier) })
+        let kinds = Set(NotificationKind.allCases.map(\.rawValue))
 
-        #expect(Set(categories.map(\.identifier)) == Set(NotificationKind.allCases.map(\.rawValue)))
-        #expect(categories.count == 12)
-        #expect(actions == [NotificationCategories.openAction])
+        #expect(Set(categories.map(\.identifier)) == kinds.union(["review_requested.reply"]))
+        #expect(categories.count == 13)
+        #expect(actions == ["open", "request_changes"])
     }
 
     @Test("the kinds are the server's event types", arguments: [

@@ -2,9 +2,10 @@ import Foundation
 import StrideKit
 
 /// Sends one Request changes from the app (design section 6.7): the
-/// reviewer's notes, with the `review_requested_at` the screen loaded and a
-/// new idempotency key. It asks for no Face ID, since a request for changes
-/// approves nothing.
+/// reviewer's notes, with the `review_requested_at` the screen loaded, or the
+/// review notification carried, and an idempotency key, a new one unless the
+/// notes went out with one before. It asks for no Face ID, since a request for
+/// changes approves nothing.
 ///
 /// A request that never reached the server is sent once more with the same
 /// key and the same body (decision 18), so a lost answer cannot send the notes
@@ -16,15 +17,29 @@ struct RequestChangesFlow {
     /// The idempotency key for each new request.
     var newKey: @Sendable () -> String = { UUID().uuidString }
 
-    func send(_ notes: String, for content: ReviewContent) async -> RequestChangesAnswer {
-        let body = Components.Schemas.RequestReviewChangesRequest(
-            reviewRequestedAt: content.reviewRequestedAt,
-            notes: notes
-        )
-        let key = newKey()
-        let taskID = content.taskID
+    /// Sends the sheet's notes for the review it shows, with `key` when they
+    /// went out with it before.
+    func send(_ notes: String, for content: ReviewContent, key: String? = nil) async -> RequestChangesAnswer {
+        await send(notes, taskID: content.taskID, requestedAt: content.reviewRequestedAt, key: key ?? newKey())
+            ?? .problem(.failed)
+    }
+
+    /// Sends the notes for the submission of `requestedAt`, which the sheet
+    /// reads from the review and a reply from its notification. Nil when
+    /// neither try was answered. The second try is not made once the task was
+    /// cancelled, or when `mayResend` says no.
+    func send(
+        _ notes: String,
+        taskID: Int,
+        requestedAt: Date?,
+        key: String,
+        mayResend: @MainActor () -> Bool = { true }
+    ) async -> RequestChangesAnswer? {
+        let body = Components.Schemas.RequestReviewChangesRequest(reviewRequestedAt: requestedAt, notes: notes)
         if let answer = await Self.post(body, key: key, taskID: taskID, using: api) { return answer }
-        return await Self.post(body, key: key, taskID: taskID, using: api) ?? .problem(.failed)
+        guard Task.isCancelled == false, mayResend() else { return nil }
+
+        return await Self.post(body, key: key, taskID: taskID, using: api)
     }
 
     /// The server's answer, or nil when the request did not reach it.

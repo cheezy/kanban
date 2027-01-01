@@ -84,6 +84,29 @@ defmodule KanbanWeb.ReviewLiveTest do
     view
   end
 
+  # The agent sends the task for review again behind an open page: a later
+  # submission time and a new title, with nothing told to the page.
+  defp resubmit!(task) do
+    import Ecto.Query
+
+    at = DateTime.add(task.review_requested_at || DateTime.utc_now(:second), 1, :second)
+
+    {1, _} =
+      from(t in Kanban.Tasks.Task, where: t.id == ^task.id)
+      |> Kanban.Repo.update_all(set: [review_requested_at: at, title: "The second submission"])
+
+    :ok
+  end
+
+  defp click_request_changes(view),
+    do: view |> element("[data-review-detail-header-request-changes]") |> render_click()
+
+  defp submit_notes(view, notes) do
+    view
+    |> form("[data-review-request-changes-form]", review: %{notes: notes})
+    |> render_submit()
+  end
+
   describe "unauthenticated access" do
     test "redirects to the log-in page when the user is not signed in", %{conn: conn} do
       assert {:error, {:redirect, %{to: redirect_to}}} = live(conn, ~p"/review")
@@ -1153,6 +1176,105 @@ defmodule KanbanWeb.ReviewLiveTest do
       reloaded = Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
       assert reloaded.review_status == :approved
       assert reloaded.changed_files == []
+    end
+  end
+
+  # W3455: a page still showing an earlier submission must not decide the one
+  # the agent sent since.
+  describe "a decision on a page opened before the task was sent for review again" do
+    setup [:register_and_log_in_user]
+
+    setup %{conn: conn, user: user} do
+      %{column: column} = setup_review_column(user)
+      task = pending_task!(column, %{identifier: "W320", changed_files: with_diffs(["lib/a.ex"])})
+      {:ok, view, _html} = live(conn, ~p"/review")
+
+      %{task: task, view: view}
+    end
+
+    defp stored(task), do: Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
+
+    test "approve records nothing and shows the new version", %{task: task, view: view} do
+      resubmit!(task)
+
+      html = view |> element("[data-review-detail-header-approve]") |> render_click()
+
+      assert html =~ "This task was sent for review again, so your decision was not recorded."
+      assert html =~ "The second submission"
+      assert html =~ "data-review-queue-item-id=\"#{task.id}\""
+      assert stored(task).review_status == nil
+
+      # Having seen the new version, the reviewer can approve it.
+      view |> element("[data-review-detail-header-approve]") |> render_click()
+      assert stored(task).review_status == :approved
+    end
+
+    test "a note is not recorded, and stays in the open form", %{task: task, view: view} do
+      click_request_changes(view)
+      resubmit!(task)
+
+      html = submit_notes(view, "Cover the empty list.")
+
+      assert html =~ "This task was sent for review again, so your decision was not recorded."
+      assert html =~ "The second submission"
+      assert view |> element("#review-notes") |> render() =~ ">Cover the empty list.</textarea>"
+      assert html =~ "21 / 10000 characters"
+      assert stored(task).review_status == nil
+      assert stored(task).review_notes == nil
+
+      submit_notes(view, "Cover the empty list.")
+      assert stored(task).review_status == :changes_requested
+      assert stored(task).review_notes == "Cover the empty list."
+    end
+
+    test "closes the file that was open from the old version", %{task: task, view: view} do
+      html = render_click(view, "select_changed_file", %{"path" => "lib/a.ex"})
+      assert html =~ "added line"
+      resubmit!(task)
+
+      html = view |> element("[data-review-detail-header-approve]") |> render_click()
+
+      refute html =~ "added line"
+    end
+
+    test "a refusal for a task that is gone by the time it is read again says so",
+         %{task: task, view: view} do
+      resubmit!(task)
+      handler_id = "gone-after-refusal-#{System.unique_integer([:positive])}"
+
+      # The refused decision rolls its transaction back. The task is archived
+      # right then, before the page reads the new version.
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if query =~ "rollback" do
+            :telemetry.detach(handler_id)
+            {:ok, _} = task |> stored() |> Tasks.archive_task()
+          end
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+
+      html = view |> element("[data-review-detail-header-approve]") |> render_click()
+
+      assert html =~ "This task is no longer available for review."
+      refute html =~ "sent for review again"
+    end
+
+    test "the message is translated", %{conn: conn, task: task} do
+      {:ok, view, _html} =
+        conn
+        |> Plug.Test.init_test_session(%{"locale" => "de"})
+        |> live(~p"/review")
+
+      resubmit!(task)
+      html = view |> element("[data-review-detail-header-approve]") |> render_click()
+
+      assert html =~ "Diese Aufgabe wurde erneut zur Überprüfung gesendet"
+      refute html =~ "sent for review again"
     end
   end
 

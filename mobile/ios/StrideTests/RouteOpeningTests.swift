@@ -15,6 +15,8 @@ import UserNotifications
 struct RouteOpeningTests {
     private nonisolated static let review = ["kind": "review_requested", "task_id": "4812", "board_id": "55"]
     private nonisolated static let reviewRoute = Route.review(TaskTarget(taskID: 4812, boardID: 55), from: .push)
+    // A note typed on a review, and the notice of one that was not sent, are in
+    // `ReplyOpeningTests`.
 
     // MARK: The router
 

@@ -29,10 +29,13 @@ enum Route: Hashable, Sendable {
     /// Where a task's route came from, which picks its fallback: a push's
     /// review that is no longer pending was decided, and its task opens
     /// with that said, while a link's task that the app cannot show (archived,
-    /// gone, or on a board outside the plan) opens in the browser.
+    /// gone, or on a board outside the plan) opens in the browser. The notice
+    /// of a reply that was not sent opens its review as a push does, and with
+    /// it Request changes, filled with the note that was kept (`ReplyNotice`).
     enum Source: Hashable, Sendable {
         case push
         case link
+        case notice
     }
 
     /// The card a decision's push opens Now on: its kind and the task it is
@@ -117,9 +120,7 @@ extension Route {
     /// A positive id in a push or a path, in digits alone; anything else,
     /// such as `+7` or `7a`, names nothing.
     private static func id(_ text: some StringProtocol) -> Int? {
-        guard text.allSatisfy({ $0.isASCII && $0.isWholeNumber }) else { return nil }
-
-        return Int(text).flatMap { $0 > 0 ? $0 : nil }
+        PushedID.read(text)
     }
 }
 

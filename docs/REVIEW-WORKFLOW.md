@@ -150,6 +150,7 @@ The board gives a human reviewer two ways to record a decision, and they do not 
 
 - **The Review queue's Approve button** records `approved` and finishes the review on the spot: the server moves the task to Done, unblocks its dependents, and, when the task was a goal's last open child, starts the goal's `after_goal` grace window. No hooks are sent to anyone, and a later `mark_reviewed` call from the agent is refused with `422` because the task is no longer in Review.
 - **The Review queue's Request changes button** records `changes_requested` with the reviewer's notes and leaves the task in Review for the agent's `mark_reviewed` call.
+- **Neither button decides a version the reviewer has not seen.** When the agent sent the task for review again after the page was opened, nothing is recorded: the page shows the new version and says so, and a note already typed stays in its form.
 - **The task's Review Status field** records the decision and leaves the task in Review for the agent's `mark_reviewed` call.
 
 So an agent waiting on a review cannot count on reaching `mark_reviewed`. Check the task with [GET /api/tasks/:id](api/get_tasks_id.md) before you call it. A task in Review and a task in Doing both show `status: in_progress`, so tell them apart by `column_id`: it is the Review column's id while the task waits for review.
