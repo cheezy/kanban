@@ -230,6 +230,8 @@
     "agents_empty": "Aún no hay agentes. Un agente aparece aquí cuando toma una tarea en uno de tus tableros.",
     "agents_live": "En directo",
     "agents_loading": "Cargando agentes",
+    "agents_not_seen_collapsed": "Plegada",
+    "agents_not_seen_expanded": "Desplegada",
     "agents_side_agents": "Agentes",
     "agents_side_goals": "Objetivos",
     "agents_side_targets": "Metas",

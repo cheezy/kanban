@@ -230,6 +230,8 @@
     "agents_empty": "Aucun agent pour l’instant. Un agent apparaît ici dès qu’il prend une tâche sur l’un de vos tableaux.",
     "agents_live": "En direct",
     "agents_loading": "Chargement des agents",
+    "agents_not_seen_collapsed": "Réduite",
+    "agents_not_seen_expanded": "Développée",
     "agents_side_agents": "Agents",
     "agents_side_goals": "Objectifs",
     "agents_side_targets": "Cibles",

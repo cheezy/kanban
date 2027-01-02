@@ -230,6 +230,8 @@
     "agents_empty": "Noch keine Agenten. Ein Agent erscheint hier, sobald er eine Aufgabe auf einem Ihrer Boards übernimmt.",
     "agents_live": "Live",
     "agents_loading": "Agenten werden geladen",
+    "agents_not_seen_collapsed": "Reduziert",
+    "agents_not_seen_expanded": "Erweitert",
     "agents_side_agents": "Agenten",
     "agents_side_goals": "Ziele",
     "agents_side_targets": "Zielvorgaben",

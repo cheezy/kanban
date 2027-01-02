@@ -138,6 +138,7 @@ defmodule Kanban.Mobile.StringsTest do
     agents_loading agents_detail_empty agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity agents_goals_open
+    agents_not_seen_expanded agents_not_seen_collapsed
     agent_signal_active agent_signal_quiet agent_signal_silent agent_signal_failed
     agent_signal_waiting agent_no_live_reporting
     agent_step_time agent_running agent_open_task

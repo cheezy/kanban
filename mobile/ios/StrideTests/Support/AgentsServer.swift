@@ -22,8 +22,9 @@ final class AgentsServer: Sendable {
     private let state: OSAllocatedUnfairLock<State>
 
     @MainActor
-    init(_ agents: [[String: Any]]) throws {
-        state = OSAllocatedUnfairLock(initialState: State(body: try AgentFixtures.data(agents)))
+    init(_ agents: [[String: Any]], idleHours: Int? = 24, goals: [[String: Any]] = []) throws {
+        let body = try AgentFixtures.data(agents, idleHours: idleHours, goals: goals)
+        state = OSAllocatedUnfairLock(initialState: State(body: body))
     }
 
     var asks: Int { state.withLock { $0.asks } }

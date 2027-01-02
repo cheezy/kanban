@@ -16,9 +16,10 @@ defmodule Kanban.Mobile.AndroidStrings do
       failed and Agent silent switches are left out too, until Android has
       those switches (W3454), and so are the notices for a note sent from a
       notification, until Android has that action (W3455), the words of an
-      agent's signal light, until Android draws it (W3458, W3475), and the
-      words of an agent's steps, failed hooks and work between tasks, until
-      Android draws those (W3459).
+      agent's signal light, until Android draws it (W3458, W3475), the words
+      of an agent's steps, failed hooks and work between tasks, until Android
+      draws those (W3459), and whether the list of older idle agents is open,
+      until Android folds them (W3366).
     * A `{name}` placeholder becomes a positional argument, numbered by where it
       first appears in the English text, so a translation can put the arguments
       in another order. `{count}` and `{done}` are integers (`%1$d`), every other
@@ -80,6 +81,8 @@ defmodule Kanban.Mobile.AndroidStrings do
     agent_step_review_gate
     agent_step_reviewing
     agent_step_time
+    agents_not_seen_collapsed
+    agents_not_seen_expanded
     info_plist_face_id_usage
     notify_reply_empty
     notify_reply_failed

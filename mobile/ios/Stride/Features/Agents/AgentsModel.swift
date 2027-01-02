@@ -13,8 +13,9 @@ import SwiftUI
 /// when a light turns Quiet, nor for a heartbeat from an agent that was
 /// neither Quiet nor Silent, so `minutePassed` ages the lights between two
 /// answers, Silent too for when no push arrives, and reads the list before it
-/// lets one turn. The Targets side's list is its own `TargetsModel`, and the
-/// Goals side's its own `GoalsModel`.
+/// lets one turn. Nor does the channel say when an idle agent's time passes,
+/// so the same minute moves it from Working now to `older`. The Targets side's
+/// list is its own `TargetsModel`, and the Goals side's its own `GoalsModel`.
 @MainActor
 @Observable
 final class AgentsModel {
@@ -24,8 +25,13 @@ final class AgentsModel {
     var side: AgentsSide = .agents
 
     /// The Working now rows: an agent has one, and one more for each session
-    /// it has between tasks.
+    /// it has between tasks. An idle agent past its time is in `older`.
     private(set) var agents: [AgentRow] = []
+    /// The idle agents under the line, nil while there is none.
+    private(set) var older: OlderAgents?
+    /// The list under the line is open. It stays so through each new answer,
+    /// and while no agent stands under the line.
+    private(set) var isOlderOpen = false
     private(set) var goals: [AgentGoalRow] = []
     /// When the shown roster was fetched, for the offline banner.
     private(set) var fetchedAt: Date?
@@ -49,6 +55,9 @@ final class AgentsModel {
 
     /// The answer shown, which says how each light ages.
     @ObservationIgnored private var roster: AgentRoster?
+    /// Every row of that answer with its light as last judged, those of
+    /// `agents` and of `older`.
+    @ObservationIgnored private var judged: [AgentRow] = []
     /// When the list was last asked for, by anything.
     @ObservationIgnored private var lastAsked: Date?
     /// The read a light about to age set off, while it is on its way.
@@ -104,23 +113,32 @@ final class AgentsModel {
     }
 
     var state: AgentsState {
-        if !agents.isEmpty || !goals.isEmpty { return .roster }
+        if showsWorkingNow || showsGoals { return .roster }
         if !hasAnswer { return isOffline ? .nothingSaved : .loading }
         return .empty
     }
 
     /// The agents working, waiting on a review or between tasks, for "3 of 4
     /// busy". It counts agents and not rows: one that builds a task while
-    /// another of its sessions is between tasks is one busy agent.
+    /// another of its sessions is between tasks is one busy agent. An agent
+    /// under the line is not counted.
     var busyCount: Int { Set(agents.filter(\.isBusy).map(\.agentID)).count }
 
-    /// "1 of 2 busy", beside the Working now heading.
-    var busySummary: LocalizedStringResource {
-        .agentsBusyCount(busy: String(busyCount), count: Set(agents.map(\.agentID)).count)
+    /// "1 of 2 busy", beside the Working now heading. Nil when every agent
+    /// stands under the line.
+    var busySummary: LocalizedStringResource? {
+        guard !agents.isEmpty else { return nil }
+
+        return .agentsBusyCount(busy: String(busyCount), count: Set(agents.map(\.agentID)).count)
     }
 
-    /// Working now shows while there is an agent to list.
-    var showsWorkingNow: Bool { !agents.isEmpty }
+    /// Working now shows while there is an agent to list, under the line too.
+    var showsWorkingNow: Bool { !agents.isEmpty || older != nil }
+
+    /// Opens or closes the list under the line.
+    func toggleOlder() {
+        isOlderOpen.toggle()
+    }
 
     /// The goals section shows while an agent works on an open goal.
     var showsGoals: Bool { !goals.isEmpty }
@@ -207,7 +225,9 @@ final class AgentsModel {
     /// only after a Quiet: the answer then says what it is, and a read that
     /// fails, or one still on its way a minute later, lets it age. The read
     /// is the model's own, so leaving the list while it is on its way does
-    /// not fail it.
+    /// not fail it. An idle agent whose time passed goes under the line at
+    /// once and waits for no read: no signal is missing, and one that works
+    /// again is on the channel.
     func minutePassed(in phase: ScenePhase) async {
         guard phase != .background else {
             ageingRead = nil
@@ -217,6 +237,7 @@ final class AgentsModel {
         guard !Task.isCancelled, let roster else { return }
 
         let date = now()
+        fold(at: date)
         guard isOnline, roster.hasAged(at: date) else {
             judge(at: date)
             return
@@ -267,7 +288,10 @@ final class AgentsModel {
         roster = nil
         lastAsked = nil
         side = .agents
+        judged = []
         agents = []
+        older = nil
+        isOlderOpen = false
         goals = []
         fetchedAt = nil
         lastLoadFailed = false
@@ -318,11 +342,22 @@ final class AgentsModel {
         hasAnswer = true
     }
 
-    /// Draws each light as it stands at `date`, and leaves the list alone
-    /// when none changed.
+    /// Draws each light, and puts each agent in its list, as it stands at
+    /// `date`.
     private func judge(at date: Date) {
-        let rows = roster?.rows(at: date) ?? []
-        if rows != agents { agents = rows }
+        judged = roster?.rows(at: date) ?? []
+        fold(at: date)
+    }
+
+    /// Splits the rows between Working now and the line at `date`, and leaves
+    /// a list alone when nothing in it changed.
+    private func fold(at date: Date) {
+        let shown = judged.filter { !$0.isOlder(at: date) }
+        if shown != agents { agents = shown }
+
+        let folded = judged.filter { $0.isOlder(at: date) }
+        let under = folded.isEmpty ? nil : roster?.idleHours.map { OlderAgents(rows: folded, hours: $0) }
+        if under != older { older = under }
     }
 
     private func isCurrent(_ request: Int, for asker: Asker) -> Bool {

@@ -3016,3 +3016,15 @@ msgstr ""
 msgctxt "agent_step_time"
 msgid "%{step} · %{time}"
 msgstr ""
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_not_seen_collapsed"
+msgid "Collapsed"
+msgstr ""
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_not_seen_expanded"
+msgid "Expanded"
+msgstr ""

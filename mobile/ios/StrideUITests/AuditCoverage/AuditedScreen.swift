@@ -226,6 +226,7 @@ extension AuditedScreen {
         StubAudit(state: "-StrideUpdateRequired", test: AuditedTest("UpdateRequiredUITests", "testShowsUpdateRequiredWithALinkToTheAppStore")),
         StubAudit(state: "-StrideStubLargeReview", test: AuditedTest("LargeChangeUITests", "testTheWebButtonOpensTheReviewOnTheWeb")),
         StubAudit(state: "-StrideStubAgents", test: AuditedTest("AgentsUITests", "testAChannelUpdateChangesARowsLight")),
+        StubAudit(state: "-StrideStubOlderAgents", test: AuditedTest("AgentsUITests", "testTheLineOpensAndClosesTheOlderAgents")),
         StubAudit(state: "-StrideStubOpenSettings", test: AuditedTest("SettingsUITests", "testShowsTheSettingsInBothAppearances")),
     ]
 

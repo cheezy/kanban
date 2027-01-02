@@ -230,6 +230,8 @@
     "agents_empty": "Ainda não há agentes. Um agente aparece aqui quando assume uma tarefa em um dos seus quadros.",
     "agents_live": "Ao vivo",
     "agents_loading": "Carregando agentes",
+    "agents_not_seen_collapsed": "Recolhida",
+    "agents_not_seen_expanded": "Expandida",
     "agents_side_agents": "Agentes",
     "agents_side_goals": "Metas",
     "agents_side_targets": "Alvos",

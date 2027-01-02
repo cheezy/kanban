@@ -100,6 +100,23 @@ extension ScreenCase {
                 return $0.agents.map(\.lines.count) == [1, 2, 1, 1, 1, 0] && Set(chips).count == 8
             }
         },
+        // Three idle agents under their line, closed, then open, and with no
+        // other agent, where no count stands by the heading (W3366).
+        ScreenCase("Agents", "older agents closed", pad: .column(640), inGerman: true) {
+            await agentsScreen(ScreenFixtures.replacing(try FixtureAPI.agentsWithOlder())) {
+                $0.agents.count == 2 && $0.older?.rows.count == 3 && !$0.isOlderOpen
+            }
+        },
+        ScreenCase("Agents", "older agents open", pad: .column(640), inGerman: true) {
+            await agentsScreen(ScreenFixtures.replacing(try FixtureAPI.agentsWithOlder()), opensOlder: true) {
+                $0.agents.count == 2 && $0.older?.rows.count == 3 && $0.isOlderOpen
+            }
+        },
+        ScreenCase("Agents", "only older agents") {
+            await agentsScreen(ScreenFixtures.replacing(try FixtureAPI.agentsWithOlder(onlyOlder: true))) {
+                $0.agents.isEmpty && $0.older?.rows.count == 3 && $0.busySummary == nil && $0.state == .roster
+            }
+        },
         ScreenCase("Agents", "loading") {
             await agentsScreen(ScreenFixtures.held(), loads: false) { $0.state == .loading }
         },
@@ -170,12 +187,13 @@ extension ScreenCase {
     }
 
     /// The Agents tab on `side`, with that side's list loaded as the shell
-    /// loads it.
+    /// loads it, and the older agents' line tapped when `opensOlder`.
     @MainActor
     private static func agentsScreen(
         _ api: any StrideAPI,
         side: AgentsSide = .agents,
         loads: Bool = true,
+        opensOlder: Bool = false,
         holds: @escaping @MainActor (AgentsModel) -> Bool
     ) async -> ScreenSubject {
         let model = AgentsModel(api: api, connectivity: ScreenFixtures.online)
@@ -185,6 +203,7 @@ extension ScreenCase {
             await model.targets.load()
             await model.goalList.load()
         }
+        if opensOlder { model.toggleOlder() }
 
         return ScreenSubject(AgentsView(model: model, open: { _ in })) { model.side == side && holds(model) }
     }

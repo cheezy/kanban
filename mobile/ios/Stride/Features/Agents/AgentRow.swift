@@ -21,6 +21,10 @@ struct AgentRow: Identifiable, Hashable, Sendable {
     let running: AgentStepChip?
     /// On the phone's clock, as a step's start is.
     let lastActiveAt: Date?
+    /// The moment an idle agent leaves Working now for the list under its
+    /// line, on the phone's clock too: the second after the `idle_until` the
+    /// server sent, as the web leaves it. Nil while the row always shows.
+    let foldsAt: Date?
 
     /// Its open work waits in Review, and the server named no task.
     private let waitsUnnamed: Bool
@@ -29,19 +33,26 @@ struct AgentRow: Identifiable, Hashable, Sendable {
     /// agent with a session and no task has no row of its own, which would
     /// say it is idle. `signal` is the agent's light now, nil for none, and
     /// `clockOffset` how far the phone's clock is ahead of the server's
-    /// (`AgentRoster`).
+    /// (`AgentRoster`). `foldsIdle` says the answer can word the line an idle
+    /// agent goes under.
     static func rows(
         of agent: Components.Schemas.MeAgent,
         signal: AgentSignal?,
-        clockOffset: TimeInterval
+        clockOffset: TimeInterval,
+        foldsIdle: Bool
     ) -> [AgentRow] {
         let sessions = agent.betweenTasks.enumerated().map { AgentRow(agent, session: $1, at: $0, clockOffset: clockOffset) }
         guard sessions.isEmpty || !agent.currentTasks.isEmpty else { return sessions }
 
-        return [AgentRow(agent, signal: signal, clockOffset: clockOffset)] + sessions
+        return [AgentRow(agent, signal: signal, clockOffset: clockOffset, foldsIdle: foldsIdle)] + sessions
     }
 
-    private init(_ agent: Components.Schemas.MeAgent, signal: AgentSignal?, clockOffset: TimeInterval) {
+    private init(
+        _ agent: Components.Schemas.MeAgent,
+        signal: AgentSignal?,
+        clockOffset: TimeInterval,
+        foldsIdle: Bool
+    ) {
         id = agent.rowID
         agentID = agent.rowID
         avatar = AgentAvatarContent(name: agent.name)
@@ -53,6 +64,13 @@ struct AgentRow: Identifiable, Hashable, Sendable {
         isBusy = agent.status.value1 == .waiting || agent.status.value1 == .working
         waitsUnnamed = agent.status.value1 == .waiting && agent.currentTasks.isEmpty
         lastActiveAt = agent.lastActiveAt?.addingTimeInterval(clockOffset)
+        foldsAt = agent.idleUntil.flatMap { until in
+            guard foldsIdle else { return nil }
+
+            // Whole seconds, as the server compares them.
+            return Date(timeIntervalSince1970: until.timeIntervalSince1970.rounded(.down) + 1)
+                .addingTimeInterval(clockOffset)
+        }
     }
 
     private init(
@@ -70,7 +88,12 @@ struct AgentRow: Identifiable, Hashable, Sendable {
         isBusy = true
         waitsUnnamed = false
         lastActiveAt = session.lastSignalAt.addingTimeInterval(clockOffset)
+        foldsAt = nil
     }
+
+    /// Whether the agent has been idle past the time the server gave it, so
+    /// it stands under the line at `date` and not in Working now.
+    func isOlder(at date: Date) -> Bool { foldsAt.map { date >= $0 } ?? false }
 
     /// The lines that open a task.
     var opening: [AgentTaskLine] { lines.filter { $0.route != nil } }

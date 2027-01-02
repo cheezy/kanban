@@ -46,7 +46,9 @@ narrow split view, keeps the tab bar.
   holds, each with the step it is in and for how long, such as *Implementing ·
   8 min*, or the name of a hook that failed. Tap a task to open it. An agent
   that runs something between two tasks has a row of its own, **Between
-  tasks**, and counts as busy.
+  tasks**, and counts as busy. An idle agent not seen in 24 hours stands under
+  one line at the end of the list, *Show 3 not seen in 24 hours*, which opens
+  and closes a list of those agents.
 - **New task** adds a work task or a defect to a board's Backlog. It sits in
   the top corner of Now with the tab bar, and above the sidebar in a wide
   window.

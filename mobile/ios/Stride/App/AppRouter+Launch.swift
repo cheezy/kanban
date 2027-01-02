@@ -9,11 +9,11 @@ extension AppRouter {
     /// when asked (`StubLargeReview`), or one a tablet may approve, no review
     /// at all, or one until it is decided (`StubReviewWorkspace`,
     /// `StubLastReviewQueue`), an agent in each state its pill can say
-    /// (`StubAgents`), a task to open once signed in (`StubOpenTask`),
-    /// an empty column, a board that goes or a goal whose tasks a promote
-    /// moves (`StubBoards`), a target to open
-    /// in each of its states (`StubTarget`), a Targets list with a target
-    /// that does not open (`StubTargets`), a goal to open in each of its
+    /// (`StubAgents`), or idle agents not seen for a day (`StubOlderAgents`),
+    /// a task to open once signed in (`StubOpenTask`), an empty column, a board
+    /// that goes or a goal whose tasks a promote moves (`StubBoards`), a target
+    /// to open in each of its states (`StubTarget`), a Targets list with a
+    /// target that does not open (`StubTargets`), a goal to open in each of its
     /// states (`StubGoal`), the queue's first review, alone or with its Request
     /// changes sheet, empty or with a note kept from a notification
     /// (`StubOpenReview`), the Settings sheet once signed in
@@ -49,6 +49,7 @@ extension AppRouter {
                 .merging(target?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(StubTargets(arguments: arguments)?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(goal?.replacements ?? [:]) { _, replacement in replacement }
+                .merging(StubOlderAgents.replacements(arguments: arguments)) { _, replacement in replacement }
             let boardsAnswer = StubBoards.pathAnswer(arguments: arguments)
             let captureAnswer = StubCapture.pathAnswer(arguments: arguments)
             let targetAnswer = StubTarget.pathAnswer(arguments: arguments)

@@ -9,7 +9,9 @@ import StrideKit
 /// earlier than its newest time, and no later than the limits its lights had
 /// not passed. A phone whose clock is an hour out then still draws a fresh
 /// answer as the server sent it, and from there only the time that passes on
-/// the phone counts.
+/// the phone counts. Only a light's limit holds a clock that runs ahead: in
+/// an answer with idle agents alone nothing does, so a phone an hour ahead
+/// puts them under their line an hour early.
 struct AgentRoster: Sendable {
     private typealias HeldTask = Components.Schemas.MeAgentHeldTask
 
@@ -50,8 +52,15 @@ struct AgentRoster: Sendable {
         }
 
         let clockOffset = receivedAt.timeIntervalSince(moment)
-        return inOrder.flatMap { AgentRow.rows(of: $0.agent, signal: $0.light, clockOffset: clockOffset) }
+        // A list an older version saved says no hours, so nothing folds.
+        let foldsIdle = idleHours != nil
+        return inOrder.flatMap {
+            AgentRow.rows(of: $0.agent, signal: $0.light, clockOffset: clockOffset, foldsIdle: foldsIdle)
+        }
     }
+
+    /// The hours the server lists an idle agent for, which the line names.
+    var idleHours: Int? { answer.idleHours }
 
     /// Whether any row's light at `date` is worse than the server sent it.
     func hasAged(at date: Date) -> Bool {

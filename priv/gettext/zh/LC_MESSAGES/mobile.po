@@ -2968,3 +2968,15 @@ msgstr "正在审查"
 msgctxt "agent_step_time"
 msgid "%{step} · %{time}"
 msgstr "%{step} · %{time}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_not_seen_collapsed"
+msgid "Collapsed"
+msgstr "已折叠"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_not_seen_expanded"
+msgid "Expanded"
+msgstr "已展开"

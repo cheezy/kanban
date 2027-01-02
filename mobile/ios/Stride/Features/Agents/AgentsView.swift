@@ -4,9 +4,10 @@ import SwiftUI
 /// The Agents tab's first screen: the switch between Agents, Targets and
 /// Goals, and on the Agents side who is working now, each agent with its
 /// status pill, its tasks and their steps, and the open goals they work on,
-/// which update live. A task opens the read-only task, and a goal its Goal
-/// status screen. The Targets side is `TargetsView`, and the Goals side
-/// `GoalsView`.
+/// which update live. The idle agents not seen for a while stand under one
+/// line there (`OlderAgentsLine`). A task opens the read-only task, and a goal
+/// its Goal status screen. The Targets side is `TargetsView`, and the Goals
+/// side `GoalsView`.
 struct AgentsView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -85,9 +86,10 @@ struct AgentsView: View {
     }
 
     /// Each agent with its pill and its steps, all counted to the minute
-    /// shown, which moves on by itself and ages the lights with it. The task
-    /// ends when the list leaves the screen, so the model ages nothing it
-    /// does not show.
+    /// shown, which moves on by itself and ages the lights with it. The idle
+    /// agents whose time has passed follow under one line that opens them.
+    /// The task ends when the list leaves the screen, so the model ages
+    /// nothing it does not show.
     private var workingNow: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeading(.agentsWorkingNow, detail: model.busySummary)
@@ -96,9 +98,21 @@ struct AgentsView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(model.agents.enumerated()), id: \.element.id) { index, row in
                         if index > 0 {
-                            Divider().overlay(ColorToken.line.color)
+                            divider
                         }
                         AgentRowView(row: row, now: context.date, open: open)
+                    }
+                    if let older = model.older {
+                        if !model.agents.isEmpty {
+                            divider
+                        }
+                        OlderAgentsLine(older: older, isOpen: model.isOlderOpen, toggle: model.toggleOlder)
+                        if model.isOlderOpen {
+                            ForEach(older.rows) { row in
+                                divider
+                                AgentRowView(row: row, now: context.date, open: open)
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -112,6 +126,10 @@ struct AgentsView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("agents-rows")
         }
+    }
+
+    private var divider: some View {
+        Divider().overlay(ColorToken.line.color)
     }
 
     private var goals: some View {
@@ -191,6 +209,10 @@ private struct AgentsPreview: View {
     AgentsPreview()
         .environment(\.locale, Locale(identifier: "de"))
         .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Older agents") {
+    AgentsPreview(replacing: (try? FixtureAPI.agentsWithOlder()) ?? [:])
 }
 
 #Preview("Empty") {

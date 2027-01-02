@@ -47,21 +47,23 @@ enum AgentFixtures {
     static func agent(
         _ name: String = "Claude",
         status: String = "working",
+        owner: Int? = nil,
         stuck: Bool = false,
         isLive: Bool = true,
+        idleUntil: String? = nil,
         tasks: [[String: Any]] = [],
         between sessions: [[String: Any]] = []
     ) -> [String: Any] {
         [
             "name": name,
-            "owner": NSNull(),
+            "owner": owner.map { ["id": $0, "name": "Person \($0)"] as [String: Any] } ?? NSNull(),
             "status": status,
             "stuck": stuck,
             "signal": tasks.first?["signal"] ?? NSNull(),
             "live_reporting": isLive,
             "dormant": false,
             "last_active_at": tasks.first?["last_signal_at"] ?? NSNull(),
-            "idle_until": NSNull(),
+            "idle_until": idleUntil ?? NSNull(),
             "current_task": NSNull(),
             "current_tasks": tasks,
             "today": 0,
@@ -82,21 +84,26 @@ enum AgentFixtures {
         agent(name, tasks: [task(signal, silence: silence)])
     }
 
-    /// The answer's body.
-    static func data(_ agents: [[String: Any]]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: [
-            "data": [
-                "agents": agents,
-                "goals": [String](),
-                "idle_hours": 24,
-                "signal_minutes": ["quiet": quietMinutes, "silent": silentMinutes],
-            ] as [String: Any],
-        ])
+    /// An idle agent, listed until `seconds` after `moment`.
+    static func idle(_ name: String, owner: Int? = nil, until seconds: TimeInterval) -> [String: Any] {
+        agent(name, status: "idle", owner: owner, isLive: false, idleUntil: moment.addingTimeInterval(seconds).formatted(.iso8601))
+    }
+
+    /// The answer's body. Without `idleHours` it says none, as one from
+    /// before version 1.1 does.
+    static func data(_ agents: [[String: Any]], idleHours: Int? = 24, goals: [[String: Any]] = []) throws -> Data {
+        var body: [String: Any] = [
+            "agents": agents,
+            "goals": goals,
+            "signal_minutes": ["quiet": quietMinutes, "silent": silentMinutes],
+        ]
+        body["idle_hours"] = idleHours
+        return try JSONSerialization.data(withJSONObject: ["data": body])
     }
 
     /// The answer as the client reads it.
-    static func answer(_ agents: [[String: Any]]) async throws -> Answer {
-        try await decoded(data(agents))
+    static func answer(_ agents: [[String: Any]], idleHours: Int? = 24) async throws -> Answer {
+        try await decoded(data(agents, idleHours: idleHours))
     }
 
     static func decoded(_ data: Data) async throws -> Answer {

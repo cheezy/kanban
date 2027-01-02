@@ -2,8 +2,8 @@
 import Foundation
 
 /// The agents lists of the 1.1 boards: one agent in each state its pill can
-/// say (W3438, W3458), and one at each kind of step (W3459), which the shared
-/// fixture's two agents never reach.
+/// say (W3438, W3458), one at each kind of step (W3459), and idle agents not
+/// seen for a day (W3366), which the shared fixture's two agents never reach.
 extension FixtureAPI {
     /// `listMyAgents` at 2026-11-20T09:15:00Z with an agent in every state, in
     /// the server's order: waiting for you, failed with a second session
@@ -107,24 +107,63 @@ extension FixtureAPI {
         }
     }
 
+    /// `listMyAgents` at 2026-11-20T09:15:00Z with a busy agent, one idle
+    /// since this morning, and three the server no longer counts as current
+    /// (W3366): two people's agents with one name, and one whose last
+    /// activity nobody knows, which the server sends with the first second of
+    /// 1970. With `onlyOlder`, those three alone and no goal.
+    public static func agentsWithOlder(onlyOlder: Bool = false) throws -> [String: Data] {
+        try editing(Operations.ListMyAgents.id) { data in
+            let current = [
+                agent("Claude", tasks: [
+                    heldTask("W2711", "Add the member table", signal: "active", at: "2026-11-20T09:14:20Z"),
+                ]),
+                agent("Codex", status: "idle", idleUntil: "2026-11-21T06:15:00Z"),
+            ]
+            let older = [
+                agent(
+                    "Aider tests",
+                    owner: (12, "Sam Rivera"),
+                    status: "idle",
+                    lastActiveAt: "2026-11-18T14:20:00Z",
+                    idleUntil: "2026-11-19T14:20:00Z"
+                ),
+                agent(
+                    "Aider tests",
+                    owner: (13, "Ana Costa"),
+                    status: "idle",
+                    lastActiveAt: "2026-11-17T08:05:00Z",
+                    idleUntil: "2026-11-18T08:05:00Z"
+                ),
+                agent("Cursor", status: "idle", lastActiveAt: nil, idleUntil: "1970-01-01T00:00:00Z"),
+            ]
+
+            data["agents"] = onlyOlder ? older : current + older
+            if onlyOlder { data["goals"] = [[String: Any]]() }
+        }
+    }
+
     private static func agent(
         _ name: String,
+        owner: (id: Int, name: String)? = nil,
         status: String = "working",
         stuck: Bool = false,
         isLive: Bool = true,
+        lastActiveAt: String? = "2026-11-20T06:15:00Z",
+        idleUntil: String? = nil,
         tasks: [[String: Any]] = [],
         between sessions: [[String: Any]] = []
     ) -> [String: Any] {
         [
             "name": name,
-            "owner": NSNull(),
+            "owner": owner.map { ["id": $0.id, "name": $0.name] as [String: Any] } ?? NSNull(),
             "status": status,
             "stuck": stuck,
             "signal": tasks.first?["signal"] ?? NSNull(),
             "live_reporting": isLive,
             "dormant": false,
-            "last_active_at": tasks.first?["last_signal_at"] as? String ?? "2026-11-20T06:15:00Z",
-            "idle_until": NSNull(),
+            "last_active_at": tasks.first?["last_signal_at"] as? String ?? lastActiveAt ?? NSNull(),
+            "idle_until": idleUntil ?? NSNull(),
             "current_task": NSNull(),
             "current_tasks": tasks,
             "today": 1,

@@ -230,6 +230,8 @@
     "agents_empty": "No agents yet. An agent shows here once it claims a task on one of your boards.",
     "agents_live": "Live",
     "agents_loading": "Loading agents",
+    "agents_not_seen_collapsed": "Collapsed",
+    "agents_not_seen_expanded": "Expanded",
     "agents_side_agents": "Agents",
     "agents_side_goals": "Goals",
     "agents_side_targets": "Targets",

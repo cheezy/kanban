@@ -66,7 +66,7 @@ struct AgentsModelTests {
         #expect(model.agents.map(\.chip) == [.signal(.active), .idle])
         #expect(model.busyCount == 1)
         #expect(
-            model.busySummary.resolved(in: Self.english)
+            model.busySummary?.resolved(in: Self.english)
                 == "1 of 2 busy"
         )
         #expect(model.showsWorkingNow)
@@ -100,7 +100,9 @@ struct AgentsModelTests {
             agents[0]["current_tasks"] = [[String: Any]]()
             agents[1]["last_active_at"] = NSNull()
         }
-        let model = AgentsModel(api: Self.api(data))
+        // Before Codex's idle_until, which only the phone's clock counts
+        // towards here.
+        let model = AgentsModel(api: Self.api(data), now: { Self.claudeActive })
 
         await model.load()
 
@@ -300,7 +302,7 @@ struct AgentsModelTests {
         await model.load()
 
         #expect(model.agents.map(\.chip) == [.between, .idle])
-        #expect(model.busySummary.resolved(in: Self.english) == "1 of 2 busy")
+        #expect(model.busySummary?.resolved(in: Self.english) == "1 of 2 busy")
     }
 
     @Test("an agent counts once, with two sessions between tasks or with a task beside one")
@@ -319,7 +321,7 @@ struct AgentsModelTests {
 
         #expect(model.agents.map(\.avatar.name) == ["Claude", "Claude", "Codex", "Codex", "Aider"])
         #expect(model.busyCount == 2)
-        #expect(model.busySummary.resolved(in: Self.english) == "2 of 3 busy")
+        #expect(model.busySummary?.resolved(in: Self.english) == "2 of 3 busy")
     }
 
     @Test("a live roster that lands during a reload is not replaced by the reload's older answer")
@@ -363,7 +365,8 @@ struct AgentsModelTests {
         #expect(online.isLive)
 
         let unreachable = FixtureAPI(unreachable: [Operations.ListMyAgents.id]).client
-        let offline = AgentsModel(api: unreachable, cache: cache, now: { .now })
+        // Within Codex's day, or it would stand under the line.
+        let offline = AgentsModel(api: unreachable, cache: cache, now: { Self.fetched.addingTimeInterval(3600) })
         await offline.load()
 
         #expect(offline.agents.map(\.avatar.name) == ["Claude Opus 4.6", "Codex"])
@@ -443,7 +446,7 @@ struct AgentsModelTests {
         await model.load()
         let claude = try #require(model.agents.first)
 
-        let busy = model.busySummary.resolved(in: locale)
+        let busy = try #require(model.busySummary).resolved(in: locale)
         let activity = claude.activity(in: locale, now: Self.claudeActive.addingTimeInterval(22 * 60))
 
         for text in [busy, activity] {

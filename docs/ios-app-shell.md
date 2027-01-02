@@ -237,11 +237,28 @@ switch starts on Agents again after a sign-out. A pull to refresh asks again for
 side that shows, and the offline banner is that side's.
 
 The Agents side reads `GET /api/me/agents`, which answers only for the boards
-the person can see. **Working now** lists every agent with its avatar, its
+the person can see. **Working now** lists every agent that works, waits, or was
+seen lately, with its avatar, its
 name, each task it holds with the step it is in, and when it was last active,
 with "1 of 2 busy" beside the heading, where busy means working, waiting on a
 review or between two tasks. It counts agents, not rows.
 The agents stand in the server's order, who needs someone first.
+
+An idle agent past its `idle_until` leaves that list for one line at the end of
+the card, **Show 3 not seen in 24 hours** (`OlderAgentsLine`), with the hours
+from the answer's `idle_hours`. A tap opens the list of those agents, each with
+its usual row, and another closes it; VoiceOver reads the line as a button that
+is expanded or collapsed. An agent shows at its `idle_until` and goes under the
+line a second later, as on the web. An agent with no `idle_until`, one that
+works, waits or runs something between two tasks, never goes there, and an
+answer with no `idle_hours`, such as a list a version before 1.1 saved, folds
+nobody. The count leaves the agents under the line out, and with nobody else to
+list there is no count, only the line. An open list stays open through each
+update, also while no agent is under the line, until the person closes it or
+signs out. This is display only: the server decides which agents the person
+gets. Start a debug build with
+`-StrideStubSignIn allow -StrideStubOlderAgents` to see the line
+(`StubOlderAgents`).
 
 `AgentChip` maps each agent to its pill. Where its tasks send a signal the
 pill is its signal light (`AgentSignal`): **Waiting for you**, **Failed**,
@@ -316,7 +333,16 @@ fails, or that takes longer than a minute, lets the row age, and offline the
 rows age with no read. Nothing is read or aged while the list is off the
 screen or the app is in the background, and a read still on its way as the
 app goes there is not waited for on coming back. A list from the cache never says
-Active. Start a debug build with `-StrideStubSignIn allow -StrideStubAgents`
+Active.
+
+The same minute, on the same clock, moves an idle agent whose time has passed
+under its line (`AgentRow.foldsAt`), with no read first, online or offline, so a
+saved list folds by the time it is read at. It comes back to Working now with
+the next answer or live update in which it works. With only idle agents nothing
+in the answer corrects the phone's clock, so a phone an hour ahead puts them
+under the line an hour early.
+
+Start a debug build with `-StrideStubSignIn allow -StrideStubAgents`
 to see an agent in every state (`StubAgents`); turning the device on its side
 sends a live update in which the active one waits for the person in its next
 step and the idle one runs a hook between tasks.

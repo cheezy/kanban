@@ -24,10 +24,10 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
   end
 
   # The screen: the live marker, the switch, the lists' headings and counts,
-  # the line that opens the idle agents last active too long ago (W3365),
-  # the Goals side the Android app opens in a later version (W2849), and the
-  # loading and empty states (Targets is in
-  # `Kanban.Mobile.Strings.TargetsMsgids`).
+  # the line that opens the idle agents last active too long ago (W3365) and
+  # what VoiceOver says of its list, open or closed (W3366), the Goals side the
+  # Android app opens in a later version (W2849), and the loading and empty
+  # states (Targets is in `Kanban.Mobile.Strings.TargetsMsgids`).
   defp agents_screen_msgids do
     [
       dpgettext_noop("mobile", "agents_live", "Live"),
@@ -47,6 +47,8 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
         "Show %{count} not seen in %{hours} hours",
         "Show %{count} not seen in %{hours} hours"
       ),
+      dpgettext_noop("mobile", "agents_not_seen_expanded", "Expanded"),
+      dpgettext_noop("mobile", "agents_not_seen_collapsed", "Collapsed"),
       dpngettext_noop("mobile", "agents_goals_open", "%{count} open", "%{count} open"),
       dpgettext_noop("mobile", "agents_loading", "Loading agents"),
       dpgettext_noop("mobile", "agents_detail_empty", "Pick a target or a goal to see it here."),

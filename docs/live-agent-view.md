@@ -122,7 +122,7 @@ Below the tiles, a strip gives the number of idle agents, the one the first card
 
 An idle agent stays in the strip and in the count for 24 hours after its last activity. After that it moves, within 15 seconds and without a reload, behind the strip's last line, as in *Show 4 not seen in 24 hours*. Select that line, or press Enter or Space on it, to open a list of those agents with the same details, and again to close it. It stays open while the page updates. An agent that holds a task or has a session between tasks never moves there, however old its last activity is, and one that is dormant leaves the list. With no older agent there is no such line, and with only older ones the strip is that line alone.
 
-An older agent's own page still opens, and the Stride apps still list it, until it is dormant. Whoever runs the Stride server can change the 24 hours: `idle_hours` under `config :kanban, Kanban.Agents`.
+An older agent's own page still opens, and the Stride apps still list it, until it is dormant. From version 1.1 the app for iPhone and iPad lists it behind the same line, at the end of *Working now*; the Android app lists it with the other agents. Whoever runs the Stride server can change the 24 hours: `idle_hours` under `config :kanban, Kanban.Agents`.
 
 ### Finished today
 

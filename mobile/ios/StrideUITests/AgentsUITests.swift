@@ -354,6 +354,72 @@ final class AgentsUITests: XCTestCase {
         }
     }
 
+    /// Three idle agents not seen for a day stand under one line, which the
+    /// busy count leaves out. A tap on the line opens the list, in which two
+    /// people's agents share a name, and another closes it. VoiceOver hears
+    /// which, and both are audited in both appearances.
+    @MainActor
+    func testTheLineOpensAndClosesTheOlderAgents() throws {
+        try forEachAppearance {
+            let app = openAgents(arguments: ["-StrideStubOlderAgents"])
+            let rows = app.descendants(matching: .any).matching(identifier: "agent-row")
+            let line = app.buttons["agents-older"]
+            XCTAssertTrue(line.exists, "no line")
+            XCTAssertEqual(line.label, "Show 3 not seen in 24 hours")
+            XCTAssertEqual(line.value as? String, "Collapsed")
+            XCTAssertGreaterThanOrEqual(line.frame.height, 44)
+            XCTAssertEqual(rows.count, 2)
+            XCTAssertEqual(app.staticTexts["agents-busy"].label, "1 of 2 busy")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+
+            app.scroll(untilHittable: line)
+            line.tap()
+
+            XCTAssertTrue(waitFor(line, value: "Expanded"), "the line says \(String(describing: line.value))")
+            XCTAssertEqual(rows.count, 5)
+            let names = rows.allElementsBoundByIndex.suffix(3).map { String($0.label.prefix { $0 != "," }) }
+            XCTAssertEqual(names, ["Aider tests", "Aider tests", "Cursor"])
+            XCTAssertEqual(app.staticTexts["agents-busy"].label, "1 of 2 busy")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+
+            app.scroll(untilHittable: line)
+            line.tap()
+
+            XCTAssertTrue(waitFor(line, value: "Collapsed"), "the line says \(String(describing: line.value))")
+            XCTAssertEqual(rows.count, 2)
+        }
+    }
+
+    /// At the largest text in German the line fits the screen and says whether
+    /// it is open, the last row under it is reached, and the audit, which
+    /// leaves cut text out here, passes a third of the list at a time.
+    @MainActor
+    func testTheOlderAgentsReadInGermanAtTheLargestText() throws {
+        standUpright()
+        let app = openAgents(
+            locale: "de",
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
+            arguments: ["-StrideStubOlderAgents"]
+        )
+        let line = app.buttons["agents-older"]
+        XCTAssertEqual(line.label, "3 anzeigen, seit 24 Stunden nicht gesehen")
+        XCTAssertEqual(line.value as? String, "Reduziert")
+        let statusBarEnd = app.staticTexts["tab-title"].frame.minY
+
+        // Several lines tall here, so its middle could be under the tab bar.
+        let list = app.scrollViews.containing(.staticText, identifier: "tab-title").firstMatch
+        let part = app.scroll(line, intoAuditedPartOf: list)
+        XCTAssertTrue(part.contains(line.frame), "the line is not wholly in view: \(line.frame) in \(part)")
+        line.tap()
+
+        XCTAssertTrue(waitFor(line, value: "Erweitert"), "the line says \(String(describing: line.value))")
+        let last = app.descendants(matching: .any).matching(identifier: "agent-row").element(boundBy: 4)
+        XCTAssertTrue(last.label.hasPrefix("Cursor, Untätig, "), "the last row: \(last.label)")
+        try app.auditScrolling(downTo: last, inScrollViewTitled: "tab-title") { issue in
+            self.isRowUnderTheClock(issue, in: app, statusBarEnd: statusBarEnd) || self.ignoringKnownIssues(issue)
+        }
+    }
+
     /// A contrast issue on an agent row's text that starts under a phone's
     /// status bar.
     @MainActor

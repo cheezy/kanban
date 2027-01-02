@@ -182,6 +182,8 @@
     "agents_empty": "还没有智能体。智能体在你的看板上认领任务后会显示在这里。",
     "agents_live": "实时",
     "agents_loading": "正在加载智能体",
+    "agents_not_seen_collapsed": "已折叠",
+    "agents_not_seen_expanded": "已展开",
     "agents_side_agents": "智能体",
     "agents_side_goals": "目标",
     "agents_side_targets": "交付目标",
