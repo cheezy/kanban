@@ -20,7 +20,8 @@ final class AgentsUITests: XCTestCase {
             XCTAssertEqual(rows.count, 2)
             let claude = rows.element(boundBy: 0).label
             XCTAssertTrue(claude.contains("Claude Opus 4.6"), "the first row is not Claude: \(claude)")
-            XCTAssertTrue(claude.contains("W2711 · Add the member table"), "Claude's task is missing: \(claude)")
+            XCTAssertTrue(claude.contains("W2711 Add the member table, Implementing, "), "Claude's task is missing: \(claude)")
+            XCTAssertTrue(claude.contains("W2709 ") && claude.contains("Waiting for review"), "the second task is missing: \(claude)")
             XCTAssertTrue(claude.contains("Active"), "Claude's light does not say Active: \(claude)")
             let codex = rows.element(boundBy: 1).label
             XCTAssertTrue(codex.contains("Codex") && codex.contains("Idle"), "Codex is not Idle: \(codex)")
@@ -255,9 +256,73 @@ final class AgentsUITests: XCTestCase {
             "the update did not move the agent up: \(second.label)"
         )
         XCTAssertEqual(app.agentRows(saying: "No live reporting").pills, [
-            "Claude: Waiting for you", "Claude on CI: Waiting for you", "Codex: Failed", "Cursor: Silent", "Aider: Stuck",
-            "Claude reports: Review", "Codex nightly: Quiet", "Aider tests: Idle",
+            "Claude: Waiting for you", "Claude on CI: Waiting for you", "Codex: Failed", "Codex: Between tasks",
+            "Cursor: Silent", "Aider: Stuck", "Claude reports: Review", "Codex nightly: Quiet", "Aider tests: Between tasks",
         ])
+    }
+
+    /// A channel update moves a task to its next step, which its chip names
+    /// at once, and gives an agent that runs a hook between two tasks a row
+    /// that says so and counts as busy. The stub sends that update when the
+    /// device lies on its side.
+    @MainActor
+    func testAStepChangeOverTheChannelChangesTheChip() {
+        standUpright()
+        let app = openAgents(arguments: ["-StrideStubAgents"])
+        let rows = app.descendants(matching: .any).matching(identifier: "agent-row")
+        let working = rows.matching(NSPredicate(format: "label BEGINSWITH 'Claude on CI, '")).firstMatch
+        let resting = rows.matching(NSPredicate(format: "label BEGINSWITH 'Aider tests, '")).firstMatch
+        XCTAssertTrue(
+            working.label.contains("W2720 Send the welcome email, Implementing, "),
+            "the row does not say its step: \(working.label)"
+        )
+        XCTAssertTrue(resting.label.contains("Idle"), "the idle agent: \(resting.label)")
+        XCTAssertEqual(app.staticTexts["agents-busy"].label, "7 of 8 busy")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+
+        XCTAssertTrue(
+            waitFor(working, labelPasses: { $0.contains("W2720 Send the welcome email, after_doing, ") }, timeout: 15),
+            "the update did not change the step: \(working.label)"
+        )
+        XCTAssertTrue(
+            resting.label.hasPrefix("Aider tests, Between tasks, Running after_review, "),
+            "the session between tasks: \(resting.label)"
+        )
+        XCTAssertEqual(app.staticTexts["agents-busy"].label, "8 of 8 busy")
+    }
+
+    /// A tap on a task's line opens that task, pushed on the Agents tab with
+    /// a way back on a phone, and as the task sheet on an iPad.
+    @MainActor
+    func testTappingATaskLineOpensThatTask() {
+        let app = openAgents(arguments: ["-StrideStubAgents"])
+        // The one row whose task the stub's server can answer with.
+        let row = app.descendants(matching: .any).matching(identifier: "agent-row")
+            .matching(NSPredicate(format: "label BEGINSWITH 'Claude reports, '")).firstMatch
+        XCTAssertTrue(row.label.contains("W2701 Add the member table"), "the row's task: \(row.label)")
+        let list = app.scrollViews.containing(.staticText, identifier: "tab-title").firstMatch
+        let part = app.scroll(row, intoAuditedPartOf: list)
+        XCTAssertTrue(part.contains(row.frame), "the row is not wholly in view: \(row.frame) in \(part)")
+
+        // The line stands in the middle, between the name and Last active.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        let name = app.staticTexts["task-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 15), "the task did not open")
+        XCTAssertEqual(name.label, "Add the member table")
+        if app.isPad {
+            let close = app.buttons["task-sheet-close"]
+            XCTAssertTrue(close.waitForExistence(timeout: 5), "the task is not a sheet over the detail column")
+            close.tap()
+            XCTAssertTrue(name.waitForNonExistence(timeout: 10), "the task sheet stayed")
+            XCTAssertTrue(row.exists, "the list went")
+            return
+        }
+        let back = app.backButton(previous: "Agents")
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to Agents")
+        back.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Back did not return to Agents")
     }
 
     /// At the largest text in German every light's word reads whole under
@@ -274,11 +339,12 @@ final class AgentsUITests: XCTestCase {
 
         let rows = app.agentRows(saying: "Keine Live-Meldungen")
         XCTAssertEqual(rows.pills, [
-            "Claude: Wartet auf Sie", "Codex: Fehlgeschlagen", "Cursor: Stumm", "Aider: Festgefahren",
-            "Claude reports: Überprüfung", "Codex nightly: Ruhig", "Claude on CI: Aktiv", "Aider tests: Untätig",
+            "Claude: Wartet auf Sie", "Codex: Fehlgeschlagen", "Codex: Zwischen Aufgaben", "Cursor: Stumm",
+            "Aider: Festgefahren", "Claude reports: Überprüfung", "Codex nightly: Ruhig", "Claude on CI: Aktiv",
+            "Aider tests: Untätig",
         ])
         XCTAssertEqual(rows.notLive, ["Aider"])
-        let last = app.descendants(matching: .any).matching(identifier: "agent-row").element(boundBy: 7)
+        let last = app.descendants(matching: .any).matching(identifier: "agent-row").element(boundBy: 8)
         // The title starts just under the status bar. A row that scrolled
         // under the clock failed its contrast (iPhone 17, iOS 26.4, W3458),
         // and every row is audited clear of it at another step.
@@ -295,8 +361,10 @@ final class AgentsUITests: XCTestCase {
         guard issue.auditType == .contrast, !app.isPad, let text = issue.element, text.exists, text.frame.minY < statusBarEnd
         else { return false }
 
-        let named = NSPredicate(format: "identifier == 'agent-row' AND label CONTAINS %@", text.label)
-        return app.descendants(matching: .any).matching(named).firstMatch.exists
+        // By place: a row reads as one sentence, which does not repeat its
+        // texts as they are drawn.
+        let rows = app.descendants(matching: .any).matching(identifier: "agent-row").allElementsBoundByIndex
+        return rows.contains { $0.frame.contains(CGPoint(x: text.frame.midX, y: text.frame.midY)) }
     }
 
     // MARK: Helpers
@@ -304,7 +372,7 @@ final class AgentsUITests: XCTestCase {
     /// Each agent of `-StrideStubAgents` with its pill's word, in the
     /// server's order: who needs someone first.
     static let lights = [
-        "Claude: Waiting for you", "Codex: Failed", "Cursor: Silent", "Aider: Stuck",
+        "Claude: Waiting for you", "Codex: Failed", "Codex: Between tasks", "Cursor: Silent", "Aider: Stuck",
         "Claude reports: Review", "Codex nightly: Quiet", "Claude on CI: Active", "Aider tests: Idle",
     ]
 

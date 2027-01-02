@@ -17,7 +17,32 @@ enum ElapsedTime {
             width: width,
             maximumUnitCount: 1
         )
-        let waited = max(0, now.timeIntervalSince(since))
-        return Duration.seconds(waited).formatted(style.locale(locale))
+        return waited(since: since, at: now).formatted(style.locale(locale))
+    }
+
+    /// The same with the minutes kept past an hour, for a step a person
+    /// watches: "8 min", "1 hr, 15 min", with only the whole minutes that
+    /// have passed. From a day on it is what `text` says, in the nearest day,
+    /// as the Goal screen says it of the same task.
+    static func detailed(
+        since: Date,
+        at now: Date,
+        in locale: Locale,
+        width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated
+    ) -> String {
+        let waited = waited(since: since, at: now)
+        guard waited < .seconds(86_400) else { return text(since: since, at: now, in: locale, width: width) }
+
+        let style = Duration.UnitsFormatStyle(
+            allowedUnits: [.hours, .minutes],
+            width: width,
+            maximumUnitCount: 2,
+            fractionalPart: .hide(rounded: .down)
+        )
+        return waited.formatted(style.locale(locale))
+    }
+
+    private static func waited(since: Date, at now: Date) -> Duration {
+        .seconds(max(0, now.timeIntervalSince(since)))
     }
 }

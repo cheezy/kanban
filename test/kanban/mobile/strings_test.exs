@@ -140,6 +140,8 @@ defmodule Kanban.Mobile.StringsTest do
     agent_no_activity agents_goals_open
     agent_signal_active agent_signal_quiet agent_signal_silent agent_signal_failed
     agent_signal_waiting agent_no_live_reporting
+    agent_step_time agent_running agent_open_task
+    agent_spoken_row agent_spoken_row_idle agent_spoken_task agent_spoken_step
     targets_due targets_due_estimate targets_footer targets_status_unknown
     targets_loading targets_empty targets_archived
     target_loading target_risk_heading target_work_done target_estimated_finish

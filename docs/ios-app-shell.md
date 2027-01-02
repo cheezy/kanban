@@ -238,8 +238,9 @@ side that shows, and the offline banner is that side's.
 
 The Agents side reads `GET /api/me/agents`, which answers only for the boards
 the person can see. **Working now** lists every agent with its avatar, its
-name, what it works on and when it was last active, with "1 of 2 busy"
-beside the heading, where busy means working or waiting on a review.
+name, each task it holds with the step it is in, and when it was last active,
+with "1 of 2 busy" beside the heading, where busy means working, waiting on a
+review or between two tasks. It counts agents, not rows.
 The agents stand in the server's order, who needs someone first.
 
 `AgentChip` maps each agent to its pill. Where its tasks send a signal the
@@ -256,14 +257,48 @@ heartbeats; a task in Review is never stuck), else **Doing** for
 does not know, **Dormant**
 when the server flags it dormant and **Idle** otherwise. An agent whose
 plugin does not report live (`live_reporting` false) and that has a task in
-Doing also says **No live reporting**. The row says the
-task the light comes from ("W2711 · Add the member table"), else the one in
-Doing, or "Waiting for
-review" when it waits with no task, and "Last active 22 minutes ago" from
-`last_active_at`, which moves on by itself each minute; a time ahead of the
-device's clock reads as now. The task comes from `current_tasks`, never from
-`current_task`, whose title the server words for version 1.0. The step, the
-wait, several tasks at once and an agent between tasks are not drawn yet.
+Doing says **No live reporting** where its step would stand.
+
+Under the name the row has one line for each of `current_tasks`
+(`AgentTaskLine`): the identifier and the title, never those of
+`current_task`, whose title the server words for version 1.0. A tap on a line
+opens its task as `.task(TaskTarget)`, which needs the task's `id` and
+`board_id`; a line from an older answer has neither and opens nothing. Under
+each title stand its chips (`AgentStepChip`): **Exploring**, **Planning**,
+**Implementing**, **Reviewing** or **Review gate** for the steps the app
+knows, with the time since `step_started_at` ("Implementing · 8 min"). A hook,
+or a step this build does not know, shows its name as sent, in the code face.
+A failed hook is named first ("after_doing failed"), never with its command or
+output, which the server does not send. A task with no step says **Doing**, and
+one in Review **Waiting for review**; a column this build does not know shows
+its name as sent. A step with no start shows no time.
+
+The time is `ElapsedTime.detailed(since:at:in:width:)`: minutes, hours and
+minutes from an hour on ("1 hr, 15 min"), with only the whole minutes that have
+passed, and from a day on the nearest day, as the Goal screen says it. It
+counts by the answer's own time, as the lights do, so a phone whose clock is
+wrong counts the same minutes, and it rises with the list's minute timer with
+no new answer.
+
+A chip and the pill keep to their text's width, so the hyphens they take change
+the width they are judged by. `HyphenationMarks` makes a word change only when
+that width says so by more than a few points: without it German "Wartet auf
+Überprüfung" took its hyphens and lost them without end at one text size, and
+the app froze.
+
+An agent that runs something between two tasks (`between_tasks`, such as
+`after_review`) has a row of its own for each such session, right after its
+task row: the pill **Between tasks**, **Running after_review** and no task. An
+agent with sessions and no task shows only those rows.
+
+"Last active 22 minutes ago" comes from `last_active_at`, or from the session's
+last signal, counts by the answer's own time too, and moves on by itself each
+minute; a time ahead of the device's clock reads as now. An agent that waits
+with no task says "Waiting for review". VoiceOver reads a whole row as one
+sentence (`AgentRow.spoken`): the agent, its state, each task with its step and
+time, and when it was last active. Its actions open each task by name, and
+Voice Control knows the row by the agent's name or the identifier of the task a
+double tap opens, its first.
 
 Between two answers the app ages the lights itself (`AgentRoster`), by
 `last_signal_at` and the answer's `signal_minutes`: Active turns Quiet and
@@ -283,7 +318,8 @@ screen or the app is in the background, and a read still on its way as the
 app goes there is not waited for on coming back. A list from the cache never says
 Active. Start a debug build with `-StrideStubSignIn allow -StrideStubAgents`
 to see an agent in every state (`StubAgents`); turning the device on its side
-sends a live update in which the active one waits for the person.
+sends a live update in which the active one waits for the person in its next
+step and the idle one runs a hook between tasks.
 
 Under the agents,
 the open goals they work on, and the goals whose after-goal step failed

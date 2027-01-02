@@ -155,6 +155,7 @@ defmodule Kanban.Agents.Claims do
           required(:title) => String.t(),
           required(:column) => :doing | :review,
           required(:parent_id) => integer() | nil,
+          required(:board_id) => integer() | nil,
           required(:claimed_at) => DateTime.t() | nil,
           required(:via) => String.t() | nil,
           optional(:step) => String.t() | nil,
@@ -176,7 +177,8 @@ defmodule Kanban.Agents.Claims do
   Review tasks, Doing first, newest activity first within each column and the
   newest id first among tasks last active in the same second. Each entry
   carries its `claimed_at`, nil for a task its creator holds without a claim,
-  and its `parent_id`, the goal it belongs to or nil.
+  its `parent_id`, the goal it belongs to or nil, and its `board_id`, nil when
+  the task was loaded without it.
 
   Given the step states of `Kanban.Agents.TaskStep.states/1` (the `/agents`
   roster), each entry also carries `TaskStep.fields/3`: `step`,
@@ -233,6 +235,7 @@ defmodule Kanban.Agents.Claims do
           title: task.title,
           column: column,
           parent_id: Map.get(task, :parent_id),
+          board_id: board_id(task),
           claimed_at: task.claimed_at,
           via: entry_via(task)
         }
@@ -240,6 +243,12 @@ defmodule Kanban.Agents.Claims do
         [{rank, recency, task, ref}]
     end
   end
+
+  # The roster's fetch puts the board on the task itself, a loaded task has it
+  # on its column.
+  defp board_id(%{board_id: board_id}), do: board_id
+  defp board_id(%{column: %{board_id: board_id}}), do: board_id
+  defp board_id(_task), do: nil
 
   # The subagent a live claim was made by, from its `claimed_by_agent` name
   # ("Parent (subagent)"); nil for a claim made under the agent's own name.

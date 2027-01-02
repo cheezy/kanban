@@ -271,6 +271,18 @@ defmodule Kanban.Agents.ClaimsTest do
     test "is empty for no tasks" do
       assert entries([]) == []
     end
+
+    test "carries the board a fetched task names itself (W3459)" do
+      assert [%{board_id: 55}] = entries([task(%{board_id: 55})])
+    end
+
+    test "carries the board of a loaded task's column (W3459)" do
+      assert [%{board_id: 56}] = entries([task(%{column: %{name: "Doing", board_id: 56}})])
+    end
+
+    test "has no board for a task loaded without one (W3459)" do
+      assert [%{board_id: nil}] = entries([task(%{})])
+    end
   end
 
   describe "held_refs/3 entries with step states (W3270)" do
@@ -288,6 +300,7 @@ defmodule Kanban.Agents.ClaimsTest do
                title: "A task",
                column: :doing,
                parent_id: nil,
+               board_id: nil,
                claimed_at: ~U[2026-01-01 10:00:00Z],
                via: nil,
                step: "planner",
@@ -374,7 +387,7 @@ defmodule Kanban.Agents.ClaimsTest do
 
       for entry <- built do
         assert entry |> Map.keys() |> Enum.sort() ==
-                 [:claimed_at, :column, :id, :identifier, :parent_id, :title, :via]
+                 [:board_id, :claimed_at, :column, :id, :identifier, :parent_id, :title, :via]
       end
     end
   end

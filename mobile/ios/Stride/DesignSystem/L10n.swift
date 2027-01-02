@@ -7,6 +7,11 @@ import Foundation
 /// The strings that take arguments, each argument named after its
 /// placeholder. Xcode's own symbols for them name no argument, so call these.
 extension LocalizedStringResource {
+    /// "{hook} failed"
+    static func agentHookFailed(hook: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_hook_failed", defaultValue: "\(hook) failed", table: "Localizable", bundle: .main)
+    }
+
     /// "Last active {time}"
     static func agentLastActive(time: String) -> LocalizedStringResource {
         LocalizedStringResource("agent_last_active", defaultValue: "Last active \(time)", table: "Localizable", bundle: .main)
@@ -15,6 +20,41 @@ extension LocalizedStringResource {
     /// "{identifier} · {title}"
     static func agentOnTask(identifier: String, title: String) -> LocalizedStringResource {
         LocalizedStringResource("agent_on_task", defaultValue: "\(identifier) · \(title)", table: "Localizable", bundle: .main)
+    }
+
+    /// "Open {identifier}"
+    static func agentOpenTask(identifier: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_open_task", defaultValue: "Open \(identifier)", table: "Localizable", bundle: .main)
+    }
+
+    /// "Running {activity}"
+    static func agentRunning(activity: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_running", defaultValue: "Running \(activity)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{name}, {state}, {work}, {activity}"
+    static func agentSpokenRow(name: String, state: String, work: String, activity: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_spoken_row", defaultValue: "\(name), \(state), \(work), \(activity)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{name}, {state}, {activity}"
+    static func agentSpokenRowIdle(name: String, state: String, activity: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_spoken_row_idle", defaultValue: "\(name), \(state), \(activity)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{step}, {time}"
+    static func agentSpokenStep(step: String, time: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_spoken_step", defaultValue: "\(step), \(time)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{identifier} {title}, {step}"
+    static func agentSpokenTask(identifier: String, title: String, step: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_spoken_task", defaultValue: "\(identifier) \(title), \(step)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{step} · {time}"
+    static func agentStepTime(step: String, time: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_step_time", defaultValue: "\(step) · \(time)", table: "Localizable", bundle: .main)
     }
 
     /// "{busy} of {count} busy"

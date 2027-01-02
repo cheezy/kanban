@@ -8,6 +8,7 @@ import StrideKit
 /// otherwise. A status this build does not know reads as Idle, so nothing
 /// claims work it cannot see. An agent with one task that went silent without
 /// live reporting and one that reports is Stuck, unless its light is worse.
+/// A session that holds no task has a row of its own, which says Between tasks.
 enum AgentChip: Hashable, Sendable {
     case signal(AgentSignal)
     case stuck
@@ -15,6 +16,7 @@ enum AgentChip: Hashable, Sendable {
     case review
     case idle
     case dormant
+    case between
 
     init(_ agent: Components.Schemas.MeAgent, signal: AgentSignal?) {
         self =
@@ -36,6 +38,7 @@ enum AgentChip: Hashable, Sendable {
         case .review: .agentChipReview
         case .idle: .agentChipIdle
         case .dormant: .agentDormant
+        case .between: .agentChipBetween
         }
     }
 
@@ -43,7 +46,7 @@ enum AgentChip: Hashable, Sendable {
         switch self {
         case .signal(let signal): signal.tone
         case .stuck: .blocked
-        case .doing: .doing
+        case .doing, .between: .doing
         case .review: .review
         case .idle, .dormant: .backlog
         }
@@ -52,8 +55,10 @@ enum AgentChip: Hashable, Sendable {
     /// The light's shape, so its colour is never the only sign. A 1.0 pill
     /// has none.
     var shape: SignalShape? {
-        guard case .signal(let signal) = self else { return nil }
-
-        return signal.shape
+        switch self {
+        case .signal(let signal): signal.shape
+        case .between: .disc
+        case .stuck, .doing, .review, .idle, .dormant: nil
+        }
     }
 }

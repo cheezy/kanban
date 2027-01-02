@@ -16,22 +16,26 @@ enum AgentFixtures {
     private static let silentMinutes = 30
 
     /// A task an agent holds, whose last signal came `silence` seconds before
-    /// `moment`, or never.
+    /// `moment`, or never, and whose step started `startedAgo` seconds before.
     static func task(
         _ signal: String?,
         silence: TimeInterval? = nil,
         in column: String = "doing",
         named identifier: String = "W2711",
+        id: Int? = nil,
+        step: String? = "implementation",
         startedAgo: TimeInterval? = 3600,
         failedHook: String? = nil
     ) -> [String: Any] {
         [
+            "id": id ?? NSNull(),
+            "board_id": id == nil ? NSNull() : 55,
             "identifier": identifier,
             "title": "Task \(identifier)",
             "column": column,
             "claimed_at": stamp(startedAgo),
             "via": NSNull(),
-            "step": "implementation",
+            "step": step ?? NSNull(),
             "step_started_at": stamp(startedAgo),
             "signal": signal ?? NSNull(),
             "last_signal_at": stamp(silence),
@@ -45,7 +49,8 @@ enum AgentFixtures {
         status: String = "working",
         stuck: Bool = false,
         isLive: Bool = true,
-        tasks: [[String: Any]] = []
+        tasks: [[String: Any]] = [],
+        between sessions: [[String: Any]] = []
     ) -> [String: Any] {
         [
             "name": name,
@@ -62,8 +67,14 @@ enum AgentFixtures {
             "today": 0,
             "last_7d": 0,
             "via": [String](),
-            "between_tasks": [String](),
+            "between_tasks": sessions,
         ]
+    }
+
+    /// A session between tasks, whose last signal came `silence` seconds
+    /// before `moment`.
+    static func session(_ activity: String? = nil, silence: TimeInterval = 20) -> [String: Any] {
+        ["activity": activity ?? NSNull(), "last_signal_at": stamp(silence)]
     }
 
     /// One agent with one task in Doing.

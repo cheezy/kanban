@@ -85,10 +85,19 @@ extension ScreenCase {
         ScreenCase("Agents", "roster", pad: .column(640), inGerman: true) {
             await agentsScreen(ScreenFixtures.api) { $0.state == .roster }
         },
-        // Every light, Stuck with no live reporting, Review and Idle (W3458).
+        // Every light, Stuck with no live reporting, Review and Idle (W3458),
+        // and Between tasks (W3459).
         ScreenCase("Agents", "every light", pad: .column(640), inGerman: true) {
             await agentsScreen(ScreenFixtures.replacing(try FixtureAPI.agentsInEveryLight())) {
-                Set($0.agents.map(\.chip)) == Set(AgentSignal.allCases.map(AgentChip.signal) + [.stuck, .review, .idle])
+                Set($0.agents.map(\.chip)) == Set(AgentSignal.allCases.map(AgentChip.signal) + [.stuck, .review, .idle, .between])
+            }
+        },
+        // Two tasks, a step this build does not know, a failed hook, no live
+        // reporting, no step yet and a session between tasks (W3459).
+        ScreenCase("Agents", "steps", pad: .column(640), inGerman: true) {
+            await agentsScreen(ScreenFixtures.replacing(try FixtureAPI.agentsAtEachStep())) {
+                let chips = $0.agents.flatMap { $0.lines.flatMap(\.chips) + [$0.running].compactMap(\.self) }
+                return $0.agents.map(\.lines.count) == [1, 2, 1, 1, 1, 0] && Set(chips).count == 8
             }
         },
         ScreenCase("Agents", "loading") {

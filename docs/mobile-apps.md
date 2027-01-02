@@ -42,7 +42,11 @@ narrow split view, keeps the tab bar.
   **Quiet**, **Silent**, **Failed** or **Waiting for you**, as on the web. An
   agent that stops sending signals turns Quiet and then Silent by itself. An
   agent that does not report live keeps a pill such as **Doing** or **Stuck**,
-  and its row says **No live reporting**.
+  and its row says **No live reporting**. Under its name stands every task it
+  holds, each with the step it is in and for how long, such as *Implementing ·
+  8 min*, or the name of a hook that failed. Tap a task to open it. An agent
+  that runs something between two tasks has a row of its own, **Between
+  tasks**, and counts as busy.
 - **New task** adds a work task or a defect to a board's Backlog. It sits in
   the top corner of Now with the tab bar, and above the sidebar in a wide
   window.

@@ -16,23 +16,57 @@ enum Hyphenation {
     /// whole rather than breaking at a mark. The text comes back unchanged
     /// while the width is not known (0), and in a locale with no
     /// hyphenation rules, such as Japanese or Chinese, where Core Foundation
-    /// finds no point to break at.
-    static func marked(_ text: String, locale: Locale, width: Double, measure: (String) -> Double) -> String {
+    /// finds no point to break at. A word with an underscore is a name from
+    /// code, such as `after_doing`, and takes none either: the hyphen would
+    /// read as part of it.
+    ///
+    /// Where `width` is the text's own rather than its line's, the marks
+    /// change the width they are made from, and a word is drawn a few points
+    /// narrower or wider than it measures. Pass the text as it is `current`ly
+    /// marked then: a word changes only when the width says so by more than
+    /// `slack`. Without it German "Wartet auf Überprüfung" took its marks and
+    /// lost them again without end, and the app froze (W3459).
+    static func marked(
+        _ text: String,
+        locale: Locale,
+        width: Double,
+        current: String? = nil,
+        measure: (String) -> Double
+    ) -> String {
         guard width > 0 else { return text }
 
+        let currentWords = current?.split(omittingEmptySubsequences: false, whereSeparator: isBreak) ?? []
+        var place = 0
         var result = ""
         var word = ""
+
+        func endWord() {
+            var room = width
+            if place < currentWords.count {
+                room += currentWords[place].contains(softHyphen) ? -slack(at: width) : slack(at: width)
+            }
+            result += markedWord(word, locale: locale, width: room, measure: measure)
+            word = ""
+            place += 1
+        }
+
         for character in text {
             if isBreak(character) {
-                result += markedWord(word, locale: locale, width: width, measure: measure)
+                endWord()
                 result.append(character)
-                word = ""
             } else {
                 word.append(character)
             }
         }
+        endWord()
 
-        return result + markedWord(word, locale: locale, width: width, measure: measure)
+        return result
+    }
+
+    /// More than a drawn word differs from its measure, which was up to 3% of
+    /// it, and a pixel of rounding.
+    private static func slack(at width: Double) -> Double {
+        max(2, width * 0.04)
     }
 
     /// Spaces and hyphens, where a line can already break, end a word.
@@ -41,7 +75,7 @@ enum Hyphenation {
     }
 
     private static func markedWord(_ word: String, locale: Locale, width: Double, measure: (String) -> Double) -> String {
-        guard !word.isEmpty, measure(word) > width else { return word }
+        guard !word.isEmpty, !word.contains("_"), measure(word) > width else { return word }
 
         let marked = NSMutableString(string: word)
         for point in points(in: word, locale: locale) {

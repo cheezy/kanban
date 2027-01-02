@@ -14,9 +14,11 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
   alias KanbanWeb.API.Me.AgentJSON
 
   @held_keys [
+    :board_id,
     :claimed_at,
     :column,
     :failed_hook,
+    :id,
     :identifier,
     :last_signal_at,
     :signal,
@@ -545,6 +547,7 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
       held = %{
         id: 1,
         parent_id: 3,
+        board_id: 2,
         identifier: "W1",
         title: "Build it",
         column: :doing,
@@ -558,6 +561,7 @@ defmodule KanbanWeb.API.Me.AgentJSONTest do
                AgentJSON.agent(%Agent{name: "Claude", status: :working, current_tasks: [held]}).current_tasks
 
       assert item |> Map.keys() |> Enum.sort() == @held_keys
+      assert {item.id, item.board_id} == {1, 2}
       assert item.waiting == %{kind: :question, started_at: nil}
       refute inspect(item) =~ "not for the app"
     end

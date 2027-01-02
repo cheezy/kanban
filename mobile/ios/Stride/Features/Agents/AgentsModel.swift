@@ -4,17 +4,17 @@ import StrideKit
 import SwiftUI
 
 /// What the Agents tab shows: the switch between its three sides, and on the
-/// Agents side the person's agents, each with its status pill, and the open
-/// goals they work on. It asks the API, keeps each answer in the cache,
-/// shows the cached roster with its fetch time while offline, and replaces
-/// what it shows with each state the `me:agents` channel sends, which is the
-/// API's whole answer, so an agent that claims a task while the tab is open
-/// shows it at once. The channel sends nothing when a light turns Quiet, nor
-/// for a heartbeat from an agent that was neither Quiet nor Silent, so
-/// `minutePassed` ages the lights between two answers, Silent too for when no
-/// push arrives, and reads the list before it lets one turn. The Targets
-/// side's list is its own `TargetsModel`, and the Goals side's its own
-/// `GoalsModel`.
+/// Agents side the person's agents, each with its status pill, its tasks and
+/// their steps, and the open goals they work on. It asks the API, keeps each
+/// answer in the cache, shows the cached roster with its fetch time while
+/// offline, and replaces what it shows with each state the `me:agents`
+/// channel sends, which is the API's whole answer, so an agent that claims a
+/// task while the tab is open shows it at once. The channel sends nothing
+/// when a light turns Quiet, nor for a heartbeat from an agent that was
+/// neither Quiet nor Silent, so `minutePassed` ages the lights between two
+/// answers, Silent too for when no push arrives, and reads the list before it
+/// lets one turn. The Targets side's list is its own `TargetsModel`, and the
+/// Goals side's its own `GoalsModel`.
 @MainActor
 @Observable
 final class AgentsModel {
@@ -23,6 +23,8 @@ final class AgentsModel {
     /// The side the switch shows.
     var side: AgentsSide = .agents
 
+    /// The Working now rows: an agent has one, and one more for each session
+    /// it has between tasks.
     private(set) var agents: [AgentRow] = []
     private(set) var goals: [AgentGoalRow] = []
     /// When the shown roster was fetched, for the offline banner.
@@ -107,12 +109,14 @@ final class AgentsModel {
         return .empty
     }
 
-    /// The agents working or waiting on a review, for "3 of 4 busy".
-    var busyCount: Int { agents.filter(\.isBusy).count }
+    /// The agents working, waiting on a review or between tasks, for "3 of 4
+    /// busy". It counts agents and not rows: one that builds a task while
+    /// another of its sessions is between tasks is one busy agent.
+    var busyCount: Int { Set(agents.filter(\.isBusy).map(\.agentID)).count }
 
     /// "1 of 2 busy", beside the Working now heading.
     var busySummary: LocalizedStringResource {
-        .agentsBusyCount(busy: String(busyCount), count: agents.count)
+        .agentsBusyCount(busy: String(busyCount), count: Set(agents.map(\.agentID)).count)
     }
 
     /// Working now shows while there is an agent to list.

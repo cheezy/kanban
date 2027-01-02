@@ -98,6 +98,7 @@ defmodule Kanban.Agents.RosterTest do
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
+                 board_id: ctx.doing.board_id,
                  claimed_at: task.claimed_at,
                  via: nil,
                  stuck: false,
@@ -128,6 +129,7 @@ defmodule Kanban.Agents.RosterTest do
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
+                 board_id: ctx.doing.board_id,
                  claimed_at: nil,
                  via: nil,
                  stuck: false,
@@ -231,6 +233,7 @@ defmodule Kanban.Agents.RosterTest do
                  title: doing_task.title,
                  column: :doing,
                  parent_id: nil,
+                 board_id: ctx.doing.board_id,
                  claimed_at: doing_task.claimed_at,
                  via: nil,
                  stuck: false,
@@ -245,6 +248,7 @@ defmodule Kanban.Agents.RosterTest do
                  title: review_task.title,
                  column: :review,
                  parent_id: nil,
+                 board_id: ctx.review.board_id,
                  claimed_at: review_task.claimed_at,
                  via: nil,
                  stuck: false,
@@ -699,6 +703,7 @@ defmodule Kanban.Agents.RosterTest do
                  title: task.title,
                  column: :doing,
                  parent_id: nil,
+                 board_id: ctx.doing.board_id,
                  claimed_at: task.claimed_at,
                  via: "runner",
                  stuck: false,
@@ -924,6 +929,7 @@ defmodule Kanban.Agents.RosterTest do
         [entry] = agents |> agent("Runner") |> Map.fetch!(:current_tasks)
 
         assert entry |> Map.keys() |> Enum.sort() == [
+                 :board_id,
                  :claimed_at,
                  :column,
                  :id,

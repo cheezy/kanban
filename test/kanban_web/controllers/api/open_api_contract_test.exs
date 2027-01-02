@@ -81,7 +81,9 @@ defmodule KanbanWeb.API.OpenApiContractTest do
     "MeAgent" => ["idle_until", "live_reporting", "signal"],
     "MeAgents" => ["idle_hours", "signal_minutes"],
     "MeAgentHeldTask" => [
+      "board_id",
       "failed_hook",
+      "id",
       "last_signal_at",
       "signal",
       "step",

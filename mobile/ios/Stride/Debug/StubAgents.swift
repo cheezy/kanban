@@ -7,9 +7,10 @@ import os
 /// with `-StrideStubAgents`: one in each state its pill can say
 /// (`FixtureAPI.agentsInEveryLight`). The stub sign-in has no live channel,
 /// so this stands in for `me:agents`: once the device lies on its side it
-/// sends one update, in which the Active agent waits for the person, and
-/// answers the list with it from then on. The turn sends it rather than a
-/// time, so a UI test waits on what it does.
+/// sends one update, in which the Active agent waits for the person in its
+/// next step and the idle one runs a hook between tasks, and answers the list
+/// with it from then on. The turn sends it rather than a time, so a UI test
+/// waits on what it does.
 nonisolated final class StubAgents: LiveUpdating {
     static let argument = "-StrideStubAgents"
 

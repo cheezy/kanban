@@ -27,15 +27,16 @@ struct AgentRoster: Sendable {
         moment = Self.moment(of: answer, receivedAt: receivedAt)
     }
 
-    /// The rows at `date` on the phone's clock, in the server's order. A row
-    /// that turned Silent since the answer stands with the silent ones, where
-    /// the server's next answer will have it.
+    /// The rows at `date` on the phone's clock, in the server's order, an
+    /// agent's sessions between tasks right after it. An agent that turned
+    /// Silent since the answer stands with the silent ones, where the
+    /// server's next answer will have it.
     func rows(at date: Date) -> [AgentRow] {
         let entries = answer.agents.map { agent in
             Entry(
                 agent: agent,
-                rank: Rank(agent, signal: lightTask(of: agent)?.signal),
-                light: lightTask(of: agent, at: date),
+                rank: Rank(agent, signal: light(of: agent)),
+                light: light(of: agent, at: date),
                 sentStart: startedAt(agent),
                 startedAt: startedAt(agent, at: date)
             )
@@ -48,33 +49,29 @@ struct AgentRoster: Sendable {
             inOrder.insert(entry, at: index ?? inOrder.endIndex)
         }
 
-        return inOrder.map { AgentRow($0.agent, signal: $0.light?.signal, task: $0.light?.task) }
+        let clockOffset = receivedAt.timeIntervalSince(moment)
+        return inOrder.flatMap { AgentRow.rows(of: $0.agent, signal: $0.light, clockOffset: clockOffset) }
     }
 
     /// Whether any row's light at `date` is worse than the server sent it.
     func hasAged(at date: Date) -> Bool {
-        answer.agents.contains { lightTask(of: $0, at: date)?.signal != lightTask(of: $0)?.signal }
+        answer.agents.contains { light(of: $0, at: date) != light(of: $0) }
     }
 
     // MARK: The light
 
-    private typealias LightTask = (signal: AgentSignal, task: HeldTask)
-
-    /// The task whose signal is the agent's light, the worst one it has, as
-    /// the server sent it, or aged to `date`. A task in Review counts only
-    /// while it failed or waits for the person: a heartbeat it stopped
-    /// sending there is no news, and its row says Review.
-    private func lightTask(of agent: Components.Schemas.MeAgent, at date: Date? = nil) -> LightTask? {
-        let signals = agent.currentTasks.compactMap { task -> LightTask? in
+    /// The agent's light, the worst its tasks send, as the server sent it,
+    /// or aged to `date`. A task in Review counts only while it failed or
+    /// waits for the person: a heartbeat it stopped sending there is no news,
+    /// and its row says Review.
+    private func light(of agent: Components.Schemas.MeAgent, at date: Date? = nil) -> AgentSignal? {
+        agent.currentTasks.compactMap { task -> AgentSignal? in
             guard let sent = AgentSignal(task), task.isInDoing || sent >= .failed else { return nil }
-            guard let date else { return (sent, task) }
+            guard let date else { return sent }
 
-            return (aged(sent, of: task, at: date), task)
+            return aged(sent, of: task, at: date)
         }
-        guard let worst = signals.map(\.signal).max() else { return nil }
-
-        let those = signals.filter { $0.signal == worst }
-        return those.first(where: \.task.isInDoing) ?? those.first
+        .max()
     }
 
     private func aged(_ sent: AgentSignal, of task: HeldTask, at date: Date) -> AgentSignal {
@@ -125,7 +122,7 @@ struct AgentRoster: Sendable {
         let agent: Components.Schemas.MeAgent
         /// Its place in the answer, before any ageing.
         var rank: Rank
-        let light: LightTask?
+        let light: AgentSignal?
         let sentStart: TimeInterval
         let startedAt: TimeInterval
 
@@ -135,7 +132,7 @@ struct AgentRoster: Sendable {
             switch rank {
             case .waitingForYou, .failed: false
             case .silent: startedAt != sentStart
-            case .others: light?.signal == .silent
+            case .others: light == .silent
             }
         }
 

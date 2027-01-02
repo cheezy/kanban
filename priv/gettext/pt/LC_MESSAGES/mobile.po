@@ -2932,3 +2932,87 @@ msgstr "Silencioso"
 msgctxt "agent_signal_waiting"
 msgid "Waiting for you"
 msgstr "Aguardando você"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_chip_between"
+msgid "Between tasks"
+msgstr "Entre tarefas"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_hook_failed"
+msgid "%{hook} failed"
+msgstr "%{hook} falhou"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_open_task"
+msgid "Open %{identifier}"
+msgstr "Abrir %{identifier}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_running"
+msgid "Running %{activity}"
+msgstr "Executando %{activity}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_spoken_row"
+msgid "%{name}, %{state}, %{work}, %{activity}"
+msgstr "%{name}, %{state}, %{work}, %{activity}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_spoken_row_idle"
+msgid "%{name}, %{state}, %{activity}"
+msgstr "%{name}, %{state}, %{activity}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_spoken_step"
+msgid "%{step}, %{time}"
+msgstr "%{step}, %{time}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_spoken_task"
+msgid "%{identifier} %{title}, %{step}"
+msgstr "%{identifier} %{title}, %{step}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_step_exploring"
+msgid "Exploring"
+msgstr "A explorar"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_step_implementing"
+msgid "Implementing"
+msgstr "A implementar"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_step_planning"
+msgid "Planning"
+msgstr "A planear"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_step_review_gate"
+msgid "Review gate"
+msgstr "Controlo de revisão"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_step_reviewing"
+msgid "Reviewing"
+msgstr "A rever"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_step_time"
+msgid "%{step} · %{time}"
+msgstr "%{step} · %{time}"

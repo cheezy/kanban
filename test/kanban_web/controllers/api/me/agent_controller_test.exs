@@ -28,8 +28,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
   @data_keys ~w(agents goals idle_hours signal_minutes)
   @agent_keys ~w(between_tasks current_task current_tasks dormant idle_until last_7d
                  last_active_at live_reporting name owner signal status stuck today via)
-  @held_keys ~w(claimed_at column failed_hook identifier last_signal_at signal step
-                step_started_at title via waiting)
+  @held_keys ~w(board_id claimed_at column failed_hook id identifier last_signal_at signal
+                step step_started_at title via waiting)
 
   setup do
     user = user_fixture()
@@ -348,6 +348,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
 
       for {item, task} <- [{first, doing}, {second, review}] do
         assert Map.keys(item) |> Enum.sort() == @held_keys
+        # What the app opens the task with (W3459).
+        assert {item["id"], item["board_id"]} == {task.id, ctx.board.id}
         assert {:ok, at, 0} = DateTime.from_iso8601(item["claimed_at"])
         assert at == task.claimed_at
       end
@@ -888,6 +890,8 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
         |> claim_task_fixture("Claude (stride:task-runner)", ctx.user)
 
       entry = %{
+        "id" => doing.id,
+        "board_id" => ctx.board.id,
         "identifier" => doing.identifier,
         "title" => "Build it",
         "column" => "doing",

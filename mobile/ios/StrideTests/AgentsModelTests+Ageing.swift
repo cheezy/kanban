@@ -43,7 +43,7 @@ extension AgentsModelTests {
         await model.minutePassed(in: .active)
 
         #expect(model.agents.map(\.chip) == [.stuck])
-        #expect(model.agents.map(\.saysNoLiveReporting) == [true])
+        #expect(model.agents.first?.lines.map(\.chips) == [[.notReporting]])
         #expect(server.asks == 1)
     }
 

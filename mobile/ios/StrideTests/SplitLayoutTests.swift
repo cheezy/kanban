@@ -70,6 +70,35 @@ struct SplitLayoutTests {
         #expect(router.paths[.agents] == [.target(5)])
     }
 
+    @Test("an agent's task opens over what the detail column shows, and a second one in its place")
+    func taskKeepsTheDetail() {
+        let router = AppRouter(api: nil)
+        let first = TaskTarget(taskID: 31, boardID: 7)
+        let second = TaskTarget(taskID: 32, boardID: 7)
+        router.selectStatus(.target(5))
+        router.push(.goal(4790), on: .agents)
+
+        router.selectStatus(.task(first))
+        #expect(router.paths[.agents] == [.target(5), .goal(4790), .task(first)])
+
+        router.selectStatus(.task(second))
+        #expect(router.statusColumns.selection == .target(5))
+        #expect(router.statusColumns.detailPath == [.goal(4790)])
+        #expect(router.statusColumns.sheetTask == second)
+    }
+
+    @Test("an agent's task is the one screen over the list while nothing else is open")
+    func taskOverTheList() {
+        let router = AppRouter(api: nil)
+        let task = TaskTarget(taskID: 31, boardID: 7)
+
+        router.selectStatus(.task(task))
+
+        #expect(router.paths[.agents] == [.task(task)])
+        #expect(router.statusColumns.selection == nil)
+        #expect(router.statusColumns.detailPath.isEmpty)
+    }
+
     @Test("a pushed screen on the phone is the detail's stack on the iPad")
     func phonePushesFillTheDetail() {
         let router = AppRouter(api: nil)

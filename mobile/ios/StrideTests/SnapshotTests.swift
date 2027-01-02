@@ -738,6 +738,62 @@ struct SnapshotTests {
         try Self.expectFirstLineEndsInAHyphen(drawing, where: isWordInk, inColumns: wordStart..<drawing.width)
     }
 
+    @Test("a step's chip breaks a German word too wide for it with a hyphen")
+    func stepChipHyphenates() throws {
+        // "Implementiert" alone is 244 points wide.
+        let chip = AgentStepChip.step(.implementation, since: nil)
+        let view = AgentStepChipView(chip: chip, now: Self.stepStart)
+            .frame(width: 200, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(view, textSize: .accessibilityExtraExtraExtraLarge)
+        let ink = Self.rgb(of: try #require(chip.tone).ink, in: .light)
+
+        try Self.expectFirstLineEndsInAHyphen(drawing) { pixel in
+            zip(pixel, ink).allSatisfy { abs(Int($0) - Int($1)) < 60 }
+        }
+    }
+
+    @Test(
+        "the German chip wraps and keeps the minutes, and the Japanese chip is not cut, at the largest text",
+        arguments: [
+            ("de", AgentStepChip.step(.implementation, since: stepStart)),
+            ("ja", .step(.implementation, since: stepStart)),
+            ("de", .named("price_rule_regression_suite", since: stepStart)),
+            ("de", .hookFailed("after_doing")),
+        ]
+    )
+    func stepChipIsWhole(locale: String, chip: AgentStepChip) throws {
+        let ink = Self.rgb(of: try #require(chip.tone).ink, in: .light)
+        let isText = { (pixel: [UInt8]) in zip(pixel, ink).allSatisfy { abs(Int($0) - Int($1)) < 60 } }
+        func inked(width: Double) throws -> (lines: Int, pixels: Int) {
+            let view = AgentStepChipView(chip: chip, now: Self.stepStart.addingTimeInterval(75 * 60))
+                .frame(width: width, alignment: .leading)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .environment(\.locale, Locale(identifier: locale))
+                .ignoresSafeArea()
+            let drawing = try Drawing(
+                of: view,
+                textSize: .accessibilityExtraExtraExtraLarge,
+                width: Int(width),
+                height: 800
+            )
+            return (
+                Self.bands(drawing.rows(where: isText)).count,
+                drawing.count(where: isText, in: 0..<800, columns: 0..<Int(width))
+            )
+        }
+
+        // The same words on one line, in a chip with all the room it wants.
+        let whole = try inked(width: 1800)
+        let wrapped = try inked(width: 300)
+
+        #expect(whole.lines == 1)
+        #expect(wrapped.lines > 1)
+        #expect(wrapped.pixels > whole.pixels * 95 / 100, "\(wrapped.pixels) of \(whole.pixels) inked pixels")
+    }
+
+    private nonisolated static let stepStart = Date(timeIntervalSince1970: 1_795_166_100)
+
     @Test("a verdict tile's count follows its name rather than the tile's end")
     func verdictTileCountFollowsName() throws {
         let tile = ReviewVerdictTile(

@@ -52,6 +52,8 @@ are enforced, a person whose plan does not include the Stride app gets the
         "current_task": {"identifier": "W2711", "title": "Add the member table"},
         "current_tasks": [
           {
+            "id": 4711,
+            "board_id": 55,
             "identifier": "W2711",
             "title": "Add the member table",
             "column": "doing",
@@ -213,14 +215,17 @@ still in `goals`.
   [text in place of `null`](#agents-with-no-task-in-doing).
 - `current_tasks` lists every task the agent holds in Doing or Review, Doing
   first and newest activity first within each, or `[]` when it is idle. Each
-  item carries only `identifier`, `title`, `column` (`doing` or `review`),
-  `claimed_at`, the ISO 8601 UTC time of the claim, or `null` for a task its
-  creator holds without a claim, and its live fields:
+  item carries only `id` and `board_id`, which an app opens the task with
+  ([`GET /api/me/tasks/:id`](me_tasks.md)), `identifier`, `title`, `column`
+  (`doing` or `review`), `claimed_at`, the ISO 8601 UTC time of the claim, or
+  `null` for a task its creator holds without a claim, and its live fields. The
+  two ids are newer than the rest, so the contract requires neither. The live
+  fields are:
   - `via` is the subagent that claimed the task, or `null` when the agent claimed
     it itself.
   - `step` is the [workflow step](post_tasks_id_activity.md) the claim is in, such
     as `implementation` or `after_doing`, and `step_started_at` when it started.
-    An app shows a step it does not know as *Working*. A task in Review keeps its
+    An app shows the name of a step it does not know as it was sent. A task in Review keeps its
     step, as a rule `review_gate`. Both are `null` when no step is known or none
     runs, and in Review for an agent that does not report live.
   - `signal` is the task's own, with the values above. A task in Review is never

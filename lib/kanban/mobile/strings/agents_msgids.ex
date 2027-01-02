@@ -14,7 +14,13 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
   """
   @spec msgids() :: [String.t()]
   def msgids do
-    Enum.concat([agents_screen_msgids(), agent_row_msgids(), agent_signal_msgids()])
+    Enum.concat([
+      agents_screen_msgids(),
+      agent_row_msgids(),
+      agent_signal_msgids(),
+      agent_step_msgids(),
+      agent_spoken_msgids()
+    ])
   end
 
   # The screen: the live marker, the switch, the lists' headings and counts,
@@ -76,6 +82,34 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
       dpgettext_noop("mobile", "agent_signal_failed", "Failed"),
       dpgettext_noop("mobile", "agent_signal_waiting", "Waiting for you"),
       dpgettext_noop("mobile", "agent_no_live_reporting", "No live reporting")
+    ]
+  end
+
+  # The step a task is in and how long it has been there, a failed hook, and a
+  # session between tasks (W3459). A hook and a step the app does not know show
+  # the name the server sent, so they have no string.
+  defp agent_step_msgids do
+    [
+      dpgettext_noop("mobile", "agent_chip_between", "Between tasks"),
+      dpgettext_noop("mobile", "agent_step_exploring", "Exploring"),
+      dpgettext_noop("mobile", "agent_step_planning", "Planning"),
+      dpgettext_noop("mobile", "agent_step_implementing", "Implementing"),
+      dpgettext_noop("mobile", "agent_step_reviewing", "Reviewing"),
+      dpgettext_noop("mobile", "agent_step_review_gate", "Review gate"),
+      dpgettext_noop("mobile", "agent_step_time", "%{step} · %{time}"),
+      dpgettext_noop("mobile", "agent_hook_failed", "%{hook} failed"),
+      dpgettext_noop("mobile", "agent_running", "Running %{activity}"),
+      dpgettext_noop("mobile", "agent_open_task", "Open %{identifier}")
+    ]
+  end
+
+  # What VoiceOver says for a row, as one sentence (W3459).
+  defp agent_spoken_msgids do
+    [
+      dpgettext_noop("mobile", "agent_spoken_row", "%{name}, %{state}, %{work}, %{activity}"),
+      dpgettext_noop("mobile", "agent_spoken_row_idle", "%{name}, %{state}, %{activity}"),
+      dpgettext_noop("mobile", "agent_spoken_task", "%{identifier} %{title}, %{step}"),
+      dpgettext_noop("mobile", "agent_spoken_step", "%{step}, %{time}")
     ]
   end
 end

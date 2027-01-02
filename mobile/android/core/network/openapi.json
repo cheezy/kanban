@@ -8864,6 +8864,20 @@
           "claimed_at"
         ],
         "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The task's id, to open it with board_id. Missing from an older server and from a roster saved before it was added."
+          },
+          "board_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The id of the task's board, one the person can see. Missing from an older server and from a roster saved before it was added."
+          },
           "identifier": {
             "type": "string"
           },
@@ -8897,7 +8911,7 @@
               "string",
               "null"
             ],
-            "description": "The workflow step the claim is in: before_doing, explorer, planner, implementation, reviewer, after_doing, before_review, review_gate or after_review. Show one you do not know as Working. Null when none is known or none runs. A task in Review keeps its step, as a rule review_gate, when its agent reports live. Missing from an older server and from a roster saved before it was added."
+            "description": "The workflow step the claim is in: before_doing, explorer, planner, implementation, reviewer, after_doing, before_review, review_gate or after_review. Show the name of one you do not know as it was sent. Null when none is known or none runs. A task in Review keeps its step, as a rule review_gate, when its agent reports live. Missing from an older server and from a roster saved before it was added."
           },
           "step_started_at": {
             "type": [

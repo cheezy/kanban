@@ -260,11 +260,17 @@ final class AppRouter {
         }
     }
 
-    /// Opens a target or goal picked in the Agents tab's list, in place of
-    /// what was open: on a phone it is pushed over the list, and on an iPad
-    /// it fills the detail column beside it.
+    /// Opens what was picked in the Agents tab's list. A target or goal takes
+    /// the place of what was open: on a phone it is pushed over the list, and
+    /// on an iPad it fills the detail column beside it. An agent's task is
+    /// pushed on a phone too, and on an iPad shows as the sheet over the
+    /// detail column, which keeps what it showed.
     func selectStatus(_ route: AppRoute) {
-        paths[.agents] = [route]
+        if case .task(let target) = route {
+            statusColumns.sheetTask = target
+        } else {
+            paths[.agents] = [route]
+        }
     }
 
     /// Opens `boardID` on the Boards tab's first screen, on the column it

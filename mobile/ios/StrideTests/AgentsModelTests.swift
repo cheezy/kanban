@@ -46,16 +46,16 @@ struct AgentsModelTests {
 
     @Test("each pill reads its state in words, in its status colour")
     func chipLabels() {
-        let labels = [AgentChip.stuck, .doing, .review, .idle, .dormant].map { $0.label.resolved(in: Self.english) }
-        let tones = [AgentChip.stuck, .doing, .review, .idle, .dormant].map(\.tone)
+        let labels = [AgentChip.stuck, .doing, .review, .idle, .dormant, .between].map { $0.label.resolved(in: Self.english) }
+        let tones = [AgentChip.stuck, .doing, .review, .idle, .dormant, .between].map(\.tone)
 
-        #expect(labels == ["Stuck", "Doing", "Review", "Idle", "Dormant"])
-        #expect(tones == [.blocked, .doing, .review, .backlog, .backlog])
+        #expect(labels == ["Stuck", "Doing", "Review", "Idle", "Dormant", "Between tasks"])
+        #expect(tones == [.blocked, .doing, .review, .backlog, .backlog, .doing])
     }
 
     @Test("the fixture's roster: who works on what, how many are busy, and its goal")
     func roster() async throws {
-        let model = AgentsModel(api: FixtureAPI().client)
+        let model = AgentsModel(api: FixtureAPI().client, now: { Self.claudeActive })
         #expect(model.state == .loading)
 
         await model.load()
@@ -73,9 +73,14 @@ struct AgentsModelTests {
         #expect(model.showsGoals)
         #expect(model.goalsHeading.resolved(in: Self.english) == "Goals · 1 open")
         let claude = try #require(model.agents.first)
-        #expect(claude.summary(in: Self.english) == "W2711 · Add the member table")
+        #expect(claude.lines.map(\.identifier) == ["W2711", "W2709"])
+        #expect(claude.lines.first?.title == "Add the member table")
+        #expect(claude.lines.first?.route == .task(TaskTarget(taskID: 4711, boardID: 55)))
+        #expect(claude.lines.first?.chips.first?.text(in: Self.english, now: Self.claudeActive).hasPrefix("Implementing · ") == true)
+        #expect(claude.lines.last?.chips == [.waitingForReview])
         #expect(claude.activity(in: Self.english, now: Self.claudeActive.addingTimeInterval(22 * 60)) == "Last active 22 minutes ago")
-        #expect(model.agents.last?.summary(in: Self.english) == nil)
+        #expect(model.agents.last?.lines.isEmpty == true)
+        #expect(model.agents.last?.note(in: Self.english) == nil)
 
         let goal = try #require(model.goals.first)
         #expect(goal.id == 4790)
@@ -91,16 +96,15 @@ struct AgentsModelTests {
     @Test("an agent waiting on a review says so, and one with no activity says that")
     func summaries() async throws {
         let data = try Self.data { agents, _ in
-            let held = try #require(agents[0]["current_tasks"] as? [[String: Any]])
             agents[0]["status"] = "waiting"
-            agents[0]["current_tasks"] = held.filter { $0["column"] as? String == "review" }
+            agents[0]["current_tasks"] = [[String: Any]]()
             agents[1]["last_active_at"] = NSNull()
         }
         let model = AgentsModel(api: Self.api(data))
 
         await model.load()
 
-        #expect(model.agents.first?.summary(in: Self.english) == "Waiting for review")
+        #expect(model.agents.first?.note(in: Self.english) == "Waiting for review")
         #expect(model.agents.last?.activity(in: Self.english, now: Self.fetched) == "No activity yet")
         #expect(model.busyCount == 1)
     }
@@ -121,10 +125,10 @@ struct AgentsModelTests {
 
         let claude = try #require(model.agents.first)
         #expect(claude.chip == .stuck)
-        #expect(claude.saysNoLiveReporting)
+        #expect(claude.lines.first?.chips == [.notReporting])
         // Still busy, and still on its task: Stuck says it has gone quiet there.
         #expect(claude.isBusy)
-        #expect(claude.summary(in: Self.english) == "W2711 · Add the member table")
+        #expect(claude.lines.first?.title == "Add the member table")
         #expect(claude.activity(in: Self.english, now: Self.claudeActive.addingTimeInterval(60 * 60)) == "Last active 1 hour ago")
     }
 
@@ -240,7 +244,7 @@ struct AgentsModelTests {
         await waitUntil { model.agents.first?.chip == .idle }
 
         #expect(model.busyCount == 0)
-        #expect(model.agents.first?.summary(in: Self.english) == nil)
+        #expect(model.agents.first?.lines.isEmpty == true)
         #expect(model.isLive)
     }
 
@@ -260,8 +264,62 @@ struct AgentsModelTests {
         live.continuation.yield(.agents(claimed))
         await waitUntil { model.agents.last?.chip == .signal(.active) }
 
-        #expect(model.agents.last?.summary(in: Self.english) == "W2712 · Task W2712")
+        #expect(model.agents.last?.lines.map(\.title) == ["Task W2712"])
         #expect(model.busyCount == 2)
+    }
+
+    @Test("a live update moves a task to its next step")
+    func liveStep() async throws {
+        func sent(_ step: String, startedAgo: TimeInterval) async throws -> Components.Schemas.MeAgents {
+            let task = AgentFixtures.task("active", silence: 0, step: step, startedAgo: startedAgo)
+            return try await AgentFixtures.answer([AgentFixtures.agent(tasks: [task])])
+        }
+        let live = ManualLive()
+        let model = AgentsModel(api: FixtureAPI().client, live: live, now: { AgentFixtures.moment })
+        let following = Task { await model.followLive() }
+        defer { following.cancel() }
+
+        live.continuation.yield(.agents(try await sent("implementation", startedAgo: 600)))
+        await waitUntil { Self.step(of: model) == "Implementing · 10 min" }
+        live.continuation.yield(.agents(try await sent("after_doing", startedAgo: 0)))
+        await waitUntil { Self.step(of: model) == "after_doing · 0 min" }
+
+        #expect(Self.step(of: model) == "after_doing · 0 min")
+    }
+
+    @Test(
+        "a between-tasks session counts as busy, whatever status its agent has",
+        arguments: ["idle", "working", "a_future_status"]
+    )
+    func betweenTasksIsBusy(status: String) async throws {
+        let model = try Self.model([
+            AgentFixtures.agent(status: status, between: [AgentFixtures.session("after_review")]),
+            AgentFixtures.agent("Codex", status: "idle"),
+        ])
+
+        await model.load()
+
+        #expect(model.agents.map(\.chip) == [.between, .idle])
+        #expect(model.busySummary.resolved(in: Self.english) == "1 of 2 busy")
+    }
+
+    @Test("an agent counts once, with two sessions between tasks or with a task beside one")
+    func countsAgentsNotRows() async throws {
+        let model = try Self.model([
+            AgentFixtures.agent(between: [AgentFixtures.session("after_goal"), AgentFixtures.session()]),
+            AgentFixtures.agent(
+                "Codex",
+                tasks: [AgentFixtures.task("active", silence: 0)],
+                between: [AgentFixtures.session()]
+            ),
+            AgentFixtures.agent("Aider", status: "idle"),
+        ])
+
+        await model.load()
+
+        #expect(model.agents.map(\.avatar.name) == ["Claude", "Claude", "Codex", "Codex", "Aider"])
+        #expect(model.busyCount == 2)
+        #expect(model.busySummary.resolved(in: Self.english) == "2 of 3 busy")
     }
 
     @Test("a live roster that lands during a reload is not replaced by the reload's older answer")
@@ -381,21 +439,19 @@ struct AgentsModelTests {
     @Test("every locale reads the busy count and the last activity in full", arguments: ["de", "en", "es", "fr", "ja", "pt", "zh"])
     func everyLocale(identifier: String) async throws {
         let locale = Locale(identifier: identifier)
-        let model = AgentsModel(api: FixtureAPI().client)
+        let model = AgentsModel(api: FixtureAPI().client, now: { Self.claudeActive })
         await model.load()
         let claude = try #require(model.agents.first)
 
         let busy = model.busySummary.resolved(in: locale)
         let activity = claude.activity(in: locale, now: Self.claudeActive.addingTimeInterval(22 * 60))
-        let summary = try #require(claude.summary(in: locale))
 
-        for text in [busy, activity, summary] {
+        for text in [busy, activity] {
             #expect(text.contains("%") == false, "\(identifier): \(text)")
             #expect(text.contains("{") == false, "\(identifier): \(text)")
         }
         #expect(busy.contains("1") && busy.contains("2"), "\(identifier): \(busy)")
         #expect(activity.contains("22"), "\(identifier): \(activity)")
-        #expect(summary.contains("W2711") && summary.contains("Add the member table"), "\(identifier): \(summary)")
     }
 
     // MARK: Fixtures
@@ -414,6 +470,16 @@ struct AgentsModelTests {
         body["goals"] = goals
         root["data"] = body
         return try JSONSerialization.data(withJSONObject: root)
+    }
+
+    /// A model whose answer has `agents`, read as the server sent it.
+    private static func model(_ agents: [[String: Any]]) throws -> AgentsModel {
+        AgentsModel(api: api(try AgentFixtures.data(agents)), now: { AgentFixtures.moment })
+    }
+
+    /// The first task's step and time as its chip says them.
+    private static func step(of model: AgentsModel) -> String? {
+        model.agents.first?.lines.first?.chips.first?.text(in: english, now: AgentFixtures.moment)
     }
 
     private static func api(_ data: Data) -> some StrideAPI {

@@ -3,17 +3,20 @@ import SwiftUI
 
 /// The Agents tab's first screen: the switch between Agents, Targets and
 /// Goals, and on the Agents side who is working now, each agent with its
-/// status pill, and the open goals they work on, which update live. A goal
-/// opens its Goal status screen. The Targets side is `TargetsView`, and the
-/// Goals side `GoalsView`.
+/// status pill, its tasks and their steps, and the open goals they work on,
+/// which update live. A task opens the read-only task, and a goal its Goal
+/// status screen. The Targets side is `TargetsView`, and the Goals side
+/// `GoalsView`.
 struct AgentsView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
 
     let model: AgentsModel
-    /// Opens a goal card's goal, or a target or goal on the other sides: pushed on a phone, and in the detail
-    /// column beside the list on an iPad (`AppRouter.selectStatus`).
+    /// Opens an agent's task, a goal card's goal, or a target or goal on the
+    /// other sides, all pushed on a phone. On an iPad a goal or a target fills
+    /// the detail column beside the list, and a task is a sheet over that
+    /// column (`AppRouter.selectStatus`).
     let open: (AppRoute) -> Void
 
     var body: some View {
@@ -81,9 +84,10 @@ struct AgentsView: View {
         }
     }
 
-    /// Each agent with its pill, counted back from the minute shown, which
-    /// moves on by itself and ages the lights with it. The task ends when
-    /// the list leaves the screen, so the model ages nothing it does not show.
+    /// Each agent with its pill and its steps, all counted to the minute
+    /// shown, which moves on by itself and ages the lights with it. The task
+    /// ends when the list leaves the screen, so the model ages nothing it
+    /// does not show.
     private var workingNow: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeading(.agentsWorkingNow, detail: model.busySummary)
@@ -94,7 +98,7 @@ struct AgentsView: View {
                         if index > 0 {
                             Divider().overlay(ColorToken.line.color)
                         }
-                        AgentRowView(row: row, now: context.date)
+                        AgentRowView(row: row, now: context.date, open: open)
                     }
                 }
                 .padding(.horizontal, 14)

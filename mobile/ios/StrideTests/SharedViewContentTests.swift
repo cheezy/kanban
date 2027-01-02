@@ -140,6 +140,32 @@ struct SharedViewContentTests {
         #expect(ElapsedTime.text(since: since, at: since.addingTimeInterval(-3600), in: english) == "0m")
     }
 
+    @Test(
+        "a step's time keeps its minutes past an hour, in the locale's words, and is the nearest day from a day on",
+        arguments: [
+            ("en", 75 * 60, ["1 hr", "15 min"], ["1 hour", "15 minutes"]),
+            ("de", 75 * 60, ["1 Std.", "15 Min."], ["1 Stunde", "15 Minuten"]),
+            ("ja", 75 * 60, ["1時間", "15分"], ["1時間", "15分"]),
+            ("en", 119, ["1 min"], ["1 minute"]),
+            ("en", 86_399, ["23 hr", "59 min"], ["23 hours", "59 minutes"]),
+            ("en", 86_400, ["1 day"], ["1 day"]),
+            ("en", 35 * 3600, ["1 day"], ["1 day"]),
+            ("en", 47 * 3600, ["2 days"], ["2 days"]),
+            ("en", -60, ["0 min"], ["0 minutes"]),
+        ] as [(String, TimeInterval, [String], [String])]
+    )
+    func detailedTime(locale: String, seconds: TimeInterval, short: [String], wide: [String]) {
+        let locale = Locale(identifier: locale)
+        let since = Date(timeIntervalSince1970: 1_795_000_000)
+        let now = since.addingTimeInterval(seconds)
+
+        let shortText = ElapsedTime.detailed(since: since, at: now, in: locale)
+        let wideText = ElapsedTime.detailed(since: since, at: now, in: locale, width: .wide)
+
+        #expect(shortText.reads(as: short), "\(shortText)")
+        #expect(wideText.reads(as: wide), "\(wideText)")
+    }
+
     @Test("a file's line counts carry their sign and the locale's grouping", arguments: [
         ("en", 3, "+3", "\u{2212}3"),
         ("en", 1234, "+1,234", "\u{2212}1,234"),

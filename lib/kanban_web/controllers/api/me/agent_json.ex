@@ -154,21 +154,21 @@ defmodule KanbanWeb.API.Me.AgentJSON do
 
   # Only these keys leave: no description or other task content (W3173), and nothing a
   # hook ran or printed (W3440). The times are already UTC DateTimes, or nil: `claimed_at`
-  # for an unclaimed task. An entry built without the live fields has nulls for them.
+  # for an unclaimed task. An entry built without the live fields has nulls for them, and
+  # one without `id` or `board_id`, which open the task in the app (W3459), nulls for those.
+  @held_task_keys [:id, :board_id, :via, :step, :step_started_at, :signal, :last_signal_at]
+
   defp held_task(%{identifier: identifier, title: title, column: column, claimed_at: at} = entry) do
-    %{
+    @held_task_keys
+    |> Map.new(&{&1, Map.get(entry, &1)})
+    |> Map.merge(%{
       identifier: identifier,
       title: title,
       column: column,
       claimed_at: at,
-      via: Map.get(entry, :via),
-      step: Map.get(entry, :step),
-      step_started_at: Map.get(entry, :step_started_at),
-      signal: Map.get(entry, :signal),
-      last_signal_at: Map.get(entry, :last_signal_at),
       failed_hook: failed_hook(entry),
       waiting: waiting(Map.get(entry, :user_wait))
-    }
+    })
   end
 
   # The outcome of a hook that runs again or passed is there too, so `failed` decides.

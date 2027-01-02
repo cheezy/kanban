@@ -59,7 +59,7 @@ struct AgentSignalTests {
         let row = try #require(try await rows([Fixtures.agent(tasks: tasks)]).first)
 
         #expect(row.chip == .signal(.active))
-        #expect(row.taskIdentifier == "W2712")
+        #expect(row.lines.map(\.identifier) == ["W2711", "W2712"])
     }
 
     // MARK: Ageing
@@ -209,10 +209,10 @@ struct AgentSignalTests {
         #expect(roster.rows(at: Self.moment.addingTimeInterval(after)).map(\.chip) == [.signal(signal)])
     }
 
-    // MARK: Which task
+    // MARK: Several tasks
 
-    @Test("a row shows the worst light of the tasks in Doing, and the task it comes from")
-    func worstTask() async throws {
+    @Test("a row shows the worst light of the tasks in Doing, and every task in the server's order")
+    func worstLight() async throws {
         let tasks = [
             Fixtures.task("active", silence: 10, named: "W1"),
             Fixtures.task("failed", silence: 10, named: "W2"),
@@ -222,37 +222,28 @@ struct AgentSignalTests {
         let row = try #require(try await rows([Fixtures.agent(tasks: tasks)]).first)
 
         #expect(row.chip == .signal(.failed))
-        #expect(row.summary(in: Self.english) == "W2 · Task W2")
+        #expect(row.lines.map(\.title) == ["Task W1", "Task W2", "Task W3"])
     }
 
     @Test(
         "a task in Review lights its agent only when it needs someone",
         arguments: [
-            ("active", AgentChip.review, "Waiting for review"),
-            ("quiet", .review, "Waiting for review"),
-            ("silent", .review, "Waiting for review"),
-            ("failed", .signal(.failed), "W2711 · Task W2711"),
-            ("waiting_for_you", .signal(.waitingForYou), "W2711 · Task W2711"),
+            ("active", AgentChip.review),
+            ("quiet", .review),
+            ("silent", .review),
+            ("failed", .signal(.failed)),
+            ("waiting_for_you", .signal(.waitingForYou)),
         ]
     )
-    func inReview(sent: String, chip: AgentChip, summary: String) async throws {
+    func inReview(sent: String, chip: AgentChip) async throws {
         let agent = Fixtures.agent(status: "waiting", tasks: [Fixtures.task(sent, silence: 600, in: "review")])
 
         let row = try #require(try await rows([agent]).first)
 
         #expect(row.chip == chip)
-        #expect(row.summary(in: Self.english) == summary)
+        #expect(row.lines.map(\.identifier) == ["W2711"])
+        #expect(row.lines.first?.chips == [.waitingForReview])
         #expect(try await chips([agent], after: 24 * 3600) == [chip])
-    }
-
-    @Test("a light both a task in Doing and one in Review have names the one in Doing")
-    func doingFirst() async throws {
-        let tasks = [
-            Fixtures.task("failed", silence: 10, in: "review", named: "W1"),
-            Fixtures.task("failed", silence: 10, named: "W2"),
-        ]
-
-        #expect(try await rows([Fixtures.agent(tasks: tasks)]).first?.taskIdentifier == "W2")
     }
 
     // MARK: No live reporting
@@ -265,8 +256,8 @@ struct AgentSignalTests {
 
         #expect(row.chip == chip)
         #expect(row.chip.shape == nil)
-        #expect(row.saysNoLiveReporting)
-        #expect(row.taskIdentifier == "W2711")
+        #expect(row.lines.map(\.identifier) == ["W2711"])
+        #expect(row.lines.first?.chips == [.notReporting])
     }
 
     @Test("an agent with nothing in Doing, or that reports live, does not say No live reporting")
@@ -277,7 +268,10 @@ struct AgentSignalTests {
             Fixtures.agent("Codex", status: "idle", isLive: false),
         ]
 
-        #expect(try await rows(agents).map(\.saysNoLiveReporting) == [false, false, false])
+        let shown = try await rows(agents)
+
+        #expect(shown.map(\.lines.count) == [1, 1, 0])
+        #expect(shown.flatMap(\.lines).flatMap(\.chips).contains(.notReporting) == false)
     }
 
     @Test(
@@ -420,9 +414,10 @@ struct AgentSignalTests {
         var reviewing = Fixtures.agent("Codex", status: "waiting")
         reviewing["current_task"] = ["identifier": "W1", "title": "Waiting for you"]
 
-        let summaries = try await rows([agent, reviewing]).map { $0.summary(in: Self.english) }
+        let shown = try await rows([agent, reviewing])
 
-        #expect(summaries == ["W2711 · Task W2711", "Waiting for review"])
+        #expect(shown.map { $0.lines.map(\.title) } == [["Task W2711"], []])
+        #expect(shown.map { $0.note(in: Self.english) } == [nil, "Waiting for review"])
     }
 
     @Test("an answer without the new fields draws the rows of version 1.0")
@@ -440,8 +435,10 @@ struct AgentSignalTests {
         let rows = roster.rows(at: Self.moment.addingTimeInterval(24 * 3600))
 
         #expect(rows.map(\.chip) == [.doing, .review, .idle])
-        #expect(rows.map { $0.summary(in: Self.english) } == ["W1 · Add the table", "Waiting for review", nil])
-        #expect(rows.map(\.saysNoLiveReporting) == [false, false, false])
+        #expect(rows.map { $0.lines.map(\.title) } == [["Add the table"], [], []])
+        #expect(rows.first?.lines.first?.chips == [.doing])
+        #expect(rows.first?.lines.first?.route == nil)
+        #expect(rows.map { $0.note(in: Self.english) } == [nil, "Waiting for review", nil])
     }
 
     // MARK: Helpers

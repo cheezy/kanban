@@ -20,6 +20,8 @@
         },
         "current_tasks": [
           {
+            "id": 4711,
+            "board_id": 55,
             "identifier": "W2711",
             "title": "Add the member table",
             "column": "doing",
@@ -33,6 +35,8 @@
             "waiting": null
           },
           {
+            "id": 4709,
+            "board_id": 55,
             "identifier": "W2709",
             "title": "List an organization's members",
             "column": "review",
