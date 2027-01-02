@@ -177,7 +177,7 @@ side the apps call is described in [the person API](docs/api/me.md).
   and XcodeGen 2.47.0, the versions CI pins in `.github/workflows/ios.yml`.
   The Xcode project is generated from `mobile/ios/project.yml` and never
   committed, so generate it again after pulling a change to that file or adding
-  a source file. The apps target iOS and iPadOS 17. On a clean Mac, install
+  a source file. The apps target iOS and iPadOS 17.4. On a clean Mac, install
   Xcode from Apple, open it once to accept its licence, add the iOS 27.2
   simulator runtime under Xcode's **Settings > Components**, and install
   XcodeGen with `brew install xcodegen`. Homebrew installs its current

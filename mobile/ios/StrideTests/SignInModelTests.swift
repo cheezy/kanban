@@ -12,15 +12,14 @@ struct SignInModelTests {
     private let phone = DeviceDetails(name: "Pat's iPhone", deviceClass: .phone)
 
     private func model(
-        store: MemorySignInStore = MemorySignInStore(),
+        store: any SignInStoring = MemorySignInStore(),
         api: FixtureAPI = FixtureAPI(),
         keyMaker: StubApprovalKeyMaker = StubApprovalKeyMaker(),
         unlock: ApprovalUnlock = .faceID,
         phase: SignInPhase = .signedOut(nil),
         cache: (any CacheWiping)? = nil,
         reloadWidgets: @escaping @Sendable () -> Void = {},
-        forgetKeptNotes: @escaping @MainActor () async -> Void = {},
-        redirect: OAuthRedirect = .claimedHTTPS
+        forgetKeptNotes: @escaping @MainActor () async -> Void = {}
     ) -> SignInModel {
         SignInModel(
             services: SignInServices(
@@ -30,8 +29,7 @@ struct SignInModelTests {
                 device: phone,
                 cache: cache,
                 forgetKeptNotes: forgetKeptNotes,
-                reloadWidgets: reloadWidgets,
-                redirect: redirect
+                reloadWidgets: reloadWidgets
             ),
             unlock: unlock,
             phase: phase,
@@ -71,25 +69,100 @@ struct SignInModelTests {
         #expect(query.contains(URLQueryItem(name: "code_challenge_method", value: "S256")))
     }
 
-    @Test(
-        "the browser waits on the redirect the authorize page was sent, and the sign-in completes",
-        arguments: [
-            (OAuthRedirect.claimedHTTPS, "https://www.stridelikeaboss.com/oauth/callback"),
-            (OAuthRedirect.privateScheme, "com.stridelikeaboss.app:/oauth/callback")
-        ]
-    )
-    func waitsOnTheAttemptsRedirect(redirect: OAuthRedirect, redirectURI: String) async throws {
+    @Test("the browser waits on the redirect the authorize page was sent, and the sign-in completes")
+    func waitsOnTheSentRedirect() async throws {
         let web = StubWebAuthenticator(outcome: .allow)
-        let model = model(redirect: redirect)
+        let model = model()
 
         await model.signIn(using: web)
 
-        #expect(web.redirects == [redirect])
         let url = try #require(web.opened.first)
         let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
-        #expect(query.contains(URLQueryItem(name: "redirect_uri", value: redirectURI)))
+        let sent = try #require(query.first { $0.name == "redirect_uri" }?.value)
+        let callback = try #require(URL(string: "\(sent)?code=EXAMPLE&state=EXAMPLE"))
+        #expect(sent == "https://www.stridelikeaboss.com/oauth/callback")
+        #expect(SystemWebAuthenticator.callback.matchesURL(callback))
         #expect(model.phase == .signedIn(.unlocked))
     }
+
+    // The first is version 1.0's address, spelled here so that the window
+    // never closes for it.
+    @Test(
+        "the browser window closes for no other address",
+        arguments: [
+            "com.stridelikeaboss.app:/oauth/callback?code=EXAMPLE&state=EXAMPLE",
+            "com.stridelikeaboss.app://www.stridelikeaboss.com/oauth/callback?code=EXAMPLE&state=EXAMPLE",
+            "https://stridelikeaboss.com/oauth/callback?code=EXAMPLE&state=EXAMPLE",
+            "https://localhost/oauth/callback?code=EXAMPLE&state=EXAMPLE",
+            "https://www.stridelikeaboss.com/oauth/other?code=EXAMPLE&state=EXAMPLE"
+        ]
+    )
+    func waitsOnNothingElse(address: String) throws {
+        let url = try #require(URL(string: address))
+
+        #expect(SystemWebAuthenticator.callback.matchesURL(url) == false)
+    }
+
+    // MARK: Callbacks that come late
+
+    @Test(
+        "a callback that comes after its attempt was cancelled signs nobody in, and the next attempt works",
+        arguments: [StubWebAuthenticator.Outcome.cancel, .deny]
+    )
+    func lateCallback(ended: StubWebAuthenticator.Outcome) async throws {
+        let store = MemorySignInStore()
+        let heard = HeardRequests()
+        let model = model(store: store, api: heard.fixtures())
+        let closed = StubWebAuthenticator(outcome: ended)
+        await model.signIn(using: closed)
+        try #require(model.phase == .signedOut(nil))
+        let page = try #require(closed.opened.first)
+        // What the server sends the browser to for the page that was closed.
+        let late = try await StubWebAuthenticator(outcome: .allow).authenticate(page)
+
+        await model.signIn(using: FixedCallbackAuthenticator(callback: late))
+
+        #expect(model.phase == .signedOut(.failed))
+        #expect(await store.saved.isEmpty)
+        #expect(heard.operations.isEmpty)
+
+        await model.signIn(using: StubWebAuthenticator(outcome: .allow))
+
+        #expect(model.phase == .signedIn(.unlocked))
+        #expect(await store.saved.count == 1)
+        #expect(heard.count(of: Operations.OauthToken.id) == 1)
+    }
+
+    @Test("a late callback that says cancelled cannot cancel the attempt as if the person had")
+    func lateDenial() async throws {
+        let store = MemorySignInStore()
+        let model = model(store: store)
+        let closed = StubWebAuthenticator(outcome: .cancel)
+        await model.signIn(using: closed)
+        try #require(model.phase == .signedOut(nil))
+        let page = try #require(closed.opened.first)
+        let late = try await StubWebAuthenticator(outcome: .deny).authenticate(page)
+
+        await model.signIn(using: FixedCallbackAuthenticator(callback: late))
+
+        #expect(model.phase == .signedOut(.failed))
+        #expect(await store.saved.isEmpty)
+    }
+
+    @Test("signing in again after a cancel works", arguments: [StubWebAuthenticator.Outcome.cancel, .deny])
+    func signInAfterCancel(outcome: StubWebAuthenticator.Outcome) async throws {
+        let store = MemorySignInStore()
+        let model = model(store: store)
+        await model.signIn(using: StubWebAuthenticator(outcome: outcome))
+        try #require(model.phase == .signedOut(nil))
+
+        await model.signIn(using: StubWebAuthenticator(outcome: .allow))
+
+        #expect(model.phase == .signedIn(.unlocked))
+        #expect(await store.saved.count == 1)
+    }
+
+    // MARK: Attempts that end
 
     @Test("the state parameter must match")
     func stateMustMatch() async {
@@ -148,7 +221,7 @@ struct SignInModelTests {
         await model.signIn(using: web)
         await model.signIn(using: web)
 
-        #expect(web.opened.count == 2)
+        try #require(web.opened.count == 2)
         let queries = try web.opened.map { url in
             try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         }
@@ -234,6 +307,27 @@ struct SignInModelTests {
         defer { task.cancel() }
 
         await waitUntil { model.phase == expected }
+    }
+
+    @Test("a saved session from 1.0 still opens the app")
+    func startsSignedInFromVersionOne() async throws {
+        let saved = try VersionOneSignIn()
+        defer { saved.remove() }
+        let cache = RecordingCacheWiper()
+        let model = model(store: saved.store, phase: .starting, cache: cache)
+        let task = Task { await model.observeSignIn() }
+        defer { task.cancel() }
+
+        await waitUntil { model.phase == .signedIn(.unlocked) }
+
+        // Nobody is signed out: the pair stays and nothing is wiped.
+        let kept = try await saved.store.read() == saved.pair
+        #expect(kept)
+        #expect(await cache.wipes == 0)
+        // Nil when the approval key cannot be read, and then approving would
+        // ask for a new sign-in.
+        let readsItsKey = try saved.store.signInID() != nil
+        #expect(readsItsKey)
     }
 
     @Test("signing out anywhere returns to the Sign in screen")
@@ -399,13 +493,5 @@ struct SignInModelTests {
         #expect(model(phase: .signedOut(nil)).isSigningIn == false)
         #expect(model(phase: .signedOut(.network)).problem != nil)
         #expect(model(phase: .locked).problem == nil)
-    }
-
-    /// Lets the model's task run until `condition` holds.
-    private func waitUntil(_ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
-        for _ in 0..<2_000 where condition() == false {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        #expect(condition(), sourceLocation: sourceLocation)
     }
 }

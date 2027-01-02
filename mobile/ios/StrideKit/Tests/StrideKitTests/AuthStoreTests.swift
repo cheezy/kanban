@@ -120,6 +120,28 @@ struct AuthStoreTests {
         #expect(try await store.read() == .example(2))
     }
 
+    // The item as version 1.0 wrote it, its service and account spelled out too:
+    // an update must not sign anyone out. Nothing in it says which callback the
+    // sign-in came through.
+    @Test("a pair saved by version 1.0 is read, and rotates")
+    func readsVersionOne() async throws {
+        let pair = #"{"accessToken":"EXAMPLE-access-1","accessTokenExpiresAt":821692801.25,"refreshToken":"EXAMPLE-refresh-1"}"#
+        keychain.insert(KeychainItem(
+            service: "StrideDeviceTokens",
+            account: "token-pair",
+            accessGroup: Self.accessGroup,
+            data: Data(pair.utf8)
+        ))
+
+        #expect(try await store.isSignedIn())
+        #expect(try await store.read() == .example(1))
+
+        try await store.rotate(from: .example(1), to: .example(2))
+
+        #expect(try await store.read() == .example(2))
+        #expect(keychain.items.count == 1)
+    }
+
     @Test("has no store when the target is not entitled to the app group")
     func noContainer() throws {
         let group = try #require(AppGroup(infoDictionary: [

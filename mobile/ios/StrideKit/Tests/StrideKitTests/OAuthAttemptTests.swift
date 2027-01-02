@@ -8,20 +8,18 @@ struct OAuthAttemptTests {
     private static let verifier = "dBjftJeZ4CVP-mA92Q-NtmWN3zLz1wf-kGk2XBxwMLk"
     private static let challenge = "HUoRTFnB9N6pVJ_xr0vr25hif8B2Vm4l6NLwgAqpcgw"
 
-    private let attempt = Self.attempt(.privateScheme)
+    private let attempt = OAuthAttempt(verifier: Self.verifier, state: "EXAMPLE-state")
     private let phone = DeviceDetails(name: "Pat's iPhone", deviceClass: .phone)
 
-    private static func attempt(_ redirect: OAuthRedirect) -> OAuthAttempt {
-        OAuthAttempt(verifier: verifier, state: "EXAMPLE-state", redirect: redirect)
-    }
-
-    /// A callback at `redirect` with `query` after it.
+    /// The app's callback with `query` after it.
     private static func callback(
-        _ redirect: OAuthRedirect,
         _ query: String,
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws -> URL {
-        try #require(URL(string: "\(redirect.uri)?\(query)"), sourceLocation: sourceLocation)
+        try #require(
+            URL(string: "https://www.stridelikeaboss.com/oauth/callback?\(query)"),
+            sourceLocation: sourceLocation
+        )
     }
 
     // MARK: The verifier and the state
@@ -47,23 +45,11 @@ struct OAuthAttemptTests {
         }
     }
 
-    @Test("a new attempt keeps the redirect it is given")
-    func redirect() {
-        #expect(OAuthAttempt(redirect: .privateScheme).redirect == .privateScheme)
-        #expect(OAuthAttempt(redirect: .claimedHTTPS).redirect == .claimedHTTPS)
-    }
-
     // MARK: The authorize page
 
-    @Test(
-        "the authorize page is on the Stride server and asks for a code with S256 at the attempt's redirect",
-        arguments: [
-            (OAuthRedirect.claimedHTTPS, "https://www.stridelikeaboss.com/oauth/callback"),
-            (OAuthRedirect.privateScheme, "com.stridelikeaboss.app:/oauth/callback")
-        ]
-    )
-    func authorizeURL(redirect: OAuthRedirect, redirectURI: String) throws {
-        let url = Self.attempt(redirect).authorizeURL(for: phone)
+    @Test("the authorize page is on the Stride server and asks for a code with S256 at the https callback")
+    func authorizeURL() throws {
+        let url = attempt.authorizeURL(for: phone)
         let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
         let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
 
@@ -73,7 +59,7 @@ struct OAuthAttemptTests {
         #expect(query == [
             "response_type": "code",
             "client_id": "stride-ios",
-            "redirect_uri": redirectURI,
+            "redirect_uri": "https://www.stridelikeaboss.com/oauth/callback",
             "code_challenge_method": "S256",
             "code_challenge": Self.challenge,
             "state": "EXAMPLE-state",
@@ -99,16 +85,16 @@ struct OAuthAttemptTests {
 
     // MARK: The callback
 
-    @Test("reads the code from the callback this attempt asked for", arguments: OAuthRedirect.allCases)
-    func code(redirect: OAuthRedirect) throws {
-        let callback = try Self.callback(redirect, "code=EXAMPLE-code&state=EXAMPLE-state")
+    @Test("reads the code from the callback this attempt asked for")
+    func code() throws {
+        let callback = try Self.callback("code=EXAMPLE-code&state=EXAMPLE-state")
 
-        #expect(try Self.attempt(redirect).code(from: callback) == "EXAMPLE-code")
+        #expect(try attempt.code(from: callback) == "EXAMPLE-code")
     }
 
     @Test(
         "the state parameter must match",
-        arguments: OAuthRedirect.allCases, [
+        arguments: [
             "code=EXAMPLE-code&state=another",
             "code=EXAMPLE-code",
             "code=EXAMPLE-code&state=",
@@ -118,32 +104,35 @@ struct OAuthAttemptTests {
             "error=access_denied"
         ]
     )
-    func wrongState(redirect: OAuthRedirect, query: String) throws {
-        let callback = try Self.callback(redirect, query)
+    func wrongState(query: String) throws {
+        let callback = try Self.callback(query)
 
-        #expect(throws: SignInError.failed) { try Self.attempt(redirect).code(from: callback) }
+        #expect(throws: SignInError.failed) { try attempt.code(from: callback) }
     }
 
+    // The address is spelled here so that it stays refused: version 1.0 still
+    // sends it on iOS 17.0 to 17.3, and any app can register it.
     @Test(
-        "an attempt at the app's scheme refuses a callback to another place",
+        "the private scheme version 1.0 used is refused, however it is written",
         arguments: [
-            "https://www.stridelikeaboss.com/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
-            "com.stridelikeaboss.other:/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
+            "com.stridelikeaboss.app:/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
             "com.stridelikeaboss.app://oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
-            "com.stridelikeaboss.app:/oauth/other?code=EXAMPLE-code&state=EXAMPLE-state",
-            "com.stridelikeaboss.app:/oauth/callback/?code=EXAMPLE-code&state=EXAMPLE-state"
+            "com.stridelikeaboss.app:///oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
+            "com.stridelikeaboss.app://www.stridelikeaboss.com/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
+            "com.stridelikeaboss.app:/oauth/callback?error=access_denied&state=EXAMPLE-state"
         ]
     )
-    func wrongPlace(callback: String) throws {
+    func privateScheme(callback: String) throws {
         let url = try #require(URL(string: callback))
 
         #expect(throws: SignInError.failed) { try attempt.code(from: url) }
     }
 
     @Test(
-        "an attempt at the claimed HTTPS redirect refuses a callback to another place",
+        "a callback to another place is refused",
         arguments: [
-            "com.stridelikeaboss.app:/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
+            "com.stridelikeaboss.other:/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
+            "/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
             "http://www.stridelikeaboss.com/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
             "https://stridelikeaboss.com/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
             "https://www.stridelikeaboss.com.evil.example/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
@@ -158,38 +147,45 @@ struct OAuthAttemptTests {
             "https://@www.stridelikeaboss.com/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state"
         ]
     )
-    func wrongPlaceForHTTPS(callback: String) throws {
+    func wrongPlace(callback: String) throws {
         let url = try #require(URL(string: callback))
 
-        #expect(throws: SignInError.failed) { try Self.attempt(.claimedHTTPS).code(from: url) }
+        #expect(throws: SignInError.failed) { try attempt.code(from: url) }
+    }
+
+    @Test("an empty callback is refused", arguments: ["", "?", "?&", "#code=EXAMPLE-code&state=EXAMPLE-state"])
+    func emptyCallback(suffix: String) throws {
+        let url = try #require(URL(string: "https://www.stridelikeaboss.com/oauth/callback\(suffix)"))
+
+        #expect(throws: SignInError.failed) { try attempt.code(from: url) }
     }
 
     @Test(
         "refuses a callback without one code",
-        arguments: OAuthRedirect.allCases, [
+        arguments: [
             "state=EXAMPLE-state",
             "code=&state=EXAMPLE-state",
             "code&state=EXAMPLE-state",
             "code=one&code=two&state=EXAMPLE-state"
         ]
     )
-    func noCode(redirect: OAuthRedirect, query: String) throws {
-        let callback = try Self.callback(redirect, query)
+    func noCode(query: String) throws {
+        let callback = try Self.callback(query)
 
-        #expect(throws: SignInError.failed) { try Self.attempt(redirect).code(from: callback) }
+        #expect(throws: SignInError.failed) { try attempt.code(from: callback) }
     }
 
-    @Test("a person who presses Cancel on the web cancels the sign-in", arguments: OAuthRedirect.allCases)
-    func deniedOnWeb(redirect: OAuthRedirect) throws {
-        let callback = try Self.callback(redirect, "error=access_denied&state=EXAMPLE-state")
+    @Test("a person who presses Cancel on the web cancels the sign-in")
+    func deniedOnWeb() throws {
+        let callback = try Self.callback("error=access_denied&state=EXAMPLE-state")
 
-        #expect(throws: SignInError.cancelled) { try Self.attempt(redirect).code(from: callback) }
+        #expect(throws: SignInError.cancelled) { try attempt.code(from: callback) }
     }
 
-    @Test("any other error from the web fails the sign-in, even with a code", arguments: OAuthRedirect.allCases)
-    func otherError(redirect: OAuthRedirect) throws {
-        let callback = try Self.callback(redirect, "error=server_error&code=EXAMPLE-code&state=EXAMPLE-state")
+    @Test("any other error from the web fails the sign-in, even with a code")
+    func otherError() throws {
+        let callback = try Self.callback("error=server_error&code=EXAMPLE-code&state=EXAMPLE-state")
 
-        #expect(throws: SignInError.failed) { try Self.attempt(redirect).code(from: callback) }
+        #expect(throws: SignInError.failed) { try attempt.code(from: callback) }
     }
 }

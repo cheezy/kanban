@@ -7,7 +7,7 @@ public enum OAuthFlow {
     static let clientID = "stride-ios"
 
     /// Trades the code from `attempt`'s callback for the device's token pair,
-    /// naming the redirect the attempt sent the authorize page. The server
+    /// naming the redirect the authorize page was sent. The server
     /// creates the device from this request, with `approvalPublicKey` as the key
     /// that later approvals are checked against.
     ///
@@ -25,7 +25,7 @@ public enum OAuthFlow {
             clientId: .strideIos,
             code: code,
             codeVerifier: attempt.verifier,
-            redirectUri: attempt.redirect.contractValue,
+            redirectUri: OAuthRedirect.contractValue,
             platform: .ios,
             deviceClass: device.deviceClass == .tablet ? .tablet : .phone,
             model: device.model,

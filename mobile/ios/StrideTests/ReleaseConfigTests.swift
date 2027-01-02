@@ -2,10 +2,26 @@ import Foundation
 import Testing
 
 /// What App Store Connect reads from a build before it reaches TestFlight
-/// (docs/ios-release.md): the privacy manifests and the export compliance flag.
+/// (docs/ios-release.md): the lowest version, the URL schemes, the privacy
+/// manifests and the export compliance flag.
 struct ReleaseConfigTests {
     private static let collectedType = "NSPrivacyCollectedDataType"
     private static let userDefaults = "NSPrivacyAccessedAPICategoryUserDefaults"
+
+    // From 17.4 the browser window waits on the https callback, so the app
+    // needs no scheme of its own, which any other app could register too.
+    @Test(
+        "the lowest version is 17.4 and no URL scheme is registered",
+        arguments: ["Stride", "StrideNotificationService", "StrideWidgets"]
+    )
+    func lowestVersion(name: String) throws {
+        let embedded = try BuiltBundle.embeddedExtensions()
+        let built = try #require(name == "Stride" ? BuiltBundle.app : embedded[name])
+
+        try #require(built.infoString("CFBundleName") == name)
+        #expect(built.infoString("MinimumOSVersion") == "17.4")
+        #expect(built.bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") == nil)
+    }
 
     @Test("the privacy manifest declares no tracking")
     func noTracking() throws {

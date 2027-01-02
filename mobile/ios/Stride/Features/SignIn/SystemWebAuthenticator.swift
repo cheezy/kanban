@@ -6,29 +6,23 @@ import SwiftUI
 /// company sign-in or a two-step check the person passed on the web carries over.
 @MainActor
 struct SystemWebAuthenticator: WebAuthenticating {
+    /// The one callback the window waits on and closes for. iOS gives it to the
+    /// app because the app's associated domain names the host.
+    static let callback = ASWebAuthenticationSession.Callback.https(
+        host: OAuthRedirect.host,
+        path: OAuthRedirect.path
+    )
+
     let session: WebAuthenticationSession
 
-    /// Waits on the claimed HTTPS callback from iOS 17.4, and on the app's
-    /// scheme before it. A redirect this system cannot wait on fails at once
-    /// rather than leave the person in a browser that never comes back.
-    func authenticate(_ url: URL, redirect: OAuthRedirect) async throws(SignInError) -> URL {
+    func authenticate(_ url: URL) async throws(SignInError) -> URL {
         do {
-            switch redirect {
-            case .claimedHTTPS:
-                guard #available(iOS 17.4, *), let host = redirect.host else { throw SignInError.failed }
-                return try await session.authenticate(
-                    using: url,
-                    callback: .https(host: host, path: redirect.path),
-                    preferredBrowserSession: .shared,
-                    additionalHeaderFields: [:]
-                )
-            case .privateScheme:
-                return try await session.authenticate(
-                    using: url,
-                    callbackURLScheme: redirect.scheme,
-                    preferredBrowserSession: .shared
-                )
-            }
+            return try await session.authenticate(
+                using: url,
+                callback: Self.callback,
+                preferredBrowserSession: .shared,
+                additionalHeaderFields: [:]
+            )
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             throw .cancelled
         } catch {

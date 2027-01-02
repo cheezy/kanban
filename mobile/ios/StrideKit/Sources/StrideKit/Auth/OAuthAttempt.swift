@@ -12,19 +12,14 @@ public struct OAuthAttempt: Sendable {
     /// Comes back in the callback, which proves the callback answers this attempt.
     let state: String
 
-    /// The redirect this attempt sends the authorize page and the token
-    /// exchange, and the only callback it accepts.
-    public let redirect: OAuthRedirect
-
-    /// A new attempt, with the redirect this system can wait on.
-    public init(redirect: OAuthRedirect = .forSystem()) {
-        self.init(verifier: Self.randomValue(), state: Self.randomValue(), redirect: redirect)
+    /// A new attempt, with a verifier and a state no other attempt has.
+    public init() {
+        self.init(verifier: Self.randomValue(), state: Self.randomValue())
     }
 
-    init(verifier: String, state: String, redirect: OAuthRedirect) {
+    init(verifier: String, state: String) {
         self.verifier = verifier
         self.state = state
-        self.redirect = redirect
     }
 
     /// The S256 challenge: the verifier's SHA-256, in base64url without padding.
@@ -38,7 +33,7 @@ public struct OAuthAttempt: Sendable {
         let query: [(String, String)] = [
             ("response_type", "code"),
             ("client_id", OAuthFlow.clientID),
-            ("redirect_uri", redirect.uri),
+            ("redirect_uri", OAuthRedirect.uri),
             ("code_challenge_method", "S256"),
             ("code_challenge", challenge),
             ("state", state),
@@ -61,18 +56,17 @@ public struct OAuthAttempt: Sendable {
     ///
     /// Throws `cancelled` when the person pressed Cancel on the web, and `failed`
     /// for a callback this attempt did not ask for: another scheme, host, port or
-    /// path than its redirect's, a user or password, another state, a repeated
-    /// parameter, or no code. The parts are compared exactly, so the scheme the
-    /// other redirect uses fails too.
+    /// path than `OAuthRedirect`'s, a user or password, another attempt's state,
+    /// a repeated parameter, or no code. The parts are compared exactly.
     public func code(from callback: URL) throws(SignInError) -> String {
         guard
             let components = URLComponents(url: callback, resolvingAgainstBaseURL: false),
-            components.scheme == redirect.scheme,
-            components.host == redirect.host,
+            components.scheme == "https",
+            components.host == OAuthRedirect.host,
             components.port == nil,
             // A password never comes without a user: ":pw@" reads as user "".
             components.user == nil,
-            components.path == redirect.path
+            components.path == OAuthRedirect.path
         else { throw .failed }
 
         let items = components.queryItems ?? []

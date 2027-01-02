@@ -164,6 +164,8 @@ struct RouteResolverTests {
             "/boards/7/goals/9/edit", "/boards/7/tasks/9", "/boards/7/tasks/9/edit/", "/boards/+7", "/boards/7a",
             "/boards/0", "/targets", "/targets/new", "/targets/archived", "/targets/7/edit", "/users/settings",
             "/boards/7/tasks/9/edit?web=1", "/review?task=9&web=1", "/agents?web=1", "/boards/7?web=1", "/targets/3?web=1",
+            // A sign-in callback that comes outside its browser window.
+            "/oauth/callback", "/oauth/callback?code=EXAMPLE-code&state=EXAMPLE-state",
         ]
     )
     func otherPaths(path: String) async throws {

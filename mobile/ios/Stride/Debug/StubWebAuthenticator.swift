@@ -2,8 +2,8 @@
 import Foundation
 import StrideKit
 
-/// A browser that answers at once, as the server would, at the redirect it was
-/// told to wait on. It records each page it was asked to open and each redirect.
+/// A browser that answers at once, as the server would, at the redirect the
+/// page names. It records each page it was asked to open.
 @MainActor
 final class StubWebAuthenticator: WebAuthenticating {
     enum Outcome {
@@ -19,18 +19,16 @@ final class StubWebAuthenticator: WebAuthenticating {
 
     private let outcome: Outcome
     private(set) var opened: [URL] = []
-    private(set) var redirects: [OAuthRedirect] = []
 
     init(outcome: Outcome) {
         self.outcome = outcome
     }
 
-    func authenticate(_ url: URL, redirect: OAuthRedirect) async throws(SignInError) -> URL {
+    func authenticate(_ url: URL) async throws(SignInError) -> URL {
         opened.append(url)
-        redirects.append(redirect)
-        let state = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "state" }?.value ?? ""
-        let callback = redirect.uri
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let state = query.first { $0.name == "state" }?.value ?? ""
+        let callback = query.first { $0.name == "redirect_uri" }?.value ?? ""
 
         switch outcome {
         case .allow: return URL(string: "\(callback)?code=EXAMPLE&state=\(state)")!

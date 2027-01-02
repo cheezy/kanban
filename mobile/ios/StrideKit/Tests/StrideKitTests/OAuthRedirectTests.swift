@@ -4,43 +4,66 @@ import Testing
 @testable import StrideKit
 
 struct OAuthRedirectTests {
-    // The 17.4 boundary itself is `#available`, which no unit test can move;
-    // the run on the iOS 17.5 iPhone 15 checks its HTTPS side, and
-    // SignInModelTests signs in through the scheme with it injected.
-    @Test("this system, iOS 17.4 or later on every simulator the tests run on, waits on the claimed HTTPS callback")
-    func thisSystem() {
-        #expect(OAuthRedirect.forSystem() == .claimedHTTPS)
+    /// The address the server accepts, spelled out rather than built.
+    private static let callback = "https://www.stridelikeaboss.com/oauth/callback"
+
+    @Test("every supported version uses the https callback")
+    func onlyRedirect() throws {
+        let components = try #require(URLComponents(string: OAuthRedirect.uri))
+
+        #expect(OAuthRedirect.uri == Self.callback)
+        #expect(OAuthRedirect.contractValue.rawValue == Self.callback)
+        // What the browser window waits on is the same address, in parts.
+        #expect(components.scheme == "https")
+        #expect(components.host == OAuthRedirect.host)
+        #expect(components.path == OAuthRedirect.path)
+        #expect(components.port == nil)
+        #expect(components.query == nil)
     }
 
-    @Test("the claimed HTTPS redirect is the Stride server's callback page")
-    func claimedHTTPS() {
-        let redirect = OAuthRedirect.claimedHTTPS
+    @Test(
+        "a local server has its defined callback",
+        arguments: [
+            ("http://localhost:4000", "http://localhost:4000/oauth/callback"),
+            ("http://localhost:4000/", "http://localhost:4000/oauth/callback"),
+            ("http://127.0.0.1:4000", "http://127.0.0.1:4000/oauth/callback"),
+            ("https://stride.localhost:4443", "https://stride.localhost:4443/oauth/callback")
+        ]
+    )
+    func localServer(server: String, expected: String) throws {
+        let server = try #require(URL(string: server))
 
-        #expect(redirect.uri == "https://www.stridelikeaboss.com/oauth/callback")
-        #expect(redirect.scheme == "https")
-        #expect(redirect.host == "www.stridelikeaboss.com")
-        #expect(redirect.path == "/oauth/callback")
-        #expect(redirect.contractValue.rawValue == redirect.uri)
+        #expect(OAuthRedirect.page(on: server).absoluteString == expected)
     }
 
-    @Test("the private-use redirect is the app's scheme with no host")
-    func privateScheme() {
-        let redirect = OAuthRedirect.privateScheme
+    // No build setting changes the answer: the app has one server, and no
+    // `#if DEBUG` adds another.
+    @Test(
+        "a release build refuses a local server's callback",
+        arguments: [
+            "http://localhost:4000/oauth/callback",
+            "https://localhost:4000/oauth/callback",
+            "https://localhost/oauth/callback",
+            "http://127.0.0.1:4000/oauth/callback",
+            "https://www.stridelikeaboss.com.localhost/oauth/callback"
+        ]
+    )
+    func refusesLocalServer(address: String) throws {
+        let callback = try #require(URL(string: "\(address)?code=EXAMPLE-code&state=EXAMPLE-state"))
+        let attempt = OAuthAttempt(verifier: "EXAMPLE-verifier", state: "EXAMPLE-state")
 
-        #expect(redirect.uri == "com.stridelikeaboss.app:/oauth/callback")
-        #expect(redirect.scheme == "com.stridelikeaboss.app")
-        #expect(redirect.host == nil)
-        #expect(redirect.path == "/oauth/callback")
-        #expect(redirect.contractValue.rawValue == redirect.uri)
+        #expect(throws: SignInError.failed) { try attempt.code(from: callback) }
     }
 
-    @Test("each redirect's URI reads back as its own scheme, host and path", arguments: OAuthRedirect.allCases)
-    func uriParts(redirect: OAuthRedirect) throws {
-        let url = try #require(URL(string: redirect.uri))
-        let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+    // A package's own lowest version reaches its built test bundle, and no
+    // other test sees it: the app's comes from project.yml.
+    @Test("the package's lowest version is 17.4")
+    func packageVersion() {
+        let bundle = Bundle(for: BundleMarker.self)
 
-        #expect(components.scheme == redirect.scheme)
-        #expect(components.host == redirect.host)
-        #expect(components.path == redirect.path)
+        #expect(bundle.object(forInfoDictionaryKey: "MinimumOSVersion") as? String == "17.4")
     }
+
+    /// Names the test bundle this file is built into.
+    private final class BundleMarker {}
 }

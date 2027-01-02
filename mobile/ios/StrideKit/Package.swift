@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "StrideKit",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS("17.4")],
     products: [
         .library(name: "StrideKit", targets: ["StrideKit"])
     ],

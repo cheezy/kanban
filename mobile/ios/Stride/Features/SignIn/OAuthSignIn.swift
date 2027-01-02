@@ -10,11 +10,8 @@ enum OAuthSignIn {
         // Before the browser opens: the code lives 60 seconds, and a device
         // that cannot hold a key should not go through the web first.
         let key = try await services.keyMaker.makeKey()
-        let attempt = OAuthAttempt(redirect: services.redirect)
-        let callback = try await web.authenticate(
-            attempt.authorizeURL(for: services.device),
-            redirect: attempt.redirect
-        )
+        let attempt = OAuthAttempt()
+        let callback = try await web.authenticate(attempt.authorizeURL(for: services.device))
         let code = try attempt.code(from: callback)
         let pair = try await OAuthFlow.exchange(
             code,

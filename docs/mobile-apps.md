@@ -3,7 +3,8 @@
 > **In the App Store.** The Stride app for iPhone and iPad is in the App
 > Store as version 1.0.0, released in December 2026, and every plan can use
 > it. The Android app is still to come and is not on Google Play. This guide
-> describes the iPhone and iPad app.
+> describes the iPhone and iPad app. From version 1.1 it needs iOS or iPadOS
+> 17.4, which every device that runs version 1.0 can install.
 
 The Stride apps are for the people who own, work on and review boards: they
 let you act on what your agents are waiting for from your phone or tablet.
