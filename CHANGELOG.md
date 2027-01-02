@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The Agents tab on the iPhone and iPad counts only open goals.** The heading over the goals, such as "Goals · 3 open", also counted a completed goal that is listed because its after-goal step failed. It now counts only the goals that are not completed, as the **Open** filter on the Goals side does. The completed goal stays in the list with its **Hook failed** notice. The fix comes with version 1.1 of the app.
 - **The iPhone app keeps up when you change time zone.** The Stride app for iPhone and iPad told Stride your time zone only when you signed in, so after a trip a target's dates kept counting from the day at home. The app now sends the new zone when you come back to it, or when it is online again, and only when the zone changed. The fix comes with version 1.1 of the app.
 - **The iPhone app reads a review again before you can approve it.** When the connection came back, Approve and Request changes were on at once, over the review saved before the connection was lost. Both now stay off until the app has read the review again, also when you come back to the app, so you never decide a version that was replaced meanwhile. Notes you have typed stay. The fix comes with version 1.1 of the app.
 - **A change that only renames files no longer counts changed lines on the iPhone.** The notice on a change too large to approve on a phone said, for example, "14 files and 0 changed lines". It now says "14 files". The fix comes with version 1.1 of the app.

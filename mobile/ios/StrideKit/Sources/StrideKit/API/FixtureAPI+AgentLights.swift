@@ -111,9 +111,12 @@ extension FixtureAPI {
     /// since this morning, and three the server no longer counts as current
     /// (W3366): two people's agents with one name, and one whose last
     /// activity nobody knows, which the server sends with the first second of
-    /// 1970. With `onlyOlder`, those three alone and no goal.
+    /// 1970. Its goals are every goal the Goals side lists, the completed one
+    /// with its after-goal step failed (D636). With `onlyOlder`, those three
+    /// agents alone and no goal.
     public static func agentsWithOlder(onlyOlder: Bool = false) throws -> [String: Data] {
-        try editing(Operations.ListMyAgents.id) { data in
+        let goals = onlyOlder ? [] : try listedGoals(.open) + listedGoals(.done, hookFailed: true)
+        return try editing(Operations.ListMyAgents.id) { data in
             let current = [
                 agent("Claude", tasks: [
                     heldTask("W2711", "Add the member table", signal: "active", at: "2026-11-20T09:14:20Z"),
@@ -139,7 +142,23 @@ extension FixtureAPI {
             ]
 
             data["agents"] = onlyOlder ? older : current + older
-            if onlyOlder { data["goals"] = [[String: Any]]() }
+            data["goals"] = goals
+        }
+    }
+
+    /// The goals `goalList` answers `filter` with, as `listMyAgents` sends
+    /// them, each with its after-goal step failed when `hookFailed` says so.
+    private static func listedGoals(
+        _ filter: Operations.ListMyGoals.Input.Query.FilterPayload,
+        hookFailed: Bool = false
+    ) throws -> [[String: Any]] {
+        let answer = try JSONSerialization.jsonObject(with: goalList(filter)) as? [String: [String: Any]]
+        let goals = answer?["data"]?["goals"] as? [[String: Any]] ?? []
+        return goals.map { listed in
+            var goal = listed
+            goal["board_id"] = (listed["board"] as? [String: Any])?["id"]
+            if hookFailed { goal["hook_failed"] = true }
+            return goal
         }
     }
 

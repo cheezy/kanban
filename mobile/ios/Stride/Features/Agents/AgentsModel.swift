@@ -5,11 +5,12 @@ import SwiftUI
 
 /// What the Agents tab shows: the switch between its three sides, and on the
 /// Agents side the person's agents, each with its status pill, its tasks and
-/// their steps, and the open goals they work on. It asks the API, keeps each
-/// answer in the cache, shows the cached roster with its fetch time while
-/// offline, and replaces what it shows with each state the `me:agents`
-/// channel sends, which is the API's whole answer, so an agent that claims a
-/// task while the tab is open shows it at once. The channel sends nothing
+/// their steps, the open goals they work on, and the goals whose after-goal
+/// step failed, completed ones too. It asks the API, keeps each answer in the
+/// cache, shows the cached roster with its fetch time while offline, and
+/// replaces what it shows with each state the `me:agents` channel sends,
+/// which is the API's whole answer, so an agent that claims a task while the
+/// tab is open shows it at once. The channel sends nothing
 /// when a light turns Quiet, nor for a heartbeat from an agent that was
 /// neither Quiet nor Silent, so `minutePassed` ages the lights between two
 /// answers, Silent too for when no push arrives, and reads the list before it
@@ -43,8 +44,8 @@ final class AgentsModel {
     /// The Targets side's list, which the switch's Targets segment counts.
     let targets: TargetsModel
     /// The Goals side's list of every goal, whose open goals the switch's
-    /// Goals segment counts. `goals` is the Agents side's open goals the
-    /// agents work on now.
+    /// Goals segment counts. `goals` is the Agents side's: the open goals the
+    /// agents work on now, and the goals whose after-goal step failed.
     let goalList: GoalsModel
 
     @ObservationIgnored private let api: (any StrideAPI)?
@@ -140,11 +141,13 @@ final class AgentsModel {
         isOlderOpen.toggle()
     }
 
-    /// The goals section shows while an agent works on an open goal.
+    /// The goals section shows while an agent works on an open goal, or an
+    /// after-goal step failed.
     var showsGoals: Bool { !goals.isEmpty }
 
-    /// "Goals · 1 open", above the open goals.
-    var goalsHeading: LocalizedStringResource { .goalsOpenCount(count: goals.count) }
+    /// "Goals · 1 open", above the goals. A completed goal, listed because
+    /// its after-goal step failed, is not counted.
+    var goalsHeading: LocalizedStringResource { .goalsOpenCount(count: goals.count(where: { !$0.isDone })) }
 
     /// The count a side's segment shows: the targets on Targets, the Goals
     /// list's open goals on Goals, as its default filter shows, and none on

@@ -14,10 +14,10 @@ final class GoalsUITests: XCTestCase {
         try forEachAppearance {
             let app = openGoals()
 
-            XCTAssertTrue(filter(app, "Open").isSelected, "Open is not the chosen filter")
-            XCTAssertEqual(filter(app, "Open").value as? String, "3")
-            XCTAssertEqual(filter(app, "Done").value as? String, "1")
-            XCTAssertEqual(filter(app, "No target").value as? String, "1")
+            XCTAssertTrue(goalsFilter(app, "Open").isSelected, "Open is not the chosen filter")
+            XCTAssertEqual(goalsFilter(app, "Open").value as? String, "3")
+            XCTAssertEqual(goalsFilter(app, "Done").value as? String, "1")
+            XCTAssertEqual(goalsFilter(app, "No target").value as? String, "1")
 
             let labels = rowLabels(app)
             XCTAssertEqual(labels.count, 3, "the open goals: \(labels)")
@@ -36,13 +36,13 @@ final class GoalsUITests: XCTestCase {
     func testNoTargetAndDoneShowTheirGoals() {
         let app = openGoals()
 
-        filter(app, "No target").tap()
+        goalsFilter(app, "No target").tap()
         XCTAssertTrue(waitForRows(app, count: 1), "No target did not narrow the list: \(rowLabels(app))")
         let noTarget = rowLabels(app)
         XCTAssertTrue(noTarget[0].contains("G93") && noTarget[0].contains("No target"), "the goal: \(noTarget[0])")
-        XCTAssertTrue(filter(app, "No target").isSelected, "No target is not chosen")
+        XCTAssertTrue(goalsFilter(app, "No target").isSelected, "No target is not chosen")
 
-        filter(app, "Done").tap()
+        goalsFilter(app, "Done").tap()
         let done = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "goals-row", "G80")).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Done did not show G80")
         XCTAssertEqual(rowLabels(app).count, 1, "the done goals: \(rowLabels(app))")
@@ -65,14 +65,14 @@ final class GoalsUITests: XCTestCase {
             // Beside the sidebar the goal fills the detail, and the list
             // stays beside it with its filter.
             XCTAssertTrue(app.descendants(matching: .any)["goals-rows"].exists, "the list went")
-            XCTAssertTrue(filter(app, "Open").isSelected, "the filter changed")
+            XCTAssertTrue(goalsFilter(app, "Open").isSelected, "the filter changed")
             return
         }
         let back = app.backButton()
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to the goals")
         back.tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-rows"].waitForExistence(timeout: 10), "Back did not return to the goals")
-        XCTAssertTrue(filter(app, "Open").isSelected, "the filter changed")
+        XCTAssertTrue(goalsFilter(app, "Open").isSelected, "the filter changed")
     }
 
     /// A filter that matches nothing shows its empty line and keeps the bar.
@@ -82,7 +82,7 @@ final class GoalsUITests: XCTestCase {
 
         XCTAssertEqual(app.staticTexts["goals-empty"].label, "No goals match this filter.")
         XCTAssertFalse(app.descendants(matching: .any)["goals-rows"].exists, "rows show")
-        XCTAssertEqual(filter(app, "Open").value as? String, "0")
+        XCTAssertEqual(goalsFilter(app, "Open").value as? String, "0")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
@@ -92,8 +92,8 @@ final class GoalsUITests: XCTestCase {
     func testReadsInGermanAtTheLargestText() throws {
         let app = openGoals(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
 
-        XCTAssertTrue(filter(app, "Offen").exists, "the filters are not in German")
-        XCTAssertTrue(filter(app, "Fertig").exists, "the filters are not in German")
+        XCTAssertTrue(goalsFilter(app, "Offen").exists, "the filters are not in German")
+        XCTAssertTrue(goalsFilter(app, "Fertig").exists, "the filters are not in German")
         try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isGoalsFilterLabelClipped }
 
         let rows = app.buttons.matching(identifier: "goals-row")
@@ -123,12 +123,6 @@ final class GoalsUITests: XCTestCase {
         goals.tap()
         XCTAssertTrue(app.descendants(matching: .any)[waitFor].waitForExistence(timeout: 15), "Goals did not show \(waitFor)")
         return app
-    }
-
-    /// The filter bar's chip called `label`.
-    @MainActor
-    private func filter(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "goals-filter", label)).firstMatch
     }
 
     /// Each goal row's label, top to bottom.

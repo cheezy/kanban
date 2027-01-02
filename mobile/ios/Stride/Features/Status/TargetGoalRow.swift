@@ -29,8 +29,13 @@ struct TargetGoalRow: Identifiable, Hashable, Sendable {
             hookFailed: goal.hookFailed
         )
         board = goal.board.name
-        isDone = (goal.status.value1?.rawValue ?? goal.status.value2) == "completed"
+        isDone = Self.isDone(goal.status.value1?.rawValue ?? goal.status.value2)
     }
+
+    /// Whether a goal's status is completed. Every other status, one this
+    /// build does not know too, is an open goal, as the server's Open filter
+    /// has it.
+    static func isDone(_ status: String?) -> Bool { status == "completed" }
 
     var route: AppRoute { .goal(id) }
 

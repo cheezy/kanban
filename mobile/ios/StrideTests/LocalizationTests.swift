@@ -193,6 +193,17 @@ struct LocalizationTests {
         )
     }
 
+    @Test(
+        "the goals heading has its singular in seven languages",
+        arguments: [
+            ("de", "Ziele · 1 offen"), ("en", "Goals · 1 open"), ("es", "Objetivos · 1 abierto"), ("fr", "Objectifs · 1 ouvert"),
+            ("ja", "ゴール · オープン 1 件"), ("pt", "Metas · 1 aberta"), ("zh-Hans", "目标 · 1 个开放"),
+        ]
+    )
+    func goalsHeadingSingular(locale: String, heading: String) {
+        #expect(Self.text(.goalsOpenCount(count: 1), locale) == heading)
+    }
+
     private static func text(_ resource: LocalizedStringResource, _ locale: String) -> String {
         var resource = resource
         resource.locale = Locale(identifier: locale)

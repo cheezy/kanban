@@ -117,6 +117,15 @@ extension ScreenCase {
                 $0.agents.isEmpty && $0.older?.rows.count == 3 && $0.busySummary == nil && $0.state == .roster
             }
         },
+        // A completed goal whose after-goal step failed, under a heading that
+        // says none is open (D636).
+        ScreenCase("Agents", "only a completed goal", inGerman: true) {
+            let goal = AgentFixtures.goal(4700, status: "completed", hookFailed: true)
+            let answer = try AgentFixtures.data([], goals: [goal])
+            return await agentsScreen(ScreenFixtures.replacing([Operations.ListMyAgents.id: answer])) {
+                $0.agents.isEmpty && $0.goals.map(\.isDone) == [true] && $0.showsGoals && $0.state == .roster
+            }
+        },
         ScreenCase("Agents", "loading") {
             await agentsScreen(ScreenFixtures.held(), loads: false) { $0.state == .loading }
         },

@@ -218,6 +218,31 @@ final class AgentsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agents-goal"].firstMatch.waitForExistence(timeout: 10), "Back did not return to Agents")
     }
 
+    /// With every goal in the list, a completed one whose after-goal step
+    /// failed too, the heading counts as many open goals as the Goals side's
+    /// Open filter, and the completed goal keeps its card and its notice.
+    @MainActor
+    func testTheGoalsHeadingAndTheOpenFilterShowTheSameNumber() {
+        let app = openAgents(arguments: ["-StrideStubOlderAgents"])
+
+        let cards = app.buttons.matching(identifier: "agents-goal")
+        XCTAssertEqual(cards.count, 4)
+        let completed = cards.element(boundBy: 3).label
+        XCTAssertTrue(completed.contains("G80") && completed.contains("Hook failed"), "the completed goal: \(completed)")
+        // The label style sets the heading in capitals.
+        let heading = app.staticTexts.matching(identifier: "agents-section-heading")
+            .matching(NSPredicate(format: "label BEGINSWITH 'GOALS'")).firstMatch.label
+
+        let side = agentsSide(app, "Goals")
+        app.scroll(untilHittable: side)
+        side.tap()
+
+        let open = goalsFilter(app, "Open")
+        XCTAssertTrue(open.waitForExistence(timeout: 15), "the Goals side did not open")
+        XCTAssertEqual(open.value as? String, "3")
+        XCTAssertEqual(heading, "GOALS · \(open.value as? String ?? "no count") OPEN")
+    }
+
     /// At the largest text in German the rows and the goal read in German,
     /// nothing clips, and the audit passes.
     @MainActor

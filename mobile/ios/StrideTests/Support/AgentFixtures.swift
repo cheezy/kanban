@@ -89,6 +89,20 @@ enum AgentFixtures {
         agent(name, status: "idle", owner: owner, isLive: false, idleUntil: moment.addingTimeInterval(seconds).formatted(.iso8601))
     }
 
+    /// A goal the list holds: one an agent works on, or, with `hookFailed`,
+    /// one whose after-goal step failed.
+    static func goal(_ id: Int, status: String, hookFailed: Bool = false) -> [String: Any] {
+        [
+            "id": id,
+            "identifier": "G\(id)",
+            "title": "Goal \(id)",
+            "status": status,
+            "board_id": 55,
+            "counts": ["total": 2, "completed": 2, "doing": 0, "review": 0, "blocked": 0],
+            "hook_failed": hookFailed,
+        ]
+    }
+
     /// The answer's body. Without `idleHours` it says none, as one from
     /// before version 1.1 does.
     static func data(_ agents: [[String: Any]], idleHours: Int? = 24, goals: [[String: Any]] = []) throws -> Data {

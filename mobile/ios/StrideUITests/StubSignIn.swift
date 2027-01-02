@@ -317,6 +317,12 @@ extension XCTestCase {
     func agentsSide(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "agents-side", label)).firstMatch
     }
+
+    /// The chip called `label` in the Goals side's filter bar.
+    @MainActor
+    func goalsFilter(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "goals-filter", label)).firstMatch
+    }
 }
 
 extension XCUIApplication {

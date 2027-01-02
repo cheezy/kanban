@@ -4,7 +4,7 @@ enum AgentsState: Equatable, Sendable {
     case loading
     /// Offline, with nothing saved on the device to show.
     case nothingSaved
-    /// No agent and no open goal.
+    /// No agent and no goal to list.
     case empty
     case roster
 }

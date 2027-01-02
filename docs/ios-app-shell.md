@@ -258,7 +258,7 @@ update, also while no agent is under the line, until the person closes it or
 signs out. This is display only: the server decides which agents the person
 gets. Start a debug build with
 `-StrideStubSignIn allow -StrideStubOlderAgents` to see the line
-(`StubOlderAgents`).
+(`StubOlderAgents`), and a completed goal among the goals under the agents.
 
 `AgentChip` maps each agent to its pill. Where its tasks send a signal the
 pill is its signal light (`AgentSignal`): **Waiting for you**, **Failed**,
@@ -355,7 +355,11 @@ and **Hook failed** when a goal's after_goal hook failed. The contract has no
 after_goal message and no waiting task id, so a card has no detail line. A
 card pushes `.goal(id)`, the Goal screen below. Which sections show, and
 their headings, come from `AgentsModel` (`showsWorkingNow`, `showsGoals`, `goalsHeading`), and
-the pills from `GoalCardContent.pills`.
+the pills from `GoalCardContent.pills`. The heading, such as "Goals · 3 open",
+counts the goals that are not completed (`AgentGoalRow.isDone`), as the Goals
+side's Open filter does. A completed goal whose after-goal step failed keeps
+its card and is not counted, so a list of only such goals reads "Goals · 0
+open" (D636).
 
 The roster is cached under `.agents` and reads offline with the offline
 banner; with nothing cached offline, the tab says so. Each state the

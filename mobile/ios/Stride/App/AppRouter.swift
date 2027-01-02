@@ -44,8 +44,8 @@ final class AppRouter {
     /// The Boards tab: every board the person can see, one column at a time.
     let boards: BoardsModel
 
-    /// The Agents tab: the person's agents and the open goals they work on,
-    /// and their targets.
+    /// The Agents tab: the person's agents, the open goals they work on and
+    /// the goals whose after-goal step failed, and their targets.
     let agents: AgentsModel
 
     @ObservationIgnored private let api: (any StrideAPI)?

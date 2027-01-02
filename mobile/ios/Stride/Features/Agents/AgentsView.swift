@@ -3,11 +3,12 @@ import SwiftUI
 
 /// The Agents tab's first screen: the switch between Agents, Targets and
 /// Goals, and on the Agents side who is working now, each agent with its
-/// status pill, its tasks and their steps, and the open goals they work on,
-/// which update live. The idle agents not seen for a while stand under one
-/// line there (`OlderAgentsLine`). A task opens the read-only task, and a goal
-/// its Goal status screen. The Targets side is `TargetsView`, and the Goals
-/// side `GoalsView`.
+/// status pill, its tasks and their steps, the open goals they work on and
+/// the goals whose after-goal step failed, which update live. The idle
+/// agents not seen for a while stand under one line there
+/// (`OlderAgentsLine`). A task opens the read-only task, and a goal its Goal
+/// status screen. The Targets side is `TargetsView`, and the Goals side
+/// `GoalsView`.
 struct AgentsView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

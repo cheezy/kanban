@@ -1,11 +1,14 @@
 import Foundation
 import StrideKit
 
-/// An open goal an agent works on now, as its card shows it, and the id its
-/// Goal status screen opens by.
+/// An open goal an agent works on now, or a goal whose after-goal step
+/// failed, a completed one too, as its card shows it, and the id its Goal
+/// status screen opens by.
 struct AgentGoalRow: Identifiable, Hashable, Sendable {
     let id: Int
     let card: GoalCardContent
+    /// The server says the goal is completed.
+    let isDone: Bool
 
     init(_ goal: Components.Schemas.MeAgentGoal) {
         id = goal.id
@@ -24,6 +27,7 @@ struct AgentGoalRow: Identifiable, Hashable, Sendable {
             waitingOnYou: counts.review,
             hookFailed: goal.hookFailed
         )
+        isDone = TargetGoalRow.isDone(goal.status.value1?.rawValue ?? goal.status.value2)
     }
 
     var route: AppRoute { .goal(id) }
