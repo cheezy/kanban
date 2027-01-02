@@ -240,18 +240,52 @@ The Agents side reads `GET /api/me/agents`, which answers only for the boards
 the person can see. **Working now** lists every agent with its avatar, its
 name, what it works on and when it was last active, with "1 of 2 busy"
 beside the heading, where busy means working or waiting on a review.
-`AgentChip` maps each agent to its pill from the roster's fields alone:
-**Stuck** when the server flags it stuck (a task in Doing with no heartbeat
+The agents stand in the server's order, who needs someone first.
+
+`AgentChip` maps each agent to its pill. Where its tasks send a signal the
+pill is its signal light (`AgentSignal`): **Waiting for you**, **Failed**,
+**Silent**, **Quiet** or **Active**, each with a shape of its own
+(`SignalShape`) as well as its colour and word. The light is the worst of its
+`current_tasks`; a task in Review counts only when it failed or waits for the
+person. Where no task sends one, and where the server flags the agent stuck
+beside a light better than Silent, the pill is version 1.0's, from the
+roster's fields alone: **Stuck** when the server flags it stuck (a task in Doing with no heartbeat
 for 30 minutes, or with no activity for 60 minutes when its agent sends no
 heartbeats; a task in Review is never stuck), else **Doing** for
 `working`, **Review** for `waiting`, and for `idle`, or a status the app
 does not know, **Dormant**
-when the server flags it dormant and **Idle** otherwise. The row says the
-task an agent works on ("W2711 · Add the member table"), or "Waiting for
+when the server flags it dormant and **Idle** otherwise. An agent whose
+plugin does not report live (`live_reporting` false) and that has a task in
+Doing also says **No live reporting**. The row says the
+task the light comes from ("W2711 · Add the member table"), else the one in
+Doing, or "Waiting for
 review" when it waits with no task, and "Last active 22 minutes ago" from
 `last_active_at`, which moves on by itself each minute; a time ahead of the
-device's clock reads as now. The contract carries no time on a task, no idle
-reason and no waiting task, so the row shows none of them. Under the agents,
+device's clock reads as now. The task comes from `current_tasks`, never from
+`current_task`, whose title the server words for version 1.0. The step, the
+wait, several tasks at once and an agent between tasks are not drawn yet.
+
+Between two answers the app ages the lights itself (`AgentRoster`), by
+`last_signal_at` and the answer's `signal_minutes`: Active turns Quiet and
+Quiet turns Silent once a limit has passed, never at it. The answer does not
+say the server's time, so the roster takes the phone's time of receipt, held
+between the newest time in the answer and the first limit a light had not
+reached; a phone whose clock is wrong draws a fresh answer as it was sent. A
+row that ages to Silent moves to the silent rows, where the server's next
+answer will have it: by its oldest stalled task, Silent or stuck. A row sent
+among them moves too when an older task of its turns Silent. The Working now list's own minute timer calls
+`AgentsModel.minutePassed(in:)`, and no other timer runs. When a light
+is about to change, the model first reads the list once, for every row
+together and at most once a minute, and draws the answer. A read that
+fails, or that takes longer than a minute, lets the row age, and offline the
+rows age with no read. Nothing is read or aged while the list is off the
+screen or the app is in the background, and a read still on its way as the
+app goes there is not waited for on coming back. A list from the cache never says
+Active. Start a debug build with `-StrideStubSignIn allow -StrideStubAgents`
+to see an agent in every state (`StubAgents`); turning the device on its side
+sends a live update in which the active one waits for the person.
+
+Under the agents,
 the open goals they work on, and the goals whose after-goal step failed
 (D553), show as goal cards with their progress and
 status pills for how many tasks wait on the person, how many are in progress

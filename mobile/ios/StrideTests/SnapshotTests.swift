@@ -721,6 +721,23 @@ struct SnapshotTests {
         try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isTileInk, inColumns: nameStart..<drawing.width, lineGap: 2)
     }
 
+    @Test("a signal light breaks a German word too wide for its pill with a hyphen")
+    func signalLightHyphenates() throws {
+        let light = AgentSignal.failed
+        let pill = StatusPill(light.label, tone: light.tone, shape: light.shape, hyphenates: true)
+            .frame(width: 290, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(pill, textSize: .accessibilityExtraExtraExtraLarge)
+        let ink = Self.rgb(of: light.tone.ink, in: .light)
+        let isWordInk = { (pixel: [UInt8]) in zip(pixel, ink).allSatisfy { abs(Int($0) - Int($1)) < 60 } }
+        // The cross is centred across the two lines, so read the word alone,
+        // which starts after the first gap wider than a letter's.
+        let inked = drawing.columns(where: isWordInk)
+        let wordStart = try #require(zip(inked, inked.dropFirst()).first { $1 - $0 > 8 }?.1)
+
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: isWordInk, inColumns: wordStart..<drawing.width)
+    }
+
     @Test("a verdict tile's count follows its name rather than the tile's end")
     func verdictTileCountFollowsName() throws {
         let tile = ReviewVerdictTile(

@@ -1,4 +1,5 @@
 import Foundation
+import OpenAPIRuntime
 import os
 import SQLite3
 import SwiftData
@@ -52,6 +53,75 @@ struct CacheTests {
         #expect(cached.fetchedAt == fetchedAt)
         #expect(CacheKind.agents.limit == nil)
         #expect(CacheKind.agents.store == .whileUnlocked)
+    }
+
+    @Test("a list saved by 1.0 still opens without the fields 1.1 added, and the next answer replaces it")
+    func agentsSavedBeforeTheSignals() async throws {
+        let cache = makeCache()
+        let fixture = try FixtureAPI.fixture(named: Operations.ListMyAgents.id)
+        let saved = try await FixtureAPI(replacing: [Operations.ListMyAgents.id: Self.withoutSignals(fixture)])
+            .client.listMyAgents().ok.body.json.data
+        // What 1.0 wrote: none of the fields 1.1's lights and lines added.
+        let written = try #require(String(data: JSONEncoder().encode(saved), encoding: .utf8))
+        #expect(Self.signalFields.filter { written.contains("\"\($0)\"") } == [])
+        try await cache.store(saved, for: .agents, since: cache.epoch)
+
+        let opened = try #require(try await cache.cached(.agents)?.value)
+        #expect(opened == saved)
+        #expect(opened.agents.map(\.name) == ["Claude Opus 4.6", "Codex"])
+        #expect(opened.agents.first?.currentTasks.first?.signal == nil)
+        #expect(opened.agents.first?.liveReporting == nil)
+        #expect(opened.signalMinutes == nil)
+
+        let fetched = try await api.listMyAgents().ok.body.json.data
+        try await cache.store(fetched, for: .agents, since: cache.epoch)
+
+        #expect(try await cache.cached(.agents)?.value == fetched)
+        #expect(fetched.signalMinutes != nil)
+    }
+
+    @Test("a list a 1.0 beta saved, before current_tasks, reads as nothing saved, and the next answer replaces it")
+    func agentsSavedByABeta() async throws {
+        let cache = makeCache()
+        let fixture = try JSONSerialization.jsonObject(with: FixtureAPI.fixture(named: Operations.ListMyAgents.id))
+        let data = try #require((fixture as? [String: Any])?["data"] as? [String: Any])
+        let agents = try #require(data["agents"] as? [[String: Any]])
+        // The keys of an agent in the contract at 1.0.0 beta 2.
+        let known = [
+            "name", "owner", "status", "stuck", "dormant", "last_active_at", "current_task", "today", "last_7d",
+        ]
+        let body: [String: Any] = [
+            "agents": agents.map { agent in agent.filter { known.contains($0.key) } },
+            "goals": try #require(data["goals"]),
+        ]
+        let saved = try JSONDecoder().decode(
+            OpenAPIObjectContainer.self,
+            from: JSONSerialization.data(withJSONObject: body)
+        )
+        try await cache.store(saved, for: CacheKey<OpenAPIObjectContainer>(kind: .agents, itemID: "me"), since: cache.epoch)
+
+        #expect(try await cache.cached(.agents) == nil)
+
+        let fetched = try await api.listMyAgents().ok.body.json.data
+        try await cache.store(fetched, for: .agents, since: cache.epoch)
+        #expect(try await cache.cached(.agents)?.value == fetched)
+    }
+
+    private static let signalFields = [
+        "signal", "last_signal_at", "live_reporting", "signal_minutes", "step", "step_started_at", "waiting",
+        "failed_hook", "idle_until", "idle_hours",
+    ]
+
+    /// A `listMyAgents` body as the server sent it to version 1.0.
+    private static func withoutSignals(_ body: Data) throws -> Data {
+        func strip(_ value: Any) -> Any {
+            switch value {
+            case let object as [String: Any]: object.filter { !signalFields.contains($0.key) }.mapValues(strip)
+            case let list as [Any]: list.map(strip)
+            default: value
+            }
+        }
+        return try JSONSerialization.data(withJSONObject: strip(JSONSerialization.jsonObject(with: body)))
     }
 
     @Test("stores and reads the targets list, kept only while unlocked")

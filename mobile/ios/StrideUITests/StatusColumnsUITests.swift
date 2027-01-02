@@ -32,6 +32,16 @@ final class StatusColumnsUITests: XCTestCase {
         }
     }
 
+    /// Beside the sidebar the list shows each agent's light as the phone
+    /// does, in the same order.
+    @MainActor
+    func testTheIPadListShowsTheSameLight() {
+        standUpright()
+        let app = openAgents(arguments: ["-StrideStubAgents"])
+
+        XCTAssertEqual(app.agentRows(saying: "No live reporting").pills, AgentsUITests.lights)
+    }
+
     /// At the largest text in German the goal beside the list reads in
     /// German, the list stays beside it and the audit passes at the top and
     /// at the end, as `GoalUITests` audits the goal alone, without the

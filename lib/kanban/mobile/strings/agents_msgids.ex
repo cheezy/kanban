@@ -14,7 +14,7 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
   """
   @spec msgids() :: [String.t()]
   def msgids do
-    Enum.concat([agents_screen_msgids(), agent_row_msgids()])
+    Enum.concat([agents_screen_msgids(), agent_row_msgids(), agent_signal_msgids()])
   end
 
   # The screen: the live marker, the switch, the lists' headings and counts,
@@ -62,6 +62,20 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
       dpgettext_noop("mobile", "agent_waiting_review", "Waiting for review"),
       dpgettext_noop("mobile", "agent_last_active", "Last active %{time}"),
       dpgettext_noop("mobile", "agent_no_activity", "No activity yet")
+    ]
+  end
+
+  # The word of an agent's signal light (W3458), as the web's `signal light`
+  # context says it, and the line of an agent that has none because its plugin
+  # reports nothing while it works.
+  defp agent_signal_msgids do
+    [
+      dpgettext_noop("mobile", "agent_signal_active", "Active"),
+      dpgettext_noop("mobile", "agent_signal_quiet", "Quiet"),
+      dpgettext_noop("mobile", "agent_signal_silent", "Silent"),
+      dpgettext_noop("mobile", "agent_signal_failed", "Failed"),
+      dpgettext_noop("mobile", "agent_signal_waiting", "Waiting for you"),
+      dpgettext_noop("mobile", "agent_no_live_reporting", "No live reporting")
     ]
   end
 end

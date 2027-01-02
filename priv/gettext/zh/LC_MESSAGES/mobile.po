@@ -2848,3 +2848,39 @@ msgstr "%{identifier} 的修改请求未发送"
 msgctxt "notify_reply_too_long"
 msgid "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
 msgstr "说明最多 10,000 个字符。你的文字已保存。请打开后缩短。"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_no_live_reporting"
+msgid "No live reporting"
+msgstr "无实时报告"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_active"
+msgid "Active"
+msgstr "活跃"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_failed"
+msgid "Failed"
+msgstr "失败"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_quiet"
+msgid "Quiet"
+msgstr "安静"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_silent"
+msgid "Silent"
+msgstr "无信号"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_waiting"
+msgid "Waiting for you"
+msgstr "等待您处理"

@@ -2,7 +2,9 @@ import Foundation
 import StrideKit
 
 /// One agent of the Working now list: its avatar, its pill, what it works on
-/// and when it was last active. The name and the task come from the server.
+/// and when it was last active. The name and the task come from the server,
+/// the task always from `current_tasks`, so a line `current_task` was worded
+/// for version 1.0 with is never shown beside the light.
 struct AgentRow: Identifiable, Hashable, Sendable {
     /// The owner and the name, since two people's agents can share a name.
     let id: String
@@ -14,20 +16,29 @@ struct AgentRow: Identifiable, Hashable, Sendable {
     let isWaiting: Bool
     let taskIdentifier: String?
     let taskTitle: String?
+    /// It works on a task and its plugin reports nothing while it works, so
+    /// the row says why it has no light.
+    let saysNoLiveReporting: Bool
     let lastActiveAt: Date?
 
-    init(_ agent: Components.Schemas.MeAgent) {
+    /// `signal` is the agent's light now and `task` the task it comes from,
+    /// both nil for an agent with none (`AgentRoster`).
+    init(_ agent: Components.Schemas.MeAgent, signal: AgentSignal?, task: Components.Schemas.MeAgentHeldTask?) {
+        let shown = task ?? agent.currentTasks.first(where: \.isInDoing)
+
         id = "\(agent.owner.map { String($0.id) } ?? "-")/\(agent.name)"
         avatar = AgentAvatarContent(name: agent.name)
-        chip = AgentChip(agent)
+        chip = AgentChip(agent, signal: signal)
         isWaiting = agent.status.value1 == .waiting
         isBusy = isWaiting || agent.status.value1 == .working
-        taskIdentifier = agent.currentTask?.identifier
-        taskTitle = agent.currentTask?.title
+        taskIdentifier = shown?.identifier
+        taskTitle = shown?.title
+        saysNoLiveReporting = agent.liveReporting == false && agent.currentTasks.contains(where: \.isInDoing)
         lastActiveAt = agent.lastActiveAt
     }
 
-    /// What it works on: its task in Doing, or that it waits for a review.
+    /// What it works on: the task its light comes from, else its task in
+    /// Doing, or that it waits for a review.
     /// Nil for an idle agent, whose last activity says enough.
     func summary(in locale: Locale) -> String? {
         if let taskIdentifier, let taskTitle {

@@ -85,6 +85,12 @@ extension ScreenCase {
         ScreenCase("Agents", "roster", pad: .column(640), inGerman: true) {
             await agentsScreen(ScreenFixtures.api) { $0.state == .roster }
         },
+        // Every light, Stuck with no live reporting, Review and Idle (W3458).
+        ScreenCase("Agents", "every light", pad: .column(640), inGerman: true) {
+            await agentsScreen(ScreenFixtures.replacing(try FixtureAPI.agentsInEveryLight())) {
+                Set($0.agents.map(\.chip)) == Set(AgentSignal.allCases.map(AgentChip.signal) + [.stuck, .review, .idle])
+            }
+        },
         ScreenCase("Agents", "loading") {
             await agentsScreen(ScreenFixtures.held(), loads: false) { $0.state == .loading }
         },

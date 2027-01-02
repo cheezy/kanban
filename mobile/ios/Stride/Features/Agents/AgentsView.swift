@@ -9,6 +9,7 @@ import SwiftUI
 struct AgentsView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
 
     let model: AgentsModel
     /// Opens a goal card's goal, or a target or goal on the other sides: pushed on a phone, and in the detail
@@ -81,7 +82,8 @@ struct AgentsView: View {
     }
 
     /// Each agent with its pill, counted back from the minute shown, which
-    /// moves on by itself.
+    /// moves on by itself and ages the lights with it. The task ends when
+    /// the list leaves the screen, so the model ages nothing it does not show.
     private var workingNow: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeading(.agentsWorkingNow, detail: model.busySummary)
@@ -98,6 +100,9 @@ struct AgentsView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 2)
                 .cardChrome(.task)
+                .task(id: ShownMinute(date: context.date, phase: scenePhase)) {
+                    await model.minutePassed(in: scenePhase)
+                }
             }
             // The UI tests find the list by this identifier.
             .accessibilityElement(children: .contain)

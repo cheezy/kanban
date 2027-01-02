@@ -2848,3 +2848,39 @@ msgstr "%{identifier} の変更依頼は送信されませんでした"
 msgctxt "notify_reply_too_long"
 msgid "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
 msgstr "メモは 10,000 文字までです。入力した内容は保存されています。開いて短くしてください。"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_no_live_reporting"
+msgid "No live reporting"
+msgstr "ライブ報告なし"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_active"
+msgid "Active"
+msgstr "アクティブ"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_failed"
+msgid "Failed"
+msgstr "失敗"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_quiet"
+msgid "Quiet"
+msgstr "静か"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_silent"
+msgid "Silent"
+msgstr "応答なし"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_waiting"
+msgid "Waiting for you"
+msgstr "あなた待ち"

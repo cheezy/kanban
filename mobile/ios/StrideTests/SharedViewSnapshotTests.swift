@@ -63,6 +63,59 @@ struct SharedViewSnapshotTests {
         }
     }
 
+    // MARK: Signal lights
+
+    /// Where a shape is filled and where it is bare, in the design's square
+    /// of ten units, so no light can be told from another by colour alone.
+    @Test(
+        "each signal shape fills its own part of the square",
+        arguments: [
+            (.diamond, [(5, 5), (5, 1.5), (1.5, 5)], [(1.5, 1.5), (8.5, 8.5)]),
+            (.cross, [(5, 5), (2, 2), (8, 2), (2, 8), (8, 8)], [(5, 2), (2, 5), (8, 5), (5, 8)]),
+            (.ring, [(1.5, 5), (8.5, 5), (5, 1.5), (5, 8.5)], [(5, 5), (3.5, 5), (6.5, 5), (1, 1)]),
+            (.halfDisc, [(3.5, 5), (8.5, 5), (5, 1.5), (5, 8.5)], [(6.5, 5), (1, 1), (9, 9)]),
+            (.disc, [(5, 5), (3.5, 5), (6.5, 5), (8.5, 5)], [(1, 1), (9, 9)]),
+        ] as [(SignalShape, [(Double, Double)], [(Double, Double)])]
+    )
+    func signalShapes(shape: SignalShape, filled: [(Double, Double)], bare: [(Double, Double)]) throws {
+        let view = shape
+            .fill(Color.black, style: FillStyle(eoFill: true))
+            .frame(width: 200, height: 200)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+        let drawing = try Drawing(of: view, width: 390, height: 400)
+        // A patch of 4 points about each place, off the shape's own edges.
+        let isInked = { (x: Double, y: Double) in
+            let (column, row) = (Int(x * 20), Int(y * 20))
+            return drawing.count(where: { $0[0] < 128 }, in: row - 2..<row + 2, columns: column - 2..<column + 2) == 16
+        }
+
+        #expect(filled.filter { isInked($0.0, $0.1) == false }.isEmpty)
+        #expect(bare.filter { isInked($0.0, $0.1) }.isEmpty)
+    }
+
+    @Test("a wrapped pill's corners stay clear of its words")
+    func wrappedPillCorners() throws {
+        func corner(width: CGFloat) throws -> (fill: Int, rows: Int) {
+            let pill = StatusPill(.agentSignalWaiting, tone: .ready, shape: .diamond, hyphenates: true)
+                .frame(width: width, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .environment(\.locale, Self.german)
+                .ignoresSafeArea()
+            let drawing = try Drawing(of: pill, textSize: Self.largest, width: 390, height: 600)
+            let fill = ColorToken.stReadySoft.rgb(in: .light)
+            let isFill = { (pixel: [UInt8]) in zip(pixel, fill).allSatisfy { abs(Int($0) - Int($1)) <= 3 } }
+
+            // The place where a capsule two lines high is still bare.
+            return (drawing.count(where: isFill, in: 8..<12, columns: 8..<12), drawing.rows(where: isFill).count)
+        }
+        let wrapped = try corner(width: 260)
+        let oneLine = try corner(width: 390)
+
+        #expect(wrapped.rows > oneLine.rows * 3 / 2, "the pill did not wrap: \(wrapped.rows) rows against \(oneLine.rows)")
+        #expect(wrapped.fill == 16)
+    }
+
     /// A disabled nav button or chip draws its label in full ink-3, as a plain
     /// ink-3 `Text` does, never faded: `.plain` fades a disabled label below
     /// 4.5:1, which the accessibility audit fails (W2800).

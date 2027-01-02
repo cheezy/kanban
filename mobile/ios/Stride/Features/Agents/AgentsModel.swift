@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import StrideKit
+import SwiftUI
 
 /// What the Agents tab shows: the switch between its three sides, and on the
 /// Agents side the person's agents, each with its status pill, and the open
@@ -8,8 +9,12 @@ import StrideKit
 /// shows the cached roster with its fetch time while offline, and replaces
 /// what it shows with each state the `me:agents` channel sends, which is the
 /// API's whole answer, so an agent that claims a task while the tab is open
-/// shows it at once. The Targets side's list is its own `TargetsModel`, and
-/// the Goals side's its own `GoalsModel`.
+/// shows it at once. The channel sends nothing when a light turns Quiet, nor
+/// for a heartbeat from an agent that was neither Quiet nor Silent, so
+/// `minutePassed` ages the lights between two answers, Silent too for when no
+/// push arrives, and reads the list before it lets one turn. The Targets
+/// side's list is its own `TargetsModel`, and the Goals side's its own
+/// `GoalsModel`.
 @MainActor
 @Observable
 final class AgentsModel {
@@ -40,11 +45,20 @@ final class AgentsModel {
     @ObservationIgnored private let connectivity: Connectivity
     @ObservationIgnored private let now: @Sendable () -> Date
 
+    /// The answer shown, which says how each light ages.
+    @ObservationIgnored private var roster: AgentRoster?
+    /// When the list was last asked for, by anything.
+    @ObservationIgnored private var lastAsked: Date?
+    /// The read a light about to age set off, while it is on its way.
+    @ObservationIgnored private var ageingRead: Task<Void, Never>?
+
     /// Bumped by each roster shown, so a fetch that set out before a live
     /// state arrived never replaces it.
     @ObservationIgnored private var version = 0
     /// Bumped by `forget()`, so an answer that set out before it is dropped.
     @ObservationIgnored private var session = 0
+    /// Bumped by each request, so one a newer one overtook changes nothing.
+    @ObservationIgnored private var requests = 0
 
     init(
         api: (any StrideAPI)?,
@@ -125,23 +139,99 @@ final class AgentsModel {
 
     /// Asks the server for the roster, and keeps it. When the request fails,
     /// the roster shown stays, or the cached one shows if nothing does yet.
+    /// A read a light set off within the minute, as coming back to the app
+    /// can, answers this one too; an older one is left to fail by itself.
     func load() async {
-        let asked = session
-        let started = version
+        if let ageingRead, wasJustAsked(at: now()) {
+            await ageingRead.value
+        } else {
+            await askAnew()
+        }
+    }
+
+    /// Asks past a light's read still on its way, which nothing joins again.
+    private func askAnew() async {
+        ageingRead = nil
+        await ask(for: Asker(session: session, version: version))
+    }
+
+    /// Who a request is for and the roster that showed as it set out.
+    private struct Asker: Equatable {
+        let session: Int
+        let version: Int
+    }
+
+    /// Asks for the roster. Only the newest request counts, and only while
+    /// its asker's session and version hold: an answer or a failure after
+    /// either moved on, or after a newer request set out, is dropped.
+    private func ask(for asker: Asker) async {
         guard let api else {
             hasAnswer = true
             return
         }
 
+        requests += 1
+        let request = requests
+        lastAsked = now()
         let epoch = await cache?.epoch
         guard let roster = await Self.fetch(using: api) else {
-            await fail(asked: asked, started: started)
+            await fail(request, for: asker)
             return
         }
-        guard asked == session, started == version else { return }
+        guard isCurrent(request, for: asker) else { return }
 
         show(roster, fetchedAt: now())
         await keep(roster, since: epoch)
+    }
+
+    /// The seconds between two reads a light about to age sets off: a minute,
+    /// less the moment a minute's tick can come early.
+    private static let readEvery: TimeInterval = 59
+
+    private func wasJustAsked(at date: Date) -> Bool {
+        guard let lastAsked else { return false }
+
+        return abs(date.timeIntervalSince(lastAsked)) < Self.readEvery
+    }
+
+    /// Ages the lights on screen, which the list calls each minute it shows
+    /// and as the app's `phase` changes, and does nothing in the background.
+    /// A read on its way as the app goes there can die while the app sleeps,
+    /// so nothing waits for it on coming back. A light about to turn Quiet or
+    /// Silent has the list read first, one read for every row and at most one
+    /// a minute, since its agent may have signalled and the channel says so
+    /// only after a Quiet: the answer then says what it is, and a read that
+    /// fails, or one still on its way a minute later, lets it age. The read
+    /// is the model's own, so leaving the list while it is on its way does
+    /// not fail it.
+    func minutePassed(in phase: ScenePhase) async {
+        guard phase != .background else {
+            ageingRead = nil
+            return
+        }
+        // The list went away as the minute passed.
+        guard !Task.isCancelled, let roster else { return }
+
+        let date = now()
+        guard isOnline, roster.hasAged(at: date) else {
+            judge(at: date)
+            return
+        }
+        // Asked within the minute: the lights hold until the next one.
+        if wasJustAsked(at: date) { return }
+        // The last read is still on its way, a minute later.
+        guard ageingRead == nil else {
+            judge(at: date)
+            return
+        }
+
+        // Here, not only as the task starts, so a load before then joins it.
+        lastAsked = date
+        let asker = Asker(session: session, version: version)
+        let read = Task { await ask(for: asker) }
+        ageingRead = read
+        await read.value
+        if ageingRead == read { ageingRead = nil }
     }
 
     /// A pull to refresh: asks again for the side shown's own list.
@@ -168,6 +258,10 @@ final class AgentsModel {
     func forget() {
         session += 1
         version += 1
+        ageingRead?.cancel()
+        ageingRead = nil
+        roster = nil
+        lastAsked = nil
         side = .agents
         agents = []
         goals = []
@@ -202,30 +296,47 @@ final class AgentsModel {
         for await state in connectivity.states() {
             let cameBack = !isOnline && state == .online
             isOnline = state == .online
-            if cameBack { await load() }
+            // A new read: one still on its way set out on the old connection.
+            if cameBack { await askAnew() }
         }
     }
 
     // MARK: Helpers
 
-    private func show(_ roster: Roster, fetchedAt: Date) {
+    private func show(_ answer: Roster, fetchedAt: Date, isSaved: Bool = false) {
         version += 1
-        agents = roster.agents.map(AgentRow.init)
-        goals = roster.goals.map(AgentGoalRow.init)
+        roster = AgentRoster(answer, receivedAt: fetchedAt, isSaved: isSaved)
+        // As they were sent, but a saved list as old as it is.
+        judge(at: isSaved ? now() : fetchedAt)
+        goals = answer.goals.map(AgentGoalRow.init)
         self.fetchedAt = fetchedAt
         lastLoadFailed = false
         hasAnswer = true
     }
 
-    /// A failure after a newer roster showed says nothing about the one shown.
-    private func fail(asked: Int, started: Int) async {
-        guard asked == session, started == version else { return }
+    /// Draws each light as it stands at `date`, and leaves the list alone
+    /// when none changed.
+    private func judge(at date: Date) {
+        let rows = roster?.rows(at: date) ?? []
+        if rows != agents { agents = rows }
+    }
+
+    private func isCurrent(_ request: Int, for asker: Asker) -> Bool {
+        request == requests && asker == Asker(session: session, version: version)
+    }
+
+    /// A failure after a newer roster showed, or a newer request set out,
+    /// says nothing about the one shown.
+    private func fail(_ request: Int, for asker: Asker) async {
+        guard isCurrent(request, for: asker) else { return }
 
         lastLoadFailed = true
+        // No newer signal came, so the lights age as far as the time says.
+        judge(at: now())
         guard !hasAnswer, let cached = try? await cache?.cached(.agents) else { return }
-        guard asked == session, started == version else { return }
+        guard isCurrent(request, for: asker) else { return }
 
-        show(cached.value, fetchedAt: cached.fetchedAt)
+        show(cached.value, fetchedAt: cached.fetchedAt, isSaved: true)
         lastLoadFailed = true
     }
 

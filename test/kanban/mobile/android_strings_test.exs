@@ -132,11 +132,16 @@ defmodule Kanban.Mobile.AndroidStringsTest do
   end
 
   describe "ios_only/0" do
-    test "lists the twenty-one strings only iOS shows, each a string of the mobile domain" do
+    test "lists strings of the mobile domain, each once, the signal light's among them" do
       strings = Strings.build!(@gettext)["en"]["strings"]
+      ios_only = AndroidStrings.ios_only()
 
-      assert length(AndroidStrings.ios_only()) == 21
-      assert AndroidStrings.ios_only() -- Map.keys(strings) == []
+      signal = strings |> Map.keys() |> Enum.filter(&String.starts_with?(&1, "agent_signal_"))
+
+      assert ios_only -- Map.keys(strings) == []
+      assert Enum.uniq(ios_only) == ios_only
+      assert signal != []
+      assert ["agent_no_live_reporting" | signal] -- ios_only == []
     end
   end
 

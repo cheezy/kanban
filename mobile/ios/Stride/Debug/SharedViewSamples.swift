@@ -83,6 +83,7 @@ enum SharedViewSamples: CaseIterable, Sendable {
         case .statuses:
             FlowLayout(spacing: 6) {
                 ForEach(TargetStatus.allCases, id: \.self) { StatusPill($0) }
+                ForEach(AgentSignal.allCases, id: \.self) { StatusPill($0.label, tone: $0.tone, shape: $0.shape) }
             }
         case .avatars:
             FlowLayout(spacing: 8) {

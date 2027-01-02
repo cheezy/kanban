@@ -2896,3 +2896,39 @@ msgstr "Alterações de %{identifier} não enviadas"
 msgctxt "notify_reply_too_long"
 msgid "A note can be up to 10,000 characters. Your text is kept. Open it to shorten it."
 msgstr "Uma nota pode ter até 10.000 caracteres. Seu texto está guardado. Abra-o para encurtá-lo."
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_no_live_reporting"
+msgid "No live reporting"
+msgstr "Sem relatórios em direto"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_active"
+msgid "Active"
+msgstr "Ativo"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_failed"
+msgid "Failed"
+msgstr "Falhou"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_quiet"
+msgid "Quiet"
+msgstr "Quieto"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_silent"
+msgid "Silent"
+msgstr "Silencioso"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_signal_waiting"
+msgid "Waiting for you"
+msgstr "Aguardando você"

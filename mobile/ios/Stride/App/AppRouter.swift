@@ -99,6 +99,7 @@ final class AppRouter {
     init(
         api: (any StrideAPI)?,
         live: LiveChannel? = nil,
+        agentsLive: (any LiveUpdating)? = nil,
         cache: Cache? = nil,
         connectivity: Connectivity = .system,
         approvals: (any ApprovalSigning)? = nil,
@@ -129,7 +130,8 @@ final class AppRouter {
         nowActions = NowActions(api: api, now: now)
         reviews = ReviewQueueModel(api: api, cache: cache, live: live, connectivity: connectivity)
         boards = BoardsModel(api: api, cache: cache, connectivity: connectivity)
-        agents = AgentsModel(api: api, cache: cache, live: live, connectivity: connectivity)
+        // A stub with no socket sends the agents' updates itself (`StubAgents`).
+        agents = AgentsModel(api: api, cache: cache, live: agentsLive ?? live, connectivity: connectivity)
     }
 
     /// The model for one review's screen on `tab`, which reads the same API

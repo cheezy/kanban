@@ -15,7 +15,8 @@ defmodule Kanban.Mobile.AndroidStrings do
       own, as `update_required_action_play` is. The names and lines of the Hook
       failed and Agent silent switches are left out too, until Android has
       those switches (W3454), and so are the notices for a note sent from a
-      notification, until Android has that action (W3455).
+      notification, until Android has that action (W3455), and the words of an
+      agent's signal light, until Android draws it (W3458, W3475).
     * A `{name}` placeholder becomes a positional argument, numbered by where it
       first appears in the English text, so a translation can put the arguments
       in another order. `{count}` and `{done}` are integers (`%1$d`), every other
@@ -57,6 +58,12 @@ defmodule Kanban.Mobile.AndroidStrings do
   @plural_order ~w(zero one two few many other)
 
   @ios_only ~w(
+    agent_no_live_reporting
+    agent_signal_active
+    agent_signal_failed
+    agent_signal_quiet
+    agent_signal_silent
+    agent_signal_waiting
     info_plist_face_id_usage
     notify_reply_empty
     notify_reply_failed

@@ -37,7 +37,12 @@ narrow split view, keeps the tab bar.
   title. With several tasks in Doing the row shows the most urgent one and
   *+2 more*. An agent with none shows the task that waits for a review,
   *Between tasks*, or how many tasks it finished today. While the tab is open
-  it follows the agents by itself.
+  it follows the agents by itself. From version 1.1 on an iPhone or iPad the
+  state is a signal light beside the agent's name instead: **Active**,
+  **Quiet**, **Silent**, **Failed** or **Waiting for you**, as on the web. An
+  agent that stops sending signals turns Quiet and then Silent by itself. An
+  agent that does not report live keeps a pill such as **Doing** or **Stuck**,
+  and its row says **No live reporting**.
 - **New task** adds a work task or a defect to a board's Backlog. It sits in
   the top corner of Now with the tab bar, and above the sidebar in a wide
   window.

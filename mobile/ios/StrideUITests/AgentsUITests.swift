@@ -21,7 +21,7 @@ final class AgentsUITests: XCTestCase {
             let claude = rows.element(boundBy: 0).label
             XCTAssertTrue(claude.contains("Claude Opus 4.6"), "the first row is not Claude: \(claude)")
             XCTAssertTrue(claude.contains("W2711 · Add the member table"), "Claude's task is missing: \(claude)")
-            XCTAssertTrue(claude.contains("Doing"), "Claude's pill does not say Doing: \(claude)")
+            XCTAssertTrue(claude.contains("Active"), "Claude's light does not say Active: \(claude)")
             let codex = rows.element(boundBy: 1).label
             XCTAssertTrue(codex.contains("Codex") && codex.contains("Idle"), "Codex is not Idle: \(codex)")
             XCTAssertTrue(codex.contains("Last active"), "Codex does not say when it was last active: \(codex)")
@@ -231,7 +231,82 @@ final class AgentsUITests: XCTestCase {
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
+    /// One agent in each state shows its light's word, in the server's order,
+    /// audited in both appearances; then a channel update, in which the
+    /// Active one waits for the person, changes its word and its place at
+    /// once. The stub sends that update when the device lies on its side.
+    @MainActor
+    func testAChannelUpdateChangesARowsLight() throws {
+        standUpright()
+        var app = XCUIApplication()
+        try forEachAppearance {
+            app = openAgents(arguments: ["-StrideStubAgents"])
+            let rows = app.agentRows(saying: "No live reporting")
+            XCTAssertEqual(rows.pills, Self.lights)
+            XCTAssertEqual(rows.notLive, ["Aider"])
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+        }
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+
+        let second = app.descendants(matching: .any).matching(identifier: "agent-row").element(boundBy: 1)
+        XCTAssertTrue(
+            waitFor(second, labelPasses: { $0.hasPrefix("Claude on CI, ") }, timeout: 15),
+            "the update did not move the agent up: \(second.label)"
+        )
+        XCTAssertEqual(app.agentRows(saying: "No live reporting").pills, [
+            "Claude: Waiting for you", "Claude on CI: Waiting for you", "Codex: Failed", "Cursor: Silent", "Aider: Stuck",
+            "Claude reports: Review", "Codex nightly: Quiet", "Aider tests: Idle",
+        ])
+    }
+
+    /// At the largest text in German every light's word reads whole under
+    /// its agent's name, nothing clips, and the audit passes a third of the
+    /// list at a time.
+    @MainActor
+    func testEachLightReadsInGermanAtTheLargestText() throws {
+        standUpright()
+        let app = openAgents(
+            locale: "de",
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
+            arguments: ["-StrideStubAgents"]
+        )
+
+        let rows = app.agentRows(saying: "Keine Live-Meldungen")
+        XCTAssertEqual(rows.pills, [
+            "Claude: Wartet auf Sie", "Codex: Fehlgeschlagen", "Cursor: Stumm", "Aider: Festgefahren",
+            "Claude reports: Überprüfung", "Codex nightly: Ruhig", "Claude on CI: Aktiv", "Aider tests: Untätig",
+        ])
+        XCTAssertEqual(rows.notLive, ["Aider"])
+        let last = app.descendants(matching: .any).matching(identifier: "agent-row").element(boundBy: 7)
+        // The title starts just under the status bar. A row that scrolled
+        // under the clock failed its contrast (iPhone 17, iOS 26.4, W3458),
+        // and every row is audited clear of it at another step.
+        let statusBarEnd = app.staticTexts["tab-title"].frame.minY
+        try app.auditScrolling(downTo: last, inScrollViewTitled: "tab-title") { issue in
+            self.isRowUnderTheClock(issue, in: app, statusBarEnd: statusBarEnd) || self.ignoringKnownIssues(issue)
+        }
+    }
+
+    /// A contrast issue on an agent row's text that starts under a phone's
+    /// status bar.
+    @MainActor
+    private func isRowUnderTheClock(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication, statusBarEnd: CGFloat) -> Bool {
+        guard issue.auditType == .contrast, !app.isPad, let text = issue.element, text.exists, text.frame.minY < statusBarEnd
+        else { return false }
+
+        let named = NSPredicate(format: "identifier == 'agent-row' AND label CONTAINS %@", text.label)
+        return app.descendants(matching: .any).matching(named).firstMatch.exists
+    }
+
     // MARK: Helpers
+
+    /// Each agent of `-StrideStubAgents` with its pill's word, in the
+    /// server's order: who needs someone first.
+    static let lights = [
+        "Claude: Waiting for you", "Codex: Failed", "Cursor: Silent", "Aider: Stuck",
+        "Claude reports: Review", "Codex nightly: Quiet", "Claude on CI: Active", "Aider tests: Idle",
+    ]
 
     /// The switch's Goals count, the iPad's sidebar rows, the content under
     /// the bars and the small status text iOS 26 misjudges, as the other

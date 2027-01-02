@@ -550,7 +550,7 @@ public struct FixtureAPI: ClientTransport {
     }
 
     /// The fixture of `operationID` with its `data` object changed by `edit`.
-    private static func editing(
+    static func editing(
         _ operationID: String,
         _ edit: (inout [String: Any]) -> Void
     ) throws -> [String: Data] {

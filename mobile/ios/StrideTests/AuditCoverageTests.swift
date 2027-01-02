@@ -197,6 +197,7 @@ struct AuditCoverageTests {
             + states(StubTargets.self, StubTargets.argument)
             + [
                 AppUpdateState.updateRequiredArgument,
+                StubAgents.argument,
                 StubLargeReview.argument,
                 StubOpenSettings.argument,
                 StubNoAnimations.argument,

@@ -17,7 +17,7 @@ struct AgentsModelTests {
     private nonisolated static let fetched = Date(timeIntervalSince1970: 1_795_000_000)
 
     @Test(
-        "maps each agent to its status chip",
+        "maps each agent whose tasks send no signal to its status chip",
         arguments: [
             ("working", false, false, AgentChip.doing),
             ("waiting", false, false, .review),
@@ -33,6 +33,7 @@ struct AgentsModelTests {
             agents[0]["status"] = status
             agents[0]["stuck"] = stuck
             agents[0]["dormant"] = dormant
+            agents[0]["current_tasks"] = [[String: Any]]()
         }
         let model = AgentsModel(api: Self.api(data))
 
@@ -62,7 +63,7 @@ struct AgentsModelTests {
         #expect(model.state == .roster)
         #expect(model.agents.map(\.avatar.name) == ["Claude Opus 4.6", "Codex"])
         #expect(model.agents.map(\.id) == ["12/Claude Opus 4.6", "-/Codex"])
-        #expect(model.agents.map(\.chip) == [.doing, .idle])
+        #expect(model.agents.map(\.chip) == [.signal(.active), .idle])
         #expect(model.busyCount == 1)
         #expect(
             model.busySummary.resolved(in: Self.english)
@@ -90,8 +91,9 @@ struct AgentsModelTests {
     @Test("an agent waiting on a review says so, and one with no activity says that")
     func summaries() async throws {
         let data = try Self.data { agents, _ in
+            let held = try #require(agents[0]["current_tasks"] as? [[String: Any]])
             agents[0]["status"] = "waiting"
-            agents[0]["current_task"] = NSNull()
+            agents[0]["current_tasks"] = held.filter { $0["column"] as? String == "review" }
             agents[1]["last_active_at"] = NSNull()
         }
         let model = AgentsModel(api: Self.api(data))
@@ -105,13 +107,21 @@ struct AgentsModelTests {
 
     @Test("an agent stuck for exactly 60 minutes shows Stuck and how long it has been quiet")
     func stuckAtSixtyMinutes() async throws {
-        let data = try Self.data { agents, _ in agents[0]["stuck"] = true }
+        let data = try Self.data { agents, _ in
+            var held = try #require(agents[0]["current_tasks"] as? [[String: Any]])
+            held[0]["signal"] = NSNull()
+            held[0]["last_signal_at"] = NSNull()
+            agents[0]["current_tasks"] = held
+            agents[0]["live_reporting"] = false
+            agents[0]["stuck"] = true
+        }
         let model = AgentsModel(api: Self.api(data))
 
         await model.load()
 
         let claude = try #require(model.agents.first)
         #expect(claude.chip == .stuck)
+        #expect(claude.saysNoLiveReporting)
         // Still busy, and still on its task: Stuck says it has gone quiet there.
         #expect(claude.isBusy)
         #expect(claude.summary(in: Self.english) == "W2711 · Add the member table")
@@ -218,13 +228,13 @@ struct AgentsModelTests {
         let live = ManualLive()
         let model = AgentsModel(api: FixtureAPI().client, live: live, connectivity: ConnectivitySwitch(online: true).connectivity)
         await model.load()
-        #expect(model.agents.first?.chip == .doing)
+        #expect(model.agents.first?.chip == .signal(.active))
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
 
         let idle = try await Self.roster(Self.data { agents, _ in
             agents[0]["status"] = "idle"
-            agents[0]["current_task"] = NSNull()
+            agents[0]["current_tasks"] = [[String: Any]]()
         })
         live.continuation.yield(.agents(idle))
         await waitUntil { model.agents.first?.chip == .idle }
@@ -244,12 +254,13 @@ struct AgentsModelTests {
 
         let claimed = try await Self.roster(Self.data { agents, _ in
             agents[1]["status"] = "working"
-            agents[1]["current_task"] = ["identifier": "W2712", "title": "Invite a member"]
+            agents[1]["live_reporting"] = true
+            agents[1]["current_tasks"] = [AgentFixtures.task("active", silence: 0, named: "W2712")]
         })
         live.continuation.yield(.agents(claimed))
-        await waitUntil { model.agents.last?.chip == .doing }
+        await waitUntil { model.agents.last?.chip == .signal(.active) }
 
-        #expect(model.agents.last?.summary(in: Self.english) == "W2712 · Invite a member")
+        #expect(model.agents.last?.summary(in: Self.english) == "W2712 · Task W2712")
         #expect(model.busyCount == 2)
     }
 
@@ -257,7 +268,7 @@ struct AgentsModelTests {
     func liveDuringReloadKept() async throws {
         let idle = try await Self.roster(Self.data { agents, _ in
             agents[0]["status"] = "idle"
-            agents[0]["current_task"] = NSNull()
+            agents[0]["current_tasks"] = [[String: Any]]()
         })
         let gate = DispatchSemaphore(value: 0)
         let asking = OSAllocatedUnfairLock(initialState: false)

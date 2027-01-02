@@ -6,6 +6,8 @@ enum StatusTone: CaseIterable, Sendable {
     case review
     case done
     case blocked
+    /// No status colour: grey, as an agent's Silent light.
+    case muted
 
     var ink: ColorToken {
         switch self {
@@ -15,6 +17,7 @@ enum StatusTone: CaseIterable, Sendable {
         case .review: .stReview
         case .done: .stDone
         case .blocked: .stBlocked
+        case .muted: .ink2
         }
     }
 
@@ -26,6 +29,7 @@ enum StatusTone: CaseIterable, Sendable {
         case .review: .stReviewSoft
         case .done: .stDoneSoft
         case .blocked: .stBlockedSoft
+        case .muted: .surface2
         }
     }
 }

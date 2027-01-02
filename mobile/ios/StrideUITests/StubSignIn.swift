@@ -621,6 +621,19 @@ extension XCUIApplication {
         descendants(matching: .any)[identifier].firstMatch
     }
 
+    /// What VoiceOver reads first of each Agents row, its agent's name and
+    /// its pill's word, in the list's order, and then which agents say
+    /// `noLiveReporting`.
+    func agentRows(saying noLiveReporting: String) -> (pills: [String], notLive: [String]) {
+        let labels = descendants(matching: .any).matching(identifier: "agent-row").allElementsBoundByIndex.map(\.label)
+        let parts = labels.map { $0.components(separatedBy: ", ") }
+
+        return (
+            parts.map { $0.prefix(2).joined(separator: ": ") },
+            parts.filter { $0.contains(noLiveReporting) }.map { $0[0] }
+        )
+    }
+
     /// Brings back the iPad's sidebar where the layout hid it, as the
     /// Agents tab's three columns do upright, so a test can reach another
     /// tab. Does nothing on a phone or while a sidebar row can be hit.

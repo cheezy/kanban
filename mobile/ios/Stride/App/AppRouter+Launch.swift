@@ -8,7 +8,8 @@ extension AppRouter {
     /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone
     /// when asked (`StubLargeReview`), or one a tablet may approve, no review
     /// at all, or one until it is decided (`StubReviewWorkspace`,
-    /// `StubLastReviewQueue`), a task to open once signed in (`StubOpenTask`),
+    /// `StubLastReviewQueue`), an agent in each state its pill can say
+    /// (`StubAgents`), a task to open once signed in (`StubOpenTask`),
     /// an empty column, a board that goes or a goal whose tasks a promote
     /// moves (`StubBoards`), a target to open
     /// in each of its states (`StubTarget`), a Targets list with a target
@@ -58,11 +59,12 @@ extension AppRouter {
             let planAnswer = StubPlanRequired.pathAnswer(arguments: arguments)
             let settings = (try? FixtureAPI.notificationSettings()).map(SettingsFixtureServer.init)
             let lastReview = StubReviewWorkspace.lastReviewQueue(arguments: arguments)
+            let agents = StubAgents(arguments: arguments)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
                 unreachable: StubSettings.unreachable(arguments: arguments),
-                answering: { id in settings?.answer(id) ?? lastReview?.answer(id) },
+                answering: { id in settings?.answer(id) ?? lastReview?.answer(id) ?? agents?.answer(id) },
                 answeringPath: { id, path in
                     boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path) ?? goalAnswer(id, path)
                         ?? goalsAnswer(id, path) ?? notifyAnswer(id, path) ?? settingsAnswer(id, path)
@@ -79,6 +81,7 @@ extension AppRouter {
             let push = PushRegistration(api: fixtures.client, environment: .sandbox, memory: InMemoryPushTokenMemory())
             let router = AppRouter(
                 api: fixtures.client,
+                agentsLive: agents,
                 connectivity: StubSettings.isOffline(arguments: arguments)
                     ? .offline : StubCapture.connectivity(arguments: arguments),
                 approvals: StubApprovalSigning(arguments: arguments),

@@ -27,6 +27,9 @@ defmodule Kanban.Mobile.StringsTest do
   # the web's; the rest of its strings are the app's own (W2805).
   # Every Agents string is the app's own (W2806): the web's "Goals" and
   # "Targets" are page titles, and the app's switch reads as its own words.
+  # The signal light's words (W3458) are the web's from its "signal light" and
+  # "agent status" contexts, which this comparison does not read: its plain
+  # "Active" and "Failed" mean something else in some languages.
   # Every Targets string is the app's own too (W2807): the web's "Due. %{date}"
   # and "Est. %{date}" are separate labels, and the app reads both on one line.
   # The Target screen's title, goals heading, empty line and Done pill read as
@@ -135,6 +138,8 @@ defmodule Kanban.Mobile.StringsTest do
     agents_loading agents_detail_empty agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity agents_goals_open
+    agent_signal_active agent_signal_quiet agent_signal_silent agent_signal_failed
+    agent_signal_waiting agent_no_live_reporting
     targets_due targets_due_estimate targets_footer targets_status_unknown
     targets_loading targets_empty targets_archived
     target_loading target_risk_heading target_work_done target_estimated_finish
